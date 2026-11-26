@@ -15,8 +15,8 @@ const touches = seen => seen.filter(sql => /border_incidents/.test(sql));
 /** The same database, but border_incidents does not exist (migration 0137 not applied): every statement naming it hits a real missing-relation error. */
 const noTable = db => new Proxy(db, { get: (t, k) => k === 'prepare' ? sql => t.prepare(sql.replace(/\bborder_incidents\b/g, 'border_incidents_missing_1527')) : typeof t[k] === 'function' ? t[k].bind(t) : t[k] });
 
-test('#1527 flag: GRAY 105 at index 103, preview "true", production "false"; migration 0137 is additive, identical, and matches the bootstrap', () => {
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 103); // after #1515 war-loss confidence (index 102)
+test('#1527 flag: GRAY 105 at index 105, preview "true", production "false"; migration 0137 is additive, identical, and matches the bootstrap', () => {
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 105); // dense index 105, after #1505 AI treaty embargo (index 104)
   for (const [file, value] of [['wrangler.jsonc', 'true'], ['wrangler.prod.jsonc', 'false']]) assert.deepEqual([...readFileSync(file, 'utf8').matchAll(/"HARIMU_BORDER_INCIDENTS_ENABLED"\s*:\s*"([^"]*)"/g)].map(m => m[1]), [value], file);
   const d1 = readFileSync('drizzle/0137_border_incidents.sql', 'utf8');
   assert.equal(readFileSync('db/postgres/0137_border_incidents.sql', 'utf8'), d1);
