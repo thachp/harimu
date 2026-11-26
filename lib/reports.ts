@@ -76,11 +76,11 @@ async function targetVisible(db:GameDatabase,userId:string,nationId:string,kind:
 }
 
 async function citizenNameSnapshot(db:GameDatabase,userId:string,targetId:string){
- if(targetId===userId.toLowerCase())return null;
+ if(targetId===userId)return null;
  const row=await db.prepare('SELECT display_name FROM citizens WHERE clerk_user_id=?').bind(targetId).first<{display_name:string|null}>();
  if(!row)return null;
  const name=(row.display_name??'').trim()||'Citizen';
- return name.slice(0,280);
+ return Array.from(name).slice(0,280).join('');
 }
 export async function submitReport(db:GameDatabase,userId:string,nationId:string,body:Record<string,unknown>,now:number):Promise<ReportResult>{
  const {requestId,targetKind,targetId,reasonId,note}=body;
@@ -93,7 +93,7 @@ export async function submitReport(db:GameDatabase,userId:string,nationId:string
  if(!reasonOk)return err(400,'Choose a listed reason.');
  if(note!==undefined&&note!==null&&(typeof note!=='string'||note.trim().length>reportNoteMax))return err(400,`Notes are limited to ${reportNoteMax} characters.`);
  const cleanNote=typeof note==='string'&&note.trim()?note.trim():null;
- const request=requestId.toLowerCase(),target=targetId.toLowerCase();
+ const request=requestId.toLowerCase(),target=kind==='citizen-name'?targetId:targetId.toLowerCase();
  const same=(row:{reporter_id:string;target_kind:string;target_id:string;reason_id:string}|null)=>row&&row.reporter_id===userId&&row.target_kind===kind&&row.target_id===target&&row.reason_id===reasonId;
  const prior=await db.prepare('SELECT reporter_id,target_kind,target_id,reason_id FROM moderation_reports WHERE request_id=?').bind(request).first<{reporter_id:string;target_kind:string;target_id:string;reason_id:string}>();
  if(prior)return same(prior)?{status:201,body:{ok:true}}:err(409,'Request already used.');
