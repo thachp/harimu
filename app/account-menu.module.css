@@ -6,3 +6,5 @@
 .menu *{max-width:100%}
 /* #452: the name and email wrap inside the menu instead of ending in an ellipsis (Clerk's own rules are nowrap + hidden + ellipsis, so these must win). */
 .previewText{min-width:0!important;overflow:visible!important}.previewIdentifier{overflow:visible!important;text-overflow:clip!important;white-space:normal!important;overflow-wrap:break-word!important;word-break:normal!important;max-width:100%!important}
+/* #1538: the export link sits above Clerk's menu. */
+.export{display:flex;flex-direction:column;gap:2px;margin:0 0 12px;font-size:calc(12px * var(--text-scale, 1))}.export a{color:#80d8ce}.export span{color:#b9c9c4}
