@@ -63,6 +63,12 @@ export async function departCityExpedition(db: GameDatabase, userId: string, nat
     if (prior.founded_by !== userId || Number(prior.site_x) !== command.x || Number(prior.site_y) !== command.y) return fail('request_reused', 'That request id was already used for a different founding.');
     return pending(prior, now, true);
   }
+  const priorCity = await db.prepare('SELECT id,nation_id,name,tier,center_x,center_y,founded_by FROM world_cities WHERE request_id=?').bind(command.requestId)
+    .first<{ id: string; nation_id: string; name: string; tier: number; center_x: number; center_y: number; founded_by: string }>();
+  if (priorCity) {
+    if (priorCity.founded_by !== userId || Number(priorCity.center_x) !== command.x || Number(priorCity.center_y) !== command.y) return fail('request_reused', 'That request id was already used for a different founding.');
+    return { ok: true, city: { id: priorCity.id, nationId: priorCity.nation_id, name: priorCity.name, tier: Number(priorCity.tier), x: Number(priorCity.center_x), y: Number(priorCity.center_y) }, claimed: (2 * claimRadius + 1) ** 2, replay: true };
+  }
   const nation = (Object.entries(foundingAuthorities).find(([, a]) => a.action === command.action)![0]) as FoundingNation;
   const capital = nationCapital(nation);
   if (!capital) return fail('map_unavailable', 'The world map is not available right now.');
@@ -90,9 +96,11 @@ export async function settleCityExpeditions(db: GameDatabase, now: number): Prom
     .bind(now).all<ExpeditionRow>().catch(tolerate(isMissingRelation, { results: [] as ExpeditionRow[] }))).results;
   if (!due.length) return;
   const squares = await loadSquares(db);
+  // Incomplete map: leave due expeditions en_route for the next tick (a transient read should not fail them permanently).
+  if (!squares) return;
   for (const row of due) {
     const x = Number(row.site_x), y = Number(row.site_y), arrivesAt = Number(row.arrives_at);
-    const denied = !squares ? { reason: 'map_unavailable' as const } : checkFoundingSite(squares, x, y);
+    const denied = checkFoundingSite(squares, x, y);
     if (denied && !('ok' in denied && denied.ok)) {
       await db.prepare("UPDATE city_expeditions SET status='failed', failure_reason=? WHERE id=? AND status='en_route'")
         .bind('reason' in denied ? denied.reason : 'site_taken', row.id).run();
@@ -101,12 +109,13 @@ export async function settleCityExpeditions(db: GameDatabase, now: number): Prom
     const cityId = `city-${row.nation_id}-${x}-${y}`;
     await db.batch([
       ...foundingClaimStatements(db, { id: cityId, nation: row.nation_id, name: row.name, action: row.authority as FoundingCommand['action'], userId: row.founded_by, requestId: row.request_id, x, y, foundedAt: arrivesAt }),
-      db.prepare("UPDATE city_expeditions SET status='founded', failure_reason=NULL WHERE id=? AND status='en_route' AND EXISTS (SELECT 1 FROM world_cities WHERE request_id=?)")
-        .bind(row.id, row.request_id),
+      db.prepare("UPDATE city_expeditions SET status='founded', failure_reason=NULL WHERE id=? AND status='en_route' AND EXISTS (SELECT 1 FROM world_cities WHERE id=? AND request_id=?)")
+        .bind(row.id, cityId, row.request_id),
       db.prepare("UPDATE city_expeditions SET status='failed', failure_reason='site_taken' WHERE id=? AND status='en_route'")
         .bind(row.id),
     ]);
-    if (squares) {
+    const settled = await db.prepare('SELECT status FROM city_expeditions WHERE id=?').bind(row.id).first<{ status: string }>();
+    if (settled?.status === 'founded') {
       const r = claimRadius;
       for (const s of squares) if (Math.max(Math.abs(s.x - x), Math.abs(s.y - y)) <= r) { s.owner = row.nation_id; s.zone = 'frontier'; if (s.x === x && s.y === y) s.feature = 'city'; }
     }

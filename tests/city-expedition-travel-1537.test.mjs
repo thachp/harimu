@@ -105,6 +105,20 @@ for (const backend of ['sqlite', 'postgres']) {
     } finally { await r.close(); }
   });
 
+  test(`#1537 a late tick still stores founded_at = arrives_at, not the tick time (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      setTravel(r);
+      const res = await found(r, 'found-travel-late-at');
+      const arrivesAt = res.data.arrivesAt;
+      r.setNow((arrivesAt + 600) * 1000);
+      assert.equal((await r.call('world', null)).status, 200);
+      assert.equal(await cities(r), 1);
+      assert.equal(Number((await r.db.prepare('SELECT founded_at FROM world_cities WHERE request_id=?').bind('found-travel-late-at').first()).founded_at), arrivesAt);
+      assert.equal((await expedition(r, 'found-travel-late-at')).status, 'founded');
+    } finally { await r.close(); }
+  });
+
   test(`#1537 a taken site fails on arrival, claims nothing, and charges or loses nothing (${backend})`, async () => {
     const r = await localRuntime({ backend });
     try {
@@ -163,6 +177,60 @@ for (const backend of ['sqlite', 'postgres']) {
       assert.equal(await cities(off), 1);
     } finally { await baseline.close(); await off.close(); }
   });
+
+  test(`#1537 reusing an instant-founding request id for a different site is refused (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      r.setCityFounding(true);
+      r.setFixtureEnv(FLAG, undefined);
+      const instant = await found(r, 'found-travel-reuse');
+      assert.equal(instant.status, 200, JSON.stringify(instant.data));
+      assert.equal(await cities(r), 1);
+      setTravel(r);
+      const other = await r.call('world/found-city', 'alice', cmd('found-travel-reuse', { x: 8, y: 21, name: 'Newhaven' }));
+      assert.equal(other.status, 409, JSON.stringify(other.data));
+      assert.equal(other.data.reason, 'request_reused');
+      assert.equal(await cities(r), 1);
+      assert.equal(Number((await r.db.prepare('SELECT COUNT(*) AS n FROM world_cities WHERE center_x=8 AND center_y=21').first()).n), 0);
+      assert.equal(await expedition(r, 'found-travel-reuse'), null);
+      const items = (await r.call('news', 'alice')).data.items.filter((item) => String(item.id).startsWith('city-expedition:'));
+      assert.equal(items.length, 0);
+    } finally { await r.close(); }
+  });
+
+  test(`#1537 a world_cities row the squares do not reflect fails in the arrival batch (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      setTravel(r);
+      const res = await found(r, 'found-travel-batch-fail');
+      await r.db.prepare(`INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at)
+        VALUES ('city-kindle-21-10','kindle','Phantom',1,21,10,'kindle-charter','setup','phantom-city-row-01',1)`).run();
+      r.setNow(res.data.arrivesAt * 1000);
+      assert.equal((await r.call('world', null)).status, 200);
+      const row = await expedition(r, 'found-travel-batch-fail');
+      assert.equal(row.status, 'failed');
+      assert.equal(row.failure_reason, 'site_taken');
+      assert.equal(Number((await r.db.prepare('SELECT COUNT(*) AS n FROM world_cities WHERE request_id=?').bind('found-travel-batch-fail').first()).n), 0);
+      assert.equal(await blockOwned(r), 0);
+      const items = (await r.call('news', 'alice')).data.items.filter((item) => String(item.id).startsWith('city-expedition:'));
+      assert.equal(items.length, 0);
+    } finally { await r.close(); }
+  });
+
+  test(`#1537 the runner does not read city_expeditions when the parent founding flag is off (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      setTravel(r);
+      const res = await found(r, 'found-travel-parent-off');
+      r.setCityFounding(false);
+      r.setNow(res.data.arrivesAt * 1000);
+      const { value: world, seen } = await spySql(r, () => r.call('world', null));
+      assert.equal(world.status, 200);
+      assert.ok(!seen.some((sql) => /city_expeditions/i.test(sql)), 'parent flag off must not read city_expeditions');
+      assert.equal((await expedition(r, 'found-travel-parent-off')).status, 'en_route');
+      assert.equal(await cities(r), 0);
+    } finally { await r.close(); }
+  });
 }
 
 test('#1537 a missing city_expeditions table adds no expedition and does not throw (sqlite)', async () => {
@@ -175,7 +243,20 @@ test('#1537 a missing city_expeditions table adds no expedition and does not thr
   } finally { await r.close(); }
 });
 
-test('#1537 mutants of the as-of bound, route stop, en-route cap, and founding wiring are caught in a scratch tree', () => {
+test('#1537 an incomplete world_squares map leaves a due expedition en_route (sqlite)', async () => {
+  const r = await localRuntime({ backend: 'sqlite' });
+  try {
+    setTravel(r);
+    const res = await found(r, 'found-travel-map-gap');
+    await r.db.prepare('DELETE FROM world_squares WHERE x=0 AND y=0').run();
+    r.setNow(res.data.arrivesAt * 1000);
+    assert.equal((await r.call('world', null)).status, 200);
+    assert.equal((await expedition(r, 'found-travel-map-gap')).status, 'en_route');
+    assert.equal(await cities(r), 0);
+  } finally { await r.close(); }
+});
+
+test('#1537 mutants of the as-of bound, route stop, en-route cap, founded guard, and founding wiring are caught in a scratch tree', () => {
   const file = 'tests/city-expedition-travel-1537.test.mjs';
   const cases = [
     {
@@ -207,6 +288,36 @@ test('#1537 mutants of the as-of bound, route stop, en-route cap, and founding w
       find: 'cityExpeditionTravelEnabled(env)',
       replace: 'false',
       pattern: 'a valid founding returns 202',
+    },
+    {
+      file: 'lib/city-expedition-travel.ts',
+      find: "AND EXISTS (SELECT 1 FROM world_cities WHERE id=? AND request_id=?)",
+      replace: "AND (EXISTS (SELECT 1 FROM world_cities WHERE id=? AND request_id=?) OR 1=1)",
+      pattern: 'world_cities row the squares do not reflect',
+    },
+    {
+      file: 'lib/city-expedition-travel.ts',
+      find: "const priorCity = await db.prepare('SELECT id,nation_id,name,tier,center_x,center_y,founded_by FROM world_cities WHERE request_id=?').bind(command.requestId)",
+      replace: "const priorCity = await db.prepare('SELECT id,nation_id,name,tier,center_x,center_y,founded_by FROM world_cities WHERE request_id=? AND 1=0').bind(command.requestId)",
+      pattern: 'reusing an instant-founding request id',
+    },
+    {
+      file: 'lib/city-expedition-travel.ts',
+      find: 'foundedAt: arrivesAt',
+      replace: 'foundedAt: now',
+      pattern: 'late tick still stores founded_at',
+    },
+    {
+      file: 'lib/world-simulation.ts',
+      find: "flagOn(options.atlasEnv, 'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_CITY_FOUNDING_ENABLED')",
+      replace: "flagOn(options.atlasEnv, 'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED')",
+      pattern: 'parent founding flag is off',
+    },
+    {
+      file: 'lib/city-expedition-travel.ts',
+      find: 'if (!squares) return;',
+      replace: "if (!squares) { for (const row of due) await db.prepare(\"UPDATE city_expeditions SET status='failed', failure_reason='map_unavailable' WHERE id=? AND status='en_route'\").bind(row.id).run(); return; }",
+      pattern: 'incomplete world_squares map',
     },
   ];
   const tree = mutantTree();
