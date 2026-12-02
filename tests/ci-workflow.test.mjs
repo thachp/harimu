@@ -33,8 +33,12 @@ test('CI retains all validations and uses both native Node shards without fail-f
   assert.match(workflow, /node --experimental-strip-types --test --test-shard=\$\{\{ matrix\.shard \}\}\/2 tests\/\*\.test\.mjs/);
   // #949: caps sit above the slow shards. 20/30 min was cancelling suites that were passing.
   // #1061: 45 min cancelled Postgres shards that were still passing (run 40962877232).
+  // 60 min cancelled Postgres 3/4 on cac08ade (run 46894589309 attempt 1) and 27b8ba53.
   assert.match(workflow, /timeout-minutes: 30/);
-  assert.match(workflow, /timeout-minutes: 60/);
+  assert.match(workflow, /timeout-minutes: 90/);
+  assert.match(workflow, /name: Postgres tests \(\$\{\{ matrix\.shard \}\}\/6\)/);
+  assert.match(workflow, /shard: \[1, 2, 3, 4, 5, 6\]/);
+  assert.match(workflow, /node --experimental-strip-types --test --test-concurrency=1 --test-shard=\$\{\{ matrix\.shard \}\}\/6 tests\/\*\.test\.mjs/);
   for (const command of ['npm ci', 'npm run test:sql', 'npm run lint', 'npx tsc --noEmit',
     'npx playwright install --with-deps chromium', 'npm run test:layout']) {
     assert.ok(workflow.includes(`run: ${command}`), command);

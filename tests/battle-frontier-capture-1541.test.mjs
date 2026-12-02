@@ -1,5 +1,5 @@
 /** #1541: an attacker-won field battle moves one defender frontier square through transferBattleSquares (docs §15.3).
- *  Flag HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED, GRAY 108 label, dense index 105 after HARIMU_AI_TREATY_EMBARGO_ENABLED. Needs army battles. */
+ *  Flag HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED, GRAY 108 label, dense index 107 after HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED. Needs army battles. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
@@ -17,16 +17,18 @@ const ON = { HARIMU_ARMIES_ENABLED: 'true', HARIMU_WAR_ENABLED: 'true', HARIMU_A
 const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
 const sq = (x, y, extra = {}) => ({ x, y, zone: 'frontier', owner: 'korund', feature: null, purchased: false, ...extra });
 
-test('flag is GRAY 108 at index 105, preview on, production off, and capture needs army battles', () => {
+test('flag is GRAY 108 at index 107, preview on, production off, and capture needs army battles', () => {
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_AI_TREATY_EMBARGO_ENABLED'), 104);
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 105);
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_BORDER_INCIDENTS_ENABLED'), 105);
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED'), 106);
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 107);
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8'));
   assert.equal(preview.vars[FLAG], undefined);
   assert.equal(prod.vars[FLAG], undefined);
   assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true');
   assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 105);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 105);
+  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 107);
+  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 107);
   assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK }, FLAG), true);
   assert.equal(flagOn({ HARIMU_GRAY_PACK: prod.vars.HARIMU_GRAY_PACK }, FLAG), false);
   assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK, [FLAG]: 'false' }, FLAG), false);
