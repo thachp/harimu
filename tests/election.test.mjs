@@ -9,7 +9,7 @@ import ts from 'typescript';
 import {instantRunoffCounts} from '../lib/instant-runoff.ts';
 const require=createRequire(import.meta.url),rules={};
 const source=ts.transpileModule(await readFile(new URL('../lib/elections.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText;
-new Function('exports','require',source)(rules,name=>name==='./instant-runoff'?require('../lib/instant-runoff.ts'):name==='./ballot-privacy'?require('../lib/ballot-privacy.ts'):name==='./citizen-district'?{async citizenDistrict(){return 'forgehaven';},districtBallotCounts(){return [];}}:require(name));
+new Function('exports','require',source)(rules,name=>name==='./instant-runoff'?require('../lib/instant-runoff.ts'):name==='./ballot-privacy'?require('../lib/ballot-privacy.ts'):name==='./citizen-district'?{async citizenDistrict(){return 'forgehaven';},districtBallotCounts(){return [];}}:name==='cloudflare:workers'?{env:{}}:name==='./kindle-void-votes'?{async logAlreadyCastVoidListed(){}}:require(name));
 const {candidateIds,electionId,ballotWindowSeconds}=rules;
 const eligible=(r,user)=>r.setVerification(user,{userId:user,emailVerified:true,phoneVerified:true,phoneUnique:true,revoked:false,checkedAt:r.now,expiresAt:r.now+60000});
 const vote=(ranking=candidateIds)=>({action:'vote',electionId,requestId:randomUUID(),ranking});

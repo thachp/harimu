@@ -538,6 +538,8 @@
     "HARIMU_CHAT_SHADOW_MUTE": "",
     // #1517: temporary chat bans (docs 21.3). Operator list of citizenId@startISO..endISO entries (end required, at most 30 days, max 90, no overlapping windows of one id), comma-separated, not a secret. Banned citizens cannot post in any chat channel (403 chat_banned) but can still read and delete their own posts. Empty: nobody is banned. Malformed: bans nobody, logs a warning.
     "HARIMU_CHAT_BAN": "",
+    // #1532: Kindle presidential vote voiding (docs 21.3). Operator list of citizen ids, comma-separated, cap 90, not a secret. A listed id is refused when casting or changing a ballot. Empty: nobody is listed. Non-string or over-cap: voids nobody, logs a warning. Already-cast anonymous rankings stay in the tally.
+    "HARIMU_KINDLE_VOID_VOTES": "",
     // QA tooling (#138): preview-only nation switch for allowlisted QA account ids (set ids in the dashboard; --keep-vars keeps them).
     "HARIMU_QA_TEST_CITIZENS": "false"
   },
