@@ -20,7 +20,7 @@ const historyWindow = search => { const entries = [{ href: `https://harimu.com/$
 const viewOf = href => new URL(href).searchParams.get('view');
 
 test('rail, dock title, square row, crumbs, presence and #924 stay on the existing flags', async () => {
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 76);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 77);
   assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(75), PLACE_NAV_FLAG);
   assert.equal(levelDockTitle('neighborhood'), 'Neighborhood');
   assert.equal(levelDockTitle('household'), null);
@@ -82,7 +82,7 @@ test('World and Neighborhood crumbs render, and the visitor presence line is onc
   const source = await read('app/country-scene.tsx');
   const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
   let selected = null; const exports = {};
-  new Function('exports', 'require', compiled)(exports, name => name === 'react' ? { useState: () => [selected, value => { selected = value; }] } : name === '../lib/cities' ? require('../lib/cities.ts') : name === '../lib/ui-v2-rail' ? require('../lib/ui-v2-rail.ts') : name.endsWith('.css') ? { country: 'country' } : require(name));
+  new Function('exports', 'require', compiled)(exports, name => name === 'react' ? { useState: () => [selected, value => { selected = value; }], useEffect() {} } : name === '../lib/cities' ? require('../lib/cities.ts') : name === '../lib/ui-v2-rail' ? require('../lib/ui-v2-rail.ts') : name === '../lib/desktop-gate' ? require('../lib/desktop-gate.ts') : name === '../lib/nation-cities-3d' ? require('../lib/nation-cities-3d.ts') : name === './nation-cities-scene' ? { NationCitiesScene: () => null } : name.endsWith('.css') ? { country: 'country' } : require(name));
   const props = { nationId: 'kindle', currentCityId: 'forgehaven', homeCityId: 'forgehaven', onTravel() {}, preview: true };
   const all = node => [node, ...[node?.props?.children].flat(Infinity).filter(Boolean).flatMap(child => typeof child === 'object' ? all(child) : [child])];
   const tree = () => all(exports.CountryScene(props));
