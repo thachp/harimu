@@ -20,9 +20,9 @@ const ring = (count: number, radius: number, turn = 0): Spot[] => Array.from({ l
 export function houseSlots(count: number): Spot[] { return ring(Math.max(4, count), 8); }
 export function residentSpots(count: number): Spot[] { return ring(count, 3.2, -Math.PI / 2); }
 export function nearestResident(x: number, z: number, spots: readonly Spot[], range = 1.7): number { let best = -1, bestD = range * range; spots.forEach((spot, index) => { const d = (spot.x - x) ** 2 + (spot.z - z) ** 2; if (d <= bestD) { bestD = d; best = index; } }); return best; }
-export function stepWalk(x: number, z: number, yaw: number, forward: number, strafe: number, houses: readonly Spot[]): Spot {
+export function stepWalk(x: number, z: number, yaw: number, forward: number, strafe: number, houses: readonly Spot[], reach = 1.35): Spot {
   let nx = Math.max(-14, Math.min(14, x + (Math.sin(yaw) * forward - Math.cos(yaw) * strafe) * 0.16)), nz = Math.max(-14, Math.min(14, z + (Math.cos(yaw) * forward + Math.sin(yaw) * strafe) * 0.16));
-  for (const house of houses) { const dx = nx - house.x, dz = nz - house.z, min = 1.35, len = Math.hypot(dx, dz); if (len < min) { nx = house.x + (len ? dx / len : 1) * min; nz = house.z + (len ? dz / len : 0) * min; } } return { x: nx, z: nz };
+  for (const house of houses) { const dx = nx - house.x, dz = nz - house.z, len = Math.hypot(dx, dz); if (len < reach) { nx = house.x + (len ? dx / len : 1) * reach; nz = house.z + (len ? dz / len : 0) * reach; } } return { x: nx, z: nz };
 }
 export type ResidentCard = { name: string; status: CoResident['status']; kind: 'AI citizen' | 'Citizen'; you: boolean };
 export function residentCard(resident: CoResident): ResidentCard { return { name: resident.name, status: resident.status, kind: resident.kind === 'ai' ? 'AI citizen' : 'Citizen', you: resident.you }; }

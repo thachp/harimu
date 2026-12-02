@@ -13,7 +13,7 @@ const restore = () => { for (const name of names) { if (saved[name] === undefine
 const on = () => { for (const name of names) process.env[name] = 'true'; };
 describe('place nav nits 1445', { concurrency: false }, () => {
   test('the door faces the square, crumbs carry district and city, and the nits stay behind the existing classes', async () => {
-    assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 77);
+    assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 78);
     assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(75), PLACE_NAV_FLAG);
     const north = houseDoorPose({ x: 0, z: -8 }), south = houseDoorPose({ x: 0, z: 8 }), east = houseDoorPose({ x: 8, z: 0 }), west = houseDoorPose({ x: -8, z: 0 });
     assert.deepEqual(north, { x: 0, y: 0.46, z: -8 + 0.78, rotationY: 0 });
@@ -53,8 +53,8 @@ describe('place nav nits 1445', { concurrency: false }, () => {
     assert.match(shell, /cityId: crumbTargets\?\.cityId, district: crumbTargets\?\.district/);
     assert.match(panels, /onWalk \? districtLabels\(slots\)/);
     assert.match(panels, /detail: placeNavShown\(\) \? 'Back to the walk'/);
-    assert.match(walk, /houseDoorPose\(houses\[you\]\)/);
-    assert.match(walk, /door\.position\.set\(doorPose\.x, doorPose\.y, doorPose\.z\)/);
+    assert.match(walk, /houseDoorPose\(plots\[you\]\)/);
+    assert.match(walk, /door\.position\.set\(plots\[you\]\.x \+ \(doorPose\.x - plots\[you\]\.x\) \* span, doorPose\.y, plots\[you\]\.z \+ \(doorPose\.z - plots\[you\]\.z\) \* span\)/);
     assert.match(walk, /door\.rotation\.y = doorPose\.rotationY/);
     const lifted = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(rule => rule[2].includes('z-index:5') || rule[2].includes('z-index:auto'));
     assert.ok(lifted.length >= 2);
