@@ -47,23 +47,24 @@ jobs:
   # Sharded like the Node tests; --test-concurrency=1 inside a shard, as in the npm script (PGlite instances are memory-heavy).
   # A prerequisite of `check` since #706: a failing Postgres shard must fail the required gate.
   postgres-tests:
-    name: Postgres tests (${{ matrix.shard }}/4)
+    name: Postgres tests (${{ matrix.shard }}/6)
     runs-on: ubuntu-latest
-    # 60 min (#1061). Not a hang, and not a retry: run 40962877232 (PR #1071,
-    # caacff7) cancelled Postgres shards 1/4 and 4/4 at the 45 min cap while
-    # tests were still passing (shard 4/4 attempt 2 printed ok 809, largest
-    # gap 23s; the aggregate check then failed because the shard was cancelled).
-    # --test-shard walks the sorted file list round-robin, so adding
-    # tests/army-stance-hide-1061.test.mjs early in that list moved later files
-    # onto the previous shard. Shard 4's summed test time became ~1895s.
-    # Green dev 4442d00 (run 41255561104) peaked at ~1786s and finished shard
-    # 2/4 in 43 min, so 45 had no margin left. #949 raised 30 to 45 for the
-    # same reason when the slow shard was only a few minutes past 30.
-    timeout-minutes: 60
+    # 90 min. 60 min cancelled passing shards and failed `check`, blocking the
+    # release cut. On cac08ade (run 46894589309 attempt 1) Postgres 3/4 was
+    # cancelled at 60m17s and 4/4 finished in 59m36s. On 27b8ba53 (run
+    # 45761320003) Postgres 3/4 was cancelled at 60m18s. Recent green shards
+    # routinely take 52–59 min (c5c234bf 2/4 = 59m07s; c706e3c7 4/4 = 58m56s;
+    # 319183db 2/4 = 58m54s). Not a hang: tests were still passing at the cap.
+    # #1061 had raised 45 to 60 for the same reason (run 40962877232).
+    # Also raised from 4 to 6 shards so a typical shard stays near ~40 min.
+    # --test-shard still splits the sorted file list round-robin (728 files →
+    # 121–122 per shard). A duration-weighted file assignment would be a
+    # larger change; 6-way split is the small, safe rebalance.
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     # #915: real multi-connection Postgres for the concurrency tests (tests/war-limits-postgres.test.mjs, #575).
     # Throwaway runner-local service with a fixed test password; no secrets. Other Postgres tests keep using PGlite.
     services:
@@ -82,7 +83,7 @@ jobs:
           node-version: 22.18
           cache: npm
       - run: npm ci
-      - run: node --experimental-strip-types --test --test-concurrency=1 --test-shard=${{ matrix.shard }}/4 tests/*.test.mjs
+      - run: node --experimental-strip-types --test --test-concurrency=1 --test-shard=${{ matrix.shard }}/6 tests/*.test.mjs
         env:
           HARIMU_TEST_STORAGE: postgres
           HARIMU_TEST_POSTGRES_URL: postgres://postgres:pw@127.0.0.1:5432/postgres
@@ -186,7 +187,7 @@ jobs:
 
   # Keep the existing required context. A skipped required job can otherwise
   # appear green: explicitly accept only success from every prerequisite.
-  # #706: `check` waits for every test job (both Node shards, all four Postgres shards,
+  # #706: `check` waits for every test job (both Node shards, all six Postgres shards,
   # validation); any failure, cancellation or skip in any shard fails the gate.
   check:
     if: ${{ always() }}
