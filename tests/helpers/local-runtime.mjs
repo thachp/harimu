@@ -180,6 +180,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/war.ts','lib/war-rules.ts','lib/war-copy.ts','lib/war-authority.ts','lib/war-actions.ts','lib/war-assembly.ts','lib/war-endings.ts','lib/war-ending-copy.ts','lib/war-peace-revert.ts','lib/war-loss-cap.ts','lib/foundation-truce.ts','lib/war-protections-copy.ts','lib/war-weariness.ts','lib/war-weariness-copy.ts','lib/siege.ts','lib/siege-actions.ts','lib/siege-copy.ts','lib/war-evacuation.ts', // #1070, #309, #350, #423, #419, #1026, #1054, #1324
     'lib/labor-bureau-rules.ts','lib/labor-bureau-text.ts','lib/labor-bureau-copy.ts','lib/labor-bureau.ts','lib/korund-wallet.ts','lib/gray-market.ts','lib/gray-seizure.ts','lib/gray-market-rules.ts','lib/korund-medals-rules.ts','lib/korund-standing-rules.ts','lib/market-fee.ts','lib/wallet-street-rate.ts','lib/gray-market-text.ts','lib/gray-market-copy.ts','lib/nation-work.ts','lib/confluence-price-band.ts','lib/diplomacy.ts','lib/diplomacy-rules.ts','lib/diplomacy-copy.ts','lib/game-time.ts', // #308
     'lib/embargo.ts','lib/embargo-rules.ts','lib/embargo-copy.ts','lib/embargo-stability.ts','lib/embargo-stability-rules.ts','lib/goods-sanction-rules.ts','lib/goods-sanctions.ts', // #363, #601
+    'lib/border-incidents.ts', // #1527
     'lib/crown-debasement.ts','lib/crown-debasement-rules.ts','lib/press-templates.ts', // #362
     'lib/canvassing.ts','lib/canvassing-rules.ts','app/api/canvassing/route.ts', // #442
     'lib/town-hall.ts','lib/town-hall-rules.ts','lib/town-hall-ai.ts','lib/campaign-copy.ts','app/api/town-hall/route.ts', // #441
@@ -318,6 +319,7 @@ export async function readVerification(userId) {
   env.DB.sqlite.exec(await readFile(join(root, 'drizzle/0070_moderation_reports.sql'), 'utf8')); // #743: the table comes only from its migration
   env.DB.sqlite.exec(await readFile(join(root, 'drizzle/0133_report_ai_targets.sql'), 'utf8')); // #1462: widen target_kind; rows copied
   env.DB.sqlite.exec(await readFile(join(root, 'drizzle/0135_report_square_poster.sql'), 'utf8')); // #1503: square-poster + target_snapshot; rows copied
+  env.DB.sqlite.exec(await readFile(join(root, 'drizzle/0138_report_citizen_name.sql'), 'utf8')); // #1531: citizen-name + snapshot unique index; rows copied
   env.DB.sqlite.exec(await readFile(join(root, 'drizzle/0123_land_tiles.sql'), 'utf8')); // #467 slice 1: the land tables come only from their migration
   env.DB.sqlite.exec(await readFile(join(root, 'drizzle/0126_square_posters.sql'), 'utf8')); // #1341: poster tables (also created by lib/db.ts)
   env.DB.sqlite.exec(await readFile(join(root, 'tests/helpers/auth-tables-0122.sql'), 'utf8')); // #1322: #1319 auth_* tables are Postgres-only (0122); the fixture snapshot still needs them for repoTables()
