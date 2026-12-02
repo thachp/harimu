@@ -1,5 +1,5 @@
 /** War protections copy (issue #421, docs §15.4). Content only: the world and SDE lanes own evacuation, the housing voucher, wounded
- * recovery, the newcomer shield and the foundation truce, and no UI imports this. Canon: harimu-docs territory-cities-warfare §15.4
+ * recovery, the newcomer shield and the foundation truce. No UI imports this module: the #1548 army and military readout formats the newcomer-shield notice with a client-safe line helper from the API payload, and lib/newcomer-shield.ts is the server importer of this copy. Canon: harimu-docs territory-cities-warfare §15.4
  * (citizens are never killed; soldiers whose units are destroyed are wounded, out of action for 1-3 real days, and keep their gear
  * insurance; homes and personal belongings are never looted; if a city is captured its citizens are evacuated to the nearest home city,
  * keep their personal items and receive a housing voucher; new
