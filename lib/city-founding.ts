@@ -1,6 +1,7 @@
 import type { GameDatabase } from './database-contract';
 import { flagOn } from './flag-pack.mjs';
 import { mapHeight, mapWidth, onGrid, mvpNations, type Zone } from './map-zones';
+import { borderIncidentsEnabled, borderIncidentStatements, borderIncidentTableReady, borderIncidentTargets } from './border-incidents'; // #1527
 
 /**
  * Found a T1 city on Wildlands (#124, docs 15.1 Founding). PoC: one flag-gated stub action per MVP nation.
@@ -95,9 +96,13 @@ const nationOf = (action: FoundingAction) => (Object.entries(foundingAuthorities
 const box = `center_x BETWEEN ? AND ? AND center_y BETWEEN ? AND ?`;
 
 /** Guarded city INSERT + block claim. Extracted so #1537 arrival (and a later #1527 rematch) reuse the same statements. */
-export function foundingClaimStatements(db: GameDatabase, args: { id: string; nation: FoundingNation; name: string; action: FoundingAction; userId: string; requestId: string; x: number; y: number; foundedAt: number; expedition?: boolean }) {
-  const { id, nation, name, action, userId, requestId, x, y, foundedAt } = args, r = claimRadius, d = minCityDistance - 1, size = (2 * r + 1) ** 2;
+export async function foundingClaimStatements(db: GameDatabase, args: { id: string; nation: FoundingNation; name: string; action: FoundingAction; userId: string; requestId: string; x: number; y: number; foundedAt: number; expedition?: boolean; squares?: readonly Square[]; env?: unknown }) {
+  const { id, nation, name, action, userId, requestId, x, y, foundedAt, env } = args, r = claimRadius, d = minCityDistance - 1, size = (2 * r + 1) ** 2;
+  const squares = args.squares ?? [];
   const headcount = args.expedition ? ` AND (SELECT COUNT(*) FROM citizens WHERE nation_id=?)>=${expeditionMinCitizens}` : '';
+  // #1527 flag on: one incident per nation touching the claimed block (x, y = the centre), written only if the city row is. Flag off or no table yet: the batch is unchanged.
+  const incidents = borderIncidentsEnabled(env) && await borderIncidentTableReady(db) ? borderIncidentStatements(db, { kind: 'city_founding', requestId, actor: nation, x, y, at: foundedAt, radius: r + 1,
+    targets: borderIncidentTargets(squares, nation, squares.filter(s => cheb(s, { x, y }) <= r)), action: { sql: 'SELECT 1 FROM world_cities WHERE id=? AND request_id=?', binds: [id, requestId] } }) : [];
   return [
     db.prepare(`INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at)
       SELECT ?,?,?,1,?,?,?,?,?,? WHERE
@@ -109,6 +114,7 @@ export function foundingClaimStatements(db: GameDatabase, args: { id: string; na
     db.prepare(`UPDATE world_squares SET owner=?, zone='frontier', feature=CASE WHEN x=? AND y=? THEN 'city' ELSE feature END
       WHERE x BETWEEN ? AND ? AND y BETWEEN ? AND ? AND EXISTS (SELECT 1 FROM world_cities WHERE id=? AND request_id=?)`)
       .bind(nation, x, y, x - r, x + r, y - r, y + r, id, requestId),
+    ...incidents,
   ];
 }
 
@@ -135,7 +141,7 @@ export async function foundCity(db: GameDatabase, userId: string, nationId: stri
   // Guarded writes in one batch (one transaction on D1 and Postgres): the city row is inserted only if the
   // whole block is still unowned Wildlands and no settlement is within range; squares change only if that row exists.
   // Flag on: the same INSERT also requires the expedition headcount. Flag off: this statement is unchanged.
-  await db.batch(foundingClaimStatements(db, { id, nation, name: command.name, action: command.action, userId, requestId: command.requestId, x, y, foundedAt: now, expedition }));
+  await db.batch(await foundingClaimStatements(db, { id, nation, name: command.name, action: command.action, userId, requestId: command.requestId, x, y, foundedAt: now, expedition, squares, env }));
   const created = await db.prepare('SELECT id FROM world_cities WHERE request_id=?').bind(command.requestId).first<{ id: string }>();
   if (!created) {
     if (expedition) {

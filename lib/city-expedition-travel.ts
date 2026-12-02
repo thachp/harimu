@@ -91,7 +91,7 @@ export async function departCityExpedition(db: GameDatabase, userId: string, nat
   return pending(created, now);
 }
 
-export async function settleCityExpeditions(db: GameDatabase, now: number): Promise<void> {
+export async function settleCityExpeditions(db: GameDatabase, now: number, env?: unknown): Promise<void> {
   const due = (await db.prepare("SELECT id,nation_id,site_x,site_y,name,authority,founded_by,request_id,departs_at,arrives_at,status,failure_reason FROM city_expeditions WHERE status='en_route' AND arrives_at<=? ORDER BY arrives_at, request_id")
     .bind(now).all<ExpeditionRow>().catch(tolerate(isMissingRelation, { results: [] as ExpeditionRow[] }))).results;
   if (!due.length) return;
@@ -108,7 +108,7 @@ export async function settleCityExpeditions(db: GameDatabase, now: number): Prom
     }
     const cityId = `city-${row.nation_id}-${x}-${y}`;
     await db.batch([
-      ...foundingClaimStatements(db, { id: cityId, nation: row.nation_id, name: row.name, action: row.authority as FoundingCommand['action'], userId: row.founded_by, requestId: row.request_id, x, y, foundedAt: arrivesAt }),
+      ...await foundingClaimStatements(db, { id: cityId, nation: row.nation_id, name: row.name, action: row.authority as FoundingCommand['action'], userId: row.founded_by, requestId: row.request_id, x, y, foundedAt: arrivesAt, squares, env }),
       db.prepare("UPDATE city_expeditions SET status='founded', failure_reason=NULL WHERE id=? AND status='en_route' AND EXISTS (SELECT 1 FROM world_cities WHERE id=? AND request_id=?)")
         .bind(row.id, cityId, row.request_id),
       db.prepare("UPDATE city_expeditions SET status='failed', failure_reason='site_taken' WHERE id=? AND status='en_route'")

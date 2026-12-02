@@ -273,7 +273,9 @@
       "HARIMU_EMBARGO_STABILITY_ENABLED": "false",
       // #1505: an AI leader embargoes a nation that broke a treaty with it, and lifts that embargo when the break ages out or a new treaty is in force. Off: no proposal and no lift, and the cron does not break a NAP. Also needs HARIMU_DIPLOMACY_ENABLED and HARIMU_EMBARGO_ENABLED. Index 104, after embargo stability.
       "HARIMU_AI_TREATY_EMBARGO_ENABLED": "false",
-      // #1537: a city-founding expedition travels to the site and claims on arrival (docs §15.1). Off: founding still claims in the request and city_expeditions is not read. Only acts when HARIMU_CITY_FOUNDING_ENABLED is on too. After AI treaty embargo at the next dense index.
+      // #1527: a purchase or city founding next to another MVP nation's land records a border incident that feeds the casus belli grievance score (docs §13.5). Off: border_incidents is never written or read and the score input stays 0. GRAY 105 at index 105, after #1505 AI treaty embargo (index 104). Grievance effect needs HARIMU_WAR_ENABLED and HARIMU_WAR_DECLARATION_LIMITS_ENABLED.
+      "HARIMU_BORDER_INCIDENTS_ENABLED": "false",
+      // #1537: a city-founding expedition travels to the site and claims on arrival (docs §15.1). Off: founding still claims in the request and city_expeditions is not read. Only acts when HARIMU_CITY_FOUNDING_ENABLED is on too. GRAY 107 at index 106, after border incidents.
       "HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.

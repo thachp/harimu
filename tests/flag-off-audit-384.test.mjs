@@ -36,11 +36,12 @@ const flagOffPins = {
   HARIMU_BATTLE_TERRAIN_ENABLED: 'battle-terrain-1491.test.mjs', // #1491 flag off: readBattles, the battles API, and the card line add no terrain keys
   HARIMU_REPUTATION_DEBASEMENT_ENABLED: 'reputation-debasement-1496.test.mjs', // #1496 flag off: Reputation is unchanged and crown_decrees is not read
   HARIMU_CROWN_CONFIDENCE_STABILITY_ENABLED: 'confidence-stability-1506.test.mjs', // #1506 flag off: Stability JSON is unchanged and crown_decrees is not read
+  HARIMU_BORDER_INCIDENTS_ENABLED: 'border-incidents-1527.test.mjs', // #1527 flag off: purchase/founding batches and declareWar never touch border_incidents
   HARIMU_TREATY_BREAK_ENABLED: 'treaty-breaks-1507.test.mjs', // #1507 flag off: world tick with diplomacy on writes no break
   HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED: 'war-loss-confidence-1515.test.mjs', // #1515 flag off: Confidence is decree-only and war_end_terms is not read
   HARIMU_EMBARGO_STABILITY_ENABLED: 'embargo-stability-1526.test.mjs', // #1526 flag off: Stability JSON is unchanged and embargoes is not read
   HARIMU_AI_TREATY_EMBARGO_ENABLED: 'ai-treaty-embargo-1505.test.mjs', // #1505 flag off: no proposal, no lift, and the cron does not break a NAP
-  HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED: 'city-expedition-travel-1537.test.mjs', // #1537 flag off: founding SQL and 200 response are unchanged and city_expeditions is not read
+  HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED: 'city-expedition-travel-1537.test.mjs', // #1537 flag off: founding SQL and 200 response are unchanged and city_expeditions is not read (index 106)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
   HARIMU_CITY_TIER_FESTIVAL_NOTE_ENABLED: 'city-tier-festival-note-984.test.mjs',

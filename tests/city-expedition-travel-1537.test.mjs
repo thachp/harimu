@@ -12,6 +12,7 @@ const found = (r, requestId = 'found-travel-01') => r.call('world/found-city', '
 const cities = async (r) => Number((await r.db.prepare('SELECT COUNT(*) AS n FROM world_cities').first()).n);
 const blockOwned = async (r) => Number((await r.db.prepare('SELECT COUNT(*) AS n FROM world_squares WHERE x BETWEEN 19 AND 23 AND y BETWEEN 11 AND 15 AND owner IS NOT NULL').first()).n);
 const expedition = (r, requestId) => r.db.prepare('SELECT * FROM city_expeditions WHERE request_id=?').bind(requestId).first();
+const incidents = async (r) => (await r.db.prepare('SELECT actor_nation,target_nation,x,y,kind,occurred_at FROM border_incidents ORDER BY target_nation').all()).results.map((row) => ({ ...row, x: Number(row.x), y: Number(row.y), occurred_at: Number(row.occurred_at) }));
 const snapshot = async (r) => ({
   cities: await cities(r),
   owned: await blockOwned(r),
@@ -231,6 +232,36 @@ for (const backend of ['sqlite', 'postgres']) {
       assert.equal(await cities(r), 0);
     } finally { await r.close(); }
   });
+
+  test(`#1537 a successful arrival records a border incident for a neighbouring nation (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      setTravel(r);
+      r.setFixtureEnv('HARIMU_BORDER_INCIDENTS_ENABLED', 'true');
+      await r.db.prepare("UPDATE world_squares SET owner='korund', zone='frontier' WHERE x=24 AND y=12").run();
+      const res = await found(r, 'found-travel-incident');
+      r.setNow(res.data.arrivesAt * 1000);
+      assert.equal((await r.call('world', null)).status, 200);
+      assert.equal((await expedition(r, 'found-travel-incident')).status, 'founded');
+      assert.deepEqual(await incidents(r), [{ actor_nation: 'kindle', target_nation: 'korund', x: 21, y: 13, kind: 'city_founding', occurred_at: res.data.arrivesAt }]);
+    } finally { await r.close(); }
+  });
+
+  test(`#1537 a failed arrival (site taken) writes no border incidents (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      setTravel(r);
+      r.setFixtureEnv('HARIMU_BORDER_INCIDENTS_ENABLED', 'true');
+      await r.db.prepare("UPDATE world_squares SET owner='korund', zone='frontier' WHERE x=24 AND y=12").run();
+      const res = await found(r, 'found-travel-incident-fail');
+      await r.db.prepare("UPDATE world_squares SET owner='korund', zone='frontier' WHERE x=21 AND y=13").run();
+      r.setNow(res.data.arrivesAt * 1000);
+      assert.equal((await r.call('world', null)).status, 200);
+      assert.equal((await expedition(r, 'found-travel-incident-fail')).status, 'failed');
+      assert.equal(await cities(r), 0);
+      assert.deepEqual(await incidents(r), []);
+    } finally { await r.close(); }
+  });
 }
 
 test('#1537 a missing city_expeditions table adds no expedition and does not throw (sqlite)', async () => {
@@ -312,6 +343,12 @@ test('#1537 mutants of the as-of bound, route stop, en-route cap, founded guard,
       find: "flagOn(options.atlasEnv, 'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_CITY_FOUNDING_ENABLED')",
       replace: "flagOn(options.atlasEnv, 'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED')",
       pattern: 'parent founding flag is off',
+    },
+    {
+      file: 'lib/city-expedition-travel.ts',
+      find: 'foundedAt: arrivesAt, squares, env }),',
+      replace: 'foundedAt: arrivesAt, squares }),',
+      pattern: 'successful arrival records a border incident',
     },
     {
       file: 'lib/city-expedition-travel.ts',
