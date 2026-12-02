@@ -121,7 +121,7 @@ export function worldRunnerChains(db: GameDatabase, now: number, options: Runner
      { name: 'warEndings', on: options.war === true && options.warEndings === true, run: () => decideWarEndings(db, now, { enabled: options.warWeariness === true, losses: options.warWearinessLosses === true, peaceRevert: options.peaceRevert === true }).catch(warnOnly('war endings')) }],
     // #612: the Founding Period's one day-30 event per MVP nation (idempotent).
     [{ name: 'foundingDay30', on: options.foundingPeriod === true, run: () => runFoundingDay30(db, now).catch(warnOnly('founding day-30')) }],
-    // #1537: expeditions whose arrives_at is due claim (or fail) once. Missing table is a no-op. Not a new #679 chain; not in cron-advance.
+    // #1537: expeditions whose arrives_at is due claim (or fail) once. Missing table is a no-op. Not a new #679 chain; arrival is a flag-gated advanceWorld runner only.
     [{ name: 'cityExpeditionTravel', on: flagOn(options.atlasEnv, 'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_CITY_FOUNDING_ENABLED'), run: () => settleCityExpeditions(db, now, options.atlasEnv).catch(warnOnly('city expedition travel')) }],
     // #825 Kindle vote-buying watch: one idempotent sweep statement over direct transfers/gifts only (none exist yet, so no query) (HARIMU_VOTE_BUYING_WATCH_ENABLED; citizen POST path only, never a GET).
     [{ name: 'voteBuyingWatch', on: options.voteBuyingWatch === true, run: () => runVoteBuyingWatch(db, now).catch(warnOnly('vote-buying watch')) }],
