@@ -25,3 +25,27 @@ export async function truceCitiesFor(db: GameDatabase, squares: readonly { x: nu
 }
 /** True when the square sits in the claim block of one of `cities`. */
 export const underTruce = (sq: { x: number; y: number }, cities: readonly TruceCity[]) => cities.some(c => Math.max(Math.abs(sq.x - c.x), Math.abs(sq.y - c.y)) <= claimRadius);
+
+/** #1547: read-only truce notice for a founded city, or empty when the city is not under truce (seed capitals have no world_cities row). */
+export type FoundationTruceRead = { label: string; notice: string; endsAt: number; proposal: true };
+export function foundationTruceRead(city: { name: string; foundedAt: number }, now: number): FoundationTruceRead | null {
+  if (!inFoundationTruce(city.foundedAt, now)) return null;
+  return { label: foundationTruce.label, notice: truceText(city), endsAt: Math.floor(city.foundedAt) + FOUNDATION_TRUCE_SECONDS, proposal: true };
+}
+export async function foundationTruceFields(db: GameDatabase, cityId: string | null | undefined, now: number): Promise<{ foundationTruce: FoundationTruceRead } | Record<string, never>> {
+  if (!cityId) return {};
+  const row = await db.prepare('SELECT name,founded_at FROM world_cities WHERE id=?').bind(cityId)
+    .first<{ name: string; founded_at: number }>().catch(tolerate(isMissingRelation, null));
+  if (!row) return {};
+  const read = foundationTruceRead({ name: row.name, foundedAt: Number(row.founded_at) }, now);
+  return read ? { foundationTruce: read } : {};
+}
+export async function isNationFoundedCity(db: GameDatabase, nationId: string, cityId: string): Promise<boolean> {
+  const row = await db.prepare('SELECT 1 AS x FROM world_cities WHERE id=? AND nation_id=?').bind(cityId, nationId)
+    .first().catch(tolerate(isMissingRelation, null));
+  return Boolean(row);
+}
+export async function nationFoundationTruceFields(db: GameDatabase, nationId: string | null | undefined, cityId: string | null | undefined, now: number): Promise<{ foundationTruce: FoundationTruceRead } | Record<string, never>> {
+  if (!nationId || !cityId || !(await isNationFoundedCity(db, nationId, cityId))) return {};
+  return foundationTruceFields(db, cityId, now);
+}

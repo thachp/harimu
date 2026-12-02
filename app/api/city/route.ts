@@ -1,6 +1,7 @@
 import {authenticatedUserId} from '@/lib/auth';
 import {getDatabase} from '@/lib/db';
-import {startCityTravel} from '@/lib/travel';
+import {readTravel,startCityTravel} from '@/lib/travel';
+import {isNationFoundedCity,nationFoundationTruceFields} from '@/lib/foundation-truce'; // #1547
 import {env} from 'cloudflare:workers';
 import {isSameOriginCommand,readCommandObject} from '@/lib/command-request';
 import {bindBrasswellPortEnv,bindCorvelIslesEnv,bindDaoWorksEnv,bindDunkarPassEnv,bindDunmorrowEnv,bindMarrowMillsEnv,bindRuelWorksEnv,bindThessalyWellsEnv,bindVakkHarborEnv,CORVEL_ISLES_FLAG,CORVEL_ISLES_REGATTA_NOTE,DUNMORROW_FLAG,DUNMORROW_HEARTH_NOTE,LUME_MESA_PILGRIMAGE_NOTE,STONEHEARTH_BIRTHDAY_NOTE,STONEHEARTH_HOST_NOTE,STONEHEARTH_PLAN_NOTE,cityForNation,cityImportsFields,citySpecialtyFields,cityCaptureNote,cityCivicUnitNote,cityGovernorFields} from '@/lib/cities'; // #996 specialty, #1001 imports, #1002 capture, #1006 civic unit, #1007 governor, #1241 port, #1242 Dunmorrow, #1259 Corvel Isles, #1261 port, #1270 Ruel Works, #1271 Thessaly Wells, #1275 Marrow Mills, #1279 Dao Works, #1282 Dunkar Pass, #1373 Stonehearth host notes, #1437 Lume Mesa
@@ -85,11 +86,23 @@ async function withTierUnlocks(db:Awaited<ReturnType<typeof getDatabase>>,nation
  if(seaOn&&/port/i.test(cityForNation(nationId,cityId)?.role??'')){const clock=await worldClock(db);const n=seasonAt(clock)==='winter'?seaLanesStormNote(clock!.epochSeconds*1000,clock!.nowSeconds*1000,true):null;if(n)out={...out,seaLanesNote:n};} // #1034 ports only (ARC #1037), winter only
  return out;
 }
+
+/** #1547: when travel is on, attach the truce only if the arrived place is a founded city of the viewer's nation, not a catalog city. */
+async function viewingFoundedCityId(db:Awaited<ReturnType<typeof getDatabase>>,userId:string,nationId:string,now:number){
+ if((env as unknown as {HARIMU_TRAVEL_ENABLED?:string}).HARIMU_TRAVEL_ENABLED!=='true')return null;
+ const travel=await readTravel(db,userId,now,true);
+ const id=travel.location?.cityId;
+ if(id&&await isNationFoundedCity(db,nationId,id))return id;
+ return null;
+}
+async function withFoundationTruce(db:Awaited<ReturnType<typeof getDatabase>>,userId:string,nationId:string,now:number,body:Record<string,unknown>){
+ return {...body,...(await nationFoundationTruceFields(db,nationId,await viewingFoundedCityId(db,userId,nationId,now),now))};
+}
 export async function GET(request:Request){
  const ctx=await context(request);if(!ctx)return json({error:'Sign in required.'},401);if(!ctx.nationId)return json({error:'Enroll in a nation first.'},403);
  const location=await readCityLocation(ctx.db,ctx.userId,ctx.nationId,ctx.now);
  const reads=await cityReads(ctx.db,ctx.userId,ctx.nationId,location.currentCityId,ctx.now);
- return json(await withTierUnlocks(ctx.db,ctx.nationId,location.currentCityId,{...location,...spaField(ctx.nationId,location.homeCityId,location.currentCityId),...reads,...hearthHost(ctx.nationId,location.currentCityId,ctx.now),...regattaHost(ctx.nationId,location.currentCityId,ctx.now),...await festivalHost(ctx.db,ctx.nationId,location.currentCityId,ctx.now)}));
+ return json(await withFoundationTruce(ctx.db,ctx.userId,ctx.nationId,ctx.now,await withTierUnlocks(ctx.db,ctx.nationId,location.currentCityId,{...location,...spaField(ctx.nationId,location.homeCityId,location.currentCityId),...reads,...hearthHost(ctx.nationId,location.currentCityId,ctx.now),...regattaHost(ctx.nationId,location.currentCityId,ctx.now),...await festivalHost(ctx.db,ctx.nationId,location.currentCityId,ctx.now)})));
 }
 export async function POST(request:Request){
  if(!isSameOriginCommand(request))return json({error:'Same-origin request required.'},403);
