@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
 import { armyMapEnabled, marchPace, readActiveWars, readArmyPositions } from '@/lib/army-map';
+import { battleTerrainEnabled, withStagingDefense, type StagingDefense } from '@/lib/army-battle'; // #1559
 import { ARMY_SUPPLY_RANGE_SQUARES, armySupplyEnabled, withSupply } from '@/lib/army-supply';
 import { winterMarchEnabled } from '@/lib/winter-march'; // #1038
 import { armyQuartermasterEnabled, readQuartermasterExtra } from '@/lib/army-quartermaster'; // #1053
@@ -22,7 +23,8 @@ export async function GET(request: Request) {
   // #1053: quartermaster shifts widen each unit's range (one read, only while that flag is on).
   const qm = armySupplyEnabled(env) && armyQuartermasterEnabled(env) ? await readQuartermasterExtra(db, now) : null;
   const units = armySupplyEnabled(env) ? withSupply(map.units, wars, now, pace, n => qm?.get(n) ?? 0).map(u => qm ? { ...u, supply: { ...u.supply, rangeSquares: ARMY_SUPPLY_RANGE_SQUARES + (qm.get(u.nationId) ?? 0) } } : u) : null;
-  const body = units ? { ...map, units } : map;
+  // #1559: with the terrain flag on (it needs army battles), a marching or staged unit also carries the defense value of its staging square. Pure: no extra read.
+  const base = units ? { ...map, units } : map, body = battleTerrainEnabled(env) ? { ...base, units: withStagingDefense(base.units, wars, now) } : base;
   const headers = { 'Cache-Control': 'private, no-store' };
   // #1417: flag off skips the squares read so the wars-table read count stays the same.
   if (!flagOn(env, korundMapFogFlag)) return Response.json(body, { headers });
@@ -31,5 +33,10 @@ export async function GET(request: Request) {
   const row = await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{ nation_id: string | null }>();
   if (row?.nation_id !== 'korund') return Response.json(body, { headers });
   const visible = new Set(korundFogSquares((await readWorldSquares(db)).squares).map(square => `${square.x},${square.y}`));
-  return Response.json({ ...body, units: body.units.filter(unit => visible.has(`${unit.x},${unit.y}`)) }, { headers });
+  // #1559: fog also hides a staging square the viewer cannot see, so the extra key never shows what the fog hides.
+  const shown = body.units.filter(unit => visible.has(`${unit.x},${unit.y}`)).map(unit => {
+    const { staging, ...rest } = unit as typeof unit & { staging?: StagingDefense };
+    return staging && !visible.has(`${staging.x},${staging.y}`) ? rest : unit;
+  });
+  return Response.json({ ...body, units: shown }, { headers });
 }
