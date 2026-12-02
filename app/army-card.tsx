@@ -5,6 +5,7 @@ import { armyFailureNote, squadStance, unitCard, unitMembership } from '@/lib/ar
 import { armyStances, type ArmyCommand } from '@/lib/army-rules';
 import { SessionRetry, okOr5xx, useLoadRetry } from './session-retry';
 import type { ArmyView } from '@/lib/army';
+import { newcomerShieldLine } from '@/lib/newcomer-shield-line';
 
 const fill = (text: string, unit: string, officer = '') => text.replace('{unit}', unit).replace('{officer}', officer);
 export function ArmyCard() {
@@ -45,6 +46,7 @@ export function ArmyCard() {
     {unit.battle?.stances && <p>{stanceMixLine(unit.battle.stances)}</p>}
     {unit.battle?.opponentStances && <p>{opponentStanceLine(unit.battle)}</p>}
     {army.woundedUntil && <p>{woundedLine(army.woundedUntil)}</p>}
+    {army.newcomerShield && <p>{newcomerShieldLine(army.newcomerShield)}</p>}{/* #1548 read-only */}
     {army.member ? <>
       <fieldset><legend>{squadStance.label}</legend>
         {armyStances.map(s => <label key={s}><input type="radio" name="stance" checked={army.stance === s} onChange={() => void send({ action: 'stance', stance: s }, squadStance.helpers[s].text)} />{squadStance.labels[s]}</label>)}
