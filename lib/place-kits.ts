@@ -45,6 +45,12 @@ export function housePlot(house: { x: number; z: number }, kit: PlaceKit | null)
   const rh = kit.roof === 'gable' ? 0.64 : kit.roof === 'stepped' ? 0.26 : 0.2, roof: [number, number, number] = kit.roof === 'gable' ? [0.72 * w, rh, 1.75 * w] : kit.roof === 'stepped' ? [1.45 * w, rh, 1.25 * w] : [1.95 * w, rh, 1.75 * w];
   return { x, z, wall, wallY, roof, roofY: top + rh / 2, sphere: null };
 }
+/** Distance from a plot centre the walk must keep. The flag-off plot is exactly 1.35. A dome uses the sphere's x and z extents. */
+export function plotReach(shape: HouseShape): number {
+  if (!shape.sphere && shape.wall[0] === 1.7 && shape.wall[1] === 1.3 && shape.wall[2] === 1.5 && shape.roof[0] === 1.9 && shape.roof[1] === 0.45 && shape.roof[2] === 1.7) return 1.35;
+  const spanX = shape.sphere ? shape.sphere[0] : Math.max(shape.wall[0], shape.roof[0]), spanZ = shape.sphere ? shape.sphere[2] : Math.max(shape.wall[2], shape.roof[2]);
+  return Math.max(1.35, Math.hypot(spanX / 2, spanZ / 2) + 0.22);
+}
 /** Roof cap for a wall of footprint `w` whose top is `h`. `y` is the mesh centre. Low graphics drops the second piece. */
 export function roofPose(roof: RoofStyle, w: number, h: number, low: boolean): RoofPose {
   const box = (sx: number, sy: number, sz: number, y: number): RoofPiece => ({ sx, sy, sz, y });
