@@ -5,6 +5,7 @@ import { newcomerShield } from './war-protections-copy.ts';
 
 export type NewcomerShieldRead = { label: string; banner: string; explainer: string; endsAt: number; proposal: true };
 
+/** Floors ISO timestamps to whole seconds. runDraft compares created_at as an ISO string, so a created_at with milliseconds (e.g. 12:00:00.500Z) can drop from this readout at the end second while the draft still skips that citizen for up to one more second. Harmless. */
 export function createdAtSeconds(createdAt: string | number): number {
   return typeof createdAt === 'number' ? Math.floor(createdAt) : Math.floor(Date.parse(String(createdAt)) / 1000);
 }
@@ -29,5 +30,3 @@ export async function newcomerShieldFields(db: GameDatabase, userId: string | nu
   return read ? { newcomerShield: read } : {};
 }
 
-/** #1548: label, banner and end time on the army / military readout. endsAt is unix seconds. */
-export const newcomerShieldLine = (s: { label: string; banner: string; endsAt: number }) => `${s.label}. ${s.banner} ${new Date(s.endsAt * 1000).toISOString()}`;

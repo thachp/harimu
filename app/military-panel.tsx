@@ -6,7 +6,7 @@ import { NationCrest } from './nation-crest';
 import { militaryEnabled } from '@/lib/military';
 import { unitCard, unitMembership } from '@/lib/army-copy';
 import type { ArmyView } from '@/lib/army';
-import { newcomerShieldLine } from '@/lib/newcomer-shield';
+import { newcomerShieldLine } from '@/lib/newcomer-shield-line';
 import { fillWarText, isWarNation, warNationNames } from '@/lib/war-rules';
 import { citizenSafety, defenseWindow, mobilizationStatus, noticesFor, warBanner } from '@/lib/war-copy';
 import { siegeRules, siegeStrip } from '@/lib/siege-copy';

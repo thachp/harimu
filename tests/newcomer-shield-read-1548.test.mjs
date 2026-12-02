@@ -103,16 +103,24 @@ test('helper: missing users omit; in-window copy is pinned to war-protections-co
   assert.equal(copy.newcomerShield.explainer.text, explainer);
   const conscription = await r.importModule('lib/army-conscription.ts');
   assert.equal(conscription.NEWCOMER_SHIELD_SECONDS, T);
+  const { newcomerShieldLine } = await import('../lib/newcomer-shield-line.ts');
   const endsAt = nowS - 3 * 86400 + T;
-  assert.equal(m.newcomerShieldLine({ label, banner, endsAt }), `${label}. ${banner} ${new Date(endsAt * 1000).toISOString()}`);
+  assert.equal(newcomerShieldLine({ label, banner, endsAt }), `${label}. ${banner} ${new Date(endsAt * 1000).toISOString()}`);
 });
 
 test('ArmyCard and MilitaryPanel: no-shield markup unchanged; the notice and end time render when provided', async () => {
   const { readFile } = await import('node:fs/promises');
+  const { newcomerShieldLine } = await import('../lib/newcomer-shield-line.ts');
   const endsAt = Math.floor(DAY0 / 1000) + T;
-  const line = `${label}. ${banner} ${new Date(endsAt * 1000).toISOString()}`;
+  const shield = { label, banner, explainer, endsAt, proposal: true };
+  const line = newcomerShieldLine(shield);
+  assert.equal(line, `${label}. ${banner} ${new Date(endsAt * 1000).toISOString()}`);
   const cardSrc = await readFile(new URL('../app/army-card.tsx', import.meta.url), 'utf8');
   const panelSrc = await readFile(new URL('../app/military-panel.tsx', import.meta.url), 'utf8');
+  assert.match(cardSrc, /from '@\/lib\/newcomer-shield-line'/);
+  assert.match(panelSrc, /from '@\/lib\/newcomer-shield-line'/);
+  assert.doesNotMatch(cardSrc, /from '@\/lib\/newcomer-shield'/);
+  assert.doesNotMatch(panelSrc, /from '@\/lib\/newcomer-shield'/);
   assert.match(cardSrc, /newcomerShieldLine\(army\.newcomerShield\)/);
   assert.match(panelSrc, /newcomerShieldLine\(shown\.newcomerShield\)/);
   const { build } = await import('esbuild');
@@ -126,14 +134,33 @@ test('ArmyCard and MilitaryPanel: no-shield markup unchanged; the notice and end
   const code = out.outputFiles[0].text.replace(/from "([^".][^"]*)"/g, (_, m) => `from "${import.meta.resolve(m)}"`);
   const mod = await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
   const React = (await import('react')).default, { renderToStaticMarkup } = await import('react-dom/server');
+  const { createRoot } = await import('react-dom/client');
+  const { act } = await import('react');
   const nation = { id: 'kindle', name: 'Kindle Republic' };
   const cardBase = renderToStaticMarkup(React.createElement(mod.ArmyCard));
   assert.equal(cardBase.includes('Newcomer shield'), false);
   const panelBase = renderToStaticMarkup(React.createElement(mod.MilitaryPanel, { nation, citizenNationId: 'kindle', enabled: true }));
   assert.equal(panelBase.includes('Newcomer shield'), false);
   assert.equal(panelBase.includes(explainer), false);
-  const withShield = renderToStaticMarkup(React.createElement('p', null, line));
-  assert.ok(withShield.includes(label) && withShield.includes(banner) && withShield.includes(new Date(endsAt * 1000).toISOString()));
+
+  const { Window } = await import('happy-dom');
+  const w = new Window({ url: 'http://localhost/' });
+  globalThis.window = w; globalThis.document = w.document; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const unit = { id: 'kindle-home-guard', name: 'Kindle Home Guard', officer: 'Captain Arden', memberCount: 0, openToVolunteers: true };
+  const army = { unit, member: false, stance: null, newcomerShield: shield };
+  globalThis.fetch = async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes('/api/army') ? { army } : {}) });
+  const el = document.createElement('div'); document.body.appendChild(el);
+  const root = createRoot(el);
+  const tick = () => new Promise(r => setTimeout(r, 0));
+  await act(async () => { root.render(React.createElement(mod.ArmyCard)); await tick(); });
+  assert.ok(el.textContent.includes(label), 'ArmyCard renders the shield label');
+  assert.ok(el.textContent.includes(banner), 'ArmyCard renders the banner');
+  assert.ok(el.textContent.includes(new Date(endsAt * 1000).toISOString()), 'ArmyCard renders endsAt');
+  await act(async () => { root.render(React.createElement(mod.MilitaryPanel, { nation, citizenNationId: 'kindle', enabled: true })); await tick(); });
+  assert.ok(el.textContent.includes(label), 'MilitaryPanel renders the shield label');
+  assert.ok(el.textContent.includes(banner), 'MilitaryPanel renders the banner');
+  assert.ok(el.textContent.includes(new Date(endsAt * 1000).toISOString()), 'MilitaryPanel renders endsAt');
+  await act(async () => root.unmount()); el.remove();
 });
 
 test('mutants of the as-of bound and endsAt are caught', () => {

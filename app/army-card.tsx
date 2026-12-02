@@ -5,7 +5,7 @@ import { armyFailureNote, squadStance, unitCard, unitMembership } from '@/lib/ar
 import { armyStances, type ArmyCommand } from '@/lib/army-rules';
 import { SessionRetry, okOr5xx, useLoadRetry } from './session-retry';
 import type { ArmyView } from '@/lib/army';
-import { newcomerShieldLine } from '@/lib/newcomer-shield';
+import { newcomerShieldLine } from '@/lib/newcomer-shield-line';
 
 const fill = (text: string, unit: string, officer = '') => text.replace('{unit}', unit).replace('{officer}', officer);
 export function ArmyCard() {
