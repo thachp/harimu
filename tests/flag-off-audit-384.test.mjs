@@ -40,6 +40,7 @@ const flagOffPins = {
   HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED: 'war-loss-confidence-1515.test.mjs', // #1515 flag off: Confidence is decree-only and war_end_terms is not read
   HARIMU_EMBARGO_STABILITY_ENABLED: 'embargo-stability-1526.test.mjs', // #1526 flag off: Stability JSON is unchanged and embargoes is not read
   HARIMU_AI_TREATY_EMBARGO_ENABLED: 'ai-treaty-embargo-1505.test.mjs', // #1505 flag off: no proposal, no lift, and the cron does not break a NAP
+  HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED: 'battle-frontier-capture-1541.test.mjs', // #1541 flag off: a stored attacker win writes no transfer, refusal, or square change
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
   HARIMU_CITY_TIER_FESTIVAL_NOTE_ENABLED: 'city-tier-festival-note-984.test.mjs',
