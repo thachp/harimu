@@ -1,4 +1,4 @@
-/** #1538: GET /api/account/export downloads the signed-in player's own records as JSON. Flag HARIMU_ACCOUNT_EXPORT_ENABLED (GRAY 109, index 107),
+/** #1538: GET /api/account/export downloads the signed-in player's own records as JSON. Flag HARIMU_ACCOUNT_EXPORT_ENABLED (GRAY 109, index 108),
  *  no migration. Own rows only, no peer names, report snapshots, ballots or staff data; a missing table is an empty section; one export per 10 minutes. SQLite + PGlite. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

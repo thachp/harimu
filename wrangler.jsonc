@@ -275,7 +275,9 @@
       "HARIMU_BORDER_INCIDENTS_ENABLED": "true",
       // #1537: a city-founding expedition travels to the site and claims on arrival (docs §15.1). Off: founding still claims in the request and city_expeditions is not read. Only acts when HARIMU_CITY_FOUNDING_ENABLED is on too. GRAY 107 at index 106, after border incidents.
       "HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED": "true",
-      // #1538: GET /api/account/export downloads the signed-in player's own game records as JSON and the account menu shows "Export my data" (docs §22.2/§22.3; our half, not Clerk's). Off: the route is 404 and the menu has no link. GRAY 109 at index 107, after #1537 city expedition travel (index 106).
+      // #1541: an attacker-won field battle moves one defender frontier square through transferBattleSquares (docs §15.3). Off: the stored battle is unchanged and no square, transfer, or refusal is written. Needs HARIMU_ARMY_BATTLES_ENABLED. GRAY 108 label, dense index 107, after expedition travel.
+      "HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED": "true",
+      // #1538: GET /api/account/export downloads the signed-in player's own game records as JSON and the account menu shows "Export my data" (docs §22.2/§22.3; our half, not Clerk's). Off: the route is 404 and the menu has no link. GRAY 109 at index 108, after #1544 frontier capture (index 107).
       "HARIMU_ACCOUNT_EXPORT_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
@@ -539,6 +541,8 @@
     "HARIMU_CHAT_SHADOW_MUTE": "",
     // #1517: temporary chat bans (docs 21.3). Operator list of citizenId@startISO..endISO entries (end required, at most 30 days, max 90, no overlapping windows of one id), comma-separated, not a secret. Banned citizens cannot post in any chat channel (403 chat_banned) but can still read and delete their own posts. Empty: nobody is banned. Malformed: bans nobody, logs a warning.
     "HARIMU_CHAT_BAN": "",
+    // #1532: Kindle presidential vote voiding (docs 21.3). Operator list of citizen ids, comma-separated, cap 90, not a secret. A listed id is refused when casting or changing a ballot. Empty: nobody is listed. Non-string or over-cap: voids nobody, logs a warning. Already-cast anonymous rankings stay in the tally.
+    "HARIMU_KINDLE_VOID_VOTES": "",
     // QA tooling (#138): preview-only nation switch for allowlisted QA account ids (set ids in the dashboard; --keep-vars keeps them).
     "HARIMU_QA_TEST_CITIZENS": "false"
   },

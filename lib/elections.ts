@@ -1,4 +1,6 @@
+import {env} from 'cloudflare:workers';
 import type {GameDatabase} from './database-contract';
+import {logAlreadyCastVoidListed} from './kindle-void-votes';
 import {instantRunoffCounts,type RunoffResult} from './instant-runoff';
 import {trustedBallotPrivacyReady,ballotPrivacyReason} from './ballot-privacy';
 import {citizenDistrict,districtBallotCounts,type DistrictBallotCount} from './citizen-district';
@@ -77,7 +79,7 @@ export async function finalizeDueElection(db:GameDatabase,now:number){
  for(const {id} of due.results){
   await db.prepare('UPDATE civic_elections SET closed_at=? WHERE id=? AND closed_at IS NULL AND closes_at<=?').bind(now,id,now).run();
   const election=await db.prepare('SELECT result_json FROM civic_elections WHERE id=? AND closed_at IS NOT NULL').bind(id).first<{result_json:string|null}>();
-  if(election&&!election.result_json)await db.prepare('UPDATE civic_elections SET result_json=? WHERE id=? AND closed_at IS NOT NULL AND result_json IS NULL').bind(JSON.stringify(await countedResult(db,id)),id).run();
+  if(election&&!election.result_json){await db.prepare('UPDATE civic_elections SET result_json=? WHERE id=? AND closed_at IS NOT NULL AND result_json IS NULL').bind(JSON.stringify(await countedResult(db,id)),id).run();await logAlreadyCastVoidListed(db,id,(env as unknown as {HARIMU_KINDLE_VOID_VOTES?:string}).HARIMU_KINDLE_VOID_VOTES);}
  }
 }
 async function finalizedResult(db:GameDatabase,now:number,readOnly:boolean,id:string){
