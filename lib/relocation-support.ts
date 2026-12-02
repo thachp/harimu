@@ -3,9 +3,10 @@ import { isUniqueViolation } from './db-errors';
 import { outpostCityForNation } from './cities';
 import { perCitizenMinor, protocolPotMinor, reliefLapseSeconds, reliefNations, reliefTreasuryTopupCapMinor, reliefWeekSeconds } from './relocation-support-rules';
 
-/** #470 slice 2 (Decision 109): relocation support claims, off by default behind HARIMU_RELOCATION_SUPPORT_ENABLED. After a city capture, each eligible defender citizen whose home city it was claims one flat
- *  Tessera payout. The pot is written once, at the first claim, from the capped protocol budget (plus a defender-treasury top-up that is 0 until Patrick sets a cap). Claims are their own table and count in
- *  the shared balance (tesseraBalanceSql); the ledger reason CHECK is untouched. The capture code is untouched: support is a separate step. No exchange, cash-out, Spark or Kindle exchange link. */
+/** #470 slice 2 (Decision 109) + evacuee eligibility: relocation support claims, off by default behind HARIMU_RELOCATION_SUPPORT_ENABLED. After a city capture, each eligible defender citizen who has a
+ *  citizen_evacuations row for that capture claims one flat Tessera payout (pre-siege, verified human, Kindle defender, lapse and one claim still apply). The pot is written once, at the first claim, from the
+ *  capped protocol budget (plus a defender-treasury top-up that is 0 until Patrick sets a cap). Claims are their own table and count in the shared balance (tesseraBalanceSql); the ledger reason CHECK is
+ *  untouched. The capture and evacuation code is untouched: support is a separate step. No exchange, cash-out, Spark or Kindle exchange link. */
 export const relocationSupportSchemas = [
   `CREATE TABLE IF NOT EXISTS relocation_support_pots (
  capture_id TEXT PRIMARY KEY REFERENCES city_captures(id) ON DELETE CASCADE,
@@ -39,8 +40,7 @@ export function parseReliefCommand(body: Record<string, unknown>): ReliefCommand
   return { captureId: body.captureId, requestId: body.requestId };
 }
 
-/** The citizens' home-city id for a captured city key: an outpost is its catalog id, a founded city its world_cities id. [ASSUMPTION] Today no citizen's home city is an outpost or a founded city (homes are the
- *  capital and two catalog cities, which can never be captured), so in practice nobody is eligible yet: this is the home-city gap #470 lists as open. */
+/** The citizens' home-city id for a captured city key: an outpost is its catalog id, a founded city its world_cities id. Eligibility no longer uses this (#470 evacuee slice): a citizen_evacuations row for the capture does. */
 export function homeCityForCapture(cityKey: string): string | null {
   if (cityKey.startsWith('city:')) return cityKey.slice('city:'.length) || null;
   if (cityKey.startsWith('outpost:')) return outpostCityForNation(cityKey.slice('outpost:'.length))?.id ?? null;
@@ -48,12 +48,12 @@ export function homeCityForCapture(cityKey: string): string | null {
 }
 
 type Capture = { id: string; defender_nation: string; captured_at: number; city_key: string; siege_created_at: number };
-const eligibleFrom = `FROM citizens c JOIN citizen_city_locations l ON l.user_id=c.clerk_user_id WHERE c.nation_id=? AND l.nation_id=? AND l.home_city_id=? AND c.created_at<?`;
+const eligibleFrom = `FROM citizens c JOIN citizen_evacuations e ON e.user_id=c.clerk_user_id AND e.capture_id=? WHERE c.nation_id=? AND c.created_at<?`;
 
 /** Writes the pot once (primary key), the first time anyone claims. The weekly cap is re-checked inside the insert, so two first claims on different captures cannot overrun it. */
-async function ensurePot(db: GameDatabase, capture: Capture, home: string, now: number) {
+async function ensurePot(db: GameDatabase, capture: Capture, now: number) {
   const before = new Date(Number(capture.siege_created_at) * 1000).toISOString(), since = now - reliefWeekSeconds;
-  const eligible = Number((await db.prepare(`SELECT COUNT(*) AS n ${eligibleFrom}`).bind(capture.defender_nation, capture.defender_nation, home, before).first<{ n: number }>())?.n ?? 0);
+  const eligible = Number((await db.prepare(`SELECT COUNT(*) AS n ${eligibleFrom}`).bind(capture.id, capture.defender_nation, before).first<{ n: number }>())?.n ?? 0);
   for (let attempt = 0; attempt < 3; attempt++) {
     const existing = await db.prepare('SELECT per_citizen_minor, protocol_minor, treasury_topup_minor FROM relocation_support_pots WHERE capture_id=?').bind(capture.id).first<{ per_citizen_minor: number }>();
     if (existing) return existing;
@@ -74,11 +74,11 @@ export async function claimRelocationSupport(db: GameDatabase, userId: string, c
   if (!capture) return fail(404, 'no_capture', 'No such city capture.');
   if (!reliefNations.includes(capture.defender_nation)) return fail(409, 'nation_not_supported', 'Relocation support is not available for this nation yet.');
   if (now > Number(capture.captured_at) + reliefLapseSeconds) return fail(409, 'lapsed', 'Relocation support for this city has closed.');
-  const home = homeCityForCapture(capture.city_key), before = new Date(Number(capture.siege_created_at) * 1000).toISOString();
-  const mine = home ? await db.prepare(`SELECT 1 AS present ${eligibleFrom} AND c.clerk_user_id=?`).bind(capture.defender_nation, capture.defender_nation, home, before, userId).first() : null;
-  if (!home || !mine) return fail(403, 'not_eligible', 'Relocation support is for citizens whose home was this city before the siege.');
+  const before = new Date(Number(capture.siege_created_at) * 1000).toISOString();
+  const mine = await db.prepare(`SELECT 1 AS present ${eligibleFrom} AND c.clerk_user_id=?`).bind(capture.id, capture.defender_nation, before, userId).first();
+  if (!mine) return fail(403, 'not_eligible', 'Relocation support is for citizens who were evacuated from this city.');
   if (!await verify(userId)) return fail(403, 'not_verified', 'Relocation support is claimed only by a verified human citizen.');
-  const pot = await ensurePot(db, capture, home, now);
+  const pot = await ensurePot(db, capture, now);
   if (!pot || !(Number(pot.per_citizen_minor) > 0)) return fail(409, 'pot_empty', 'No funds are available for relocation support.');
   try {
     // The pot total is re-checked in the insert, so claims never pay out more than the pot even if more citizens claim than were counted.
