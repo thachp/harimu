@@ -5,6 +5,7 @@ import { isSameOriginCommand, readCommandObject } from '@/lib/command-request';
 import { flagOn } from '@/lib/flag-pack.mjs';
 import { visitPermitOpts } from '@/lib/home-move';
 import { parseTravelCommand, readTravel, startTravel } from '@/lib/travel';
+import { foundationTruceFields } from '@/lib/foundation-truce'; // #1547
 
 export const dynamic = 'force-dynamic';
 const privateJson = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -14,7 +15,9 @@ const travelEnabled = () => (env as unknown as { HARIMU_TRAVEL_ENABLED?: string 
 export async function GET(request: Request) {
   const userId = await authenticatedUserId(request);
   if (!userId) return privateJson({ error: 'Sign in required.' }, 401);
-  return privateJson(await readTravel(await getDatabase(), userId, Math.floor(Date.now() / 1000), travelEnabled()));
+  const db = await getDatabase(), now = Math.floor(Date.now() / 1000);
+  const state = await readTravel(db, userId, now, travelEnabled());
+  return privateJson({ ...state, ...(await foundationTruceFields(db, state.location?.cityId, now)) });
 }
 
 export async function POST(request: Request) {
