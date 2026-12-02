@@ -91,9 +91,22 @@ export async function departCityExpedition(db: GameDatabase, userId: string, nat
   return pending(created, now);
 }
 
-export async function settleCityExpeditions(db: GameDatabase, now: number, env?: unknown): Promise<void> {
-  const due = (await db.prepare("SELECT id,nation_id,site_x,site_y,name,authority,founded_by,request_id,departs_at,arrives_at,status,failure_reason FROM city_expeditions WHERE status='en_route' AND arrives_at<=? ORDER BY arrives_at, request_id")
+const pendingDue = new WeakMap<GameDatabase, { now: number; rows: Promise<ExpeditionRow[]> }>();
+async function dueCityExpeditions(db: GameDatabase, now: number): Promise<ExpeditionRow[]> {
+  return (await db.prepare("SELECT id,nation_id,site_x,site_y,name,authority,founded_by,request_id,departs_at,arrives_at,status,failure_reason FROM city_expeditions WHERE status='en_route' AND arrives_at<=? ORDER BY arrives_at, request_id")
     .bind(now).all<ExpeditionRow>().catch(tolerate(isMissingRelation, { results: [] as ExpeditionRow[] }))).results;
+}
+/** #1542/#679: start this read on the same round of trips as an existing advanceWorld await; settle reuses the result. */
+export function prefetchDueCityExpeditions(db: GameDatabase, now: number): Promise<ExpeditionRow[]> {
+  const rows = dueCityExpeditions(db, now);
+  pendingDue.set(db, { now, rows });
+  return rows;
+}
+
+export async function settleCityExpeditions(db: GameDatabase, now: number, env?: unknown): Promise<void> {
+  const pending = pendingDue.get(db);
+  pendingDue.delete(db);
+  const due = await (pending && pending.now === now ? pending.rows : dueCityExpeditions(db, now));
   if (!due.length) return;
   const squares = await loadSquares(db);
   // Incomplete map: leave due expeditions en_route for the next tick (a transient read should not fail them permanently).
