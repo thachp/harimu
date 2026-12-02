@@ -12,6 +12,7 @@ import { armyBattlesEnabled, battleTerrainEnabled, cardStanceCounts, readBattles
 import { unitById } from '@/lib/army-rules';
 import { readWoundedUntil, woundedRefusal } from '@/lib/army-wounds';
 import { armyQuartermasterEnabled, readQuartermasterExtra } from '@/lib/army-quartermaster'; // #1053
+import { newcomerShieldFields } from '@/lib/newcomer-shield'; // #1548
 
 export const dynamic = 'force-dynamic';
 const privateJson = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -49,7 +50,7 @@ export async function GET(request: Request) {
   // #911: a wounded citizen sees when they are back in action (flag off: no extra read).
   const wounded = armyBattlesEnabled(env) ? await readWoundedUntil(db, userId, now) : null;
   const march = pace && nationId ? winterRoadNote(nationId, await readActiveWars(db), now, pace) : null;
-  return privateJson({ army: { ...army, ...(march ? { march } : {}), ...(until ? { serveUntil: until } : {}), ...(wounded ? { woundedUntil: wounded } : {}) } });
+  return privateJson({ army: { ...army, ...(march ? { march } : {}), ...(until ? { serveUntil: until } : {}), ...(wounded ? { woundedUntil: wounded } : {}), ...(await newcomerShieldFields(db, userId, now)) } }); // #1548 read-only
 }
 
 /** POST {action:'join', unitId} | {action:'leave'} | {action:'stance', stance}, each with a requestId (replay returns the current state, writes nothing). */
