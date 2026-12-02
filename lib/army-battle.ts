@@ -39,6 +39,20 @@ export const battleTerrainBonusPct = (terrain: string | undefined) => terrain ? 
 /** The attacker's staging square: the last point of the route, or the march origin when the route is empty. */
 export const stagingSquare = (march: { home: { x: number; y: number }; route: readonly { x: number; y: number }[] }) =>
   march.route.length ? march.route[march.route.length - 1] : march.home;
+/** #1559 (docs §6.2 "Defense value"): what the defender's ground is worth at a unit's staging square, read before the battle starts. It is the same
+ *  fortification and terrain points resolveBattle applies, from the same constants and terrain map: no new rule, no new number. */
+export type StagingDefense = { x: number; y: number; terrain: string | null; terrainBonusPct: number; fortificationBonusPct: number; defenseBonusPct: number };
+export function stagingDefenseAt(square: { x: number; y: number }, ground: ReadonlyMap<string, string> = terrainMap()): StagingDefense {
+  const terrain = ground.get(`${square.x},${square.y}`) ?? null, terrainBonusPct = battleTerrainBonusPct(terrain ?? undefined);
+  return { x: square.x, y: square.y, terrain, terrainBonusPct, fortificationBonusPct: BATTLE_FORTIFICATION_BONUS_PCT, defenseBonusPct: BATTLE_FORTIFICATION_BONUS_PCT + terrainBonusPct };
+}
+/** Pure, no database. A unit on a march (marching or staged) gets `staging`; a unit with no march is returned as it is, never a projection (ARC on #1559). */
+export function withStagingDefense<T extends { nationId: string }>(units: readonly T[], wars: readonly ArmyWar[], now: number, ground: ReadonlyMap<string, string> = terrainMap()): (T & { staging?: StagingDefense })[] {
+  return units.map(u => {
+    const march = unitMarch(u.nationId, wars, now);
+    return march ? { ...u, staging: stagingDefenseAt(stagingSquare(march), ground) } : u;
+  });
+}
 /** #738 battle losses (ARC): a unit's last stored battle caps its strength at what it had left, recovering this share of its full strength per game
  *  day after the battle ended, until the cap reaches full strength. */
 export const BATTLE_LOSS_RECOVERY_PCT_PER_GAME_DAY = 10;
