@@ -26,8 +26,6 @@
     // #790: square chat shadow-mute (docs 21.3), new messages only. Operator list of citizenId@muteISO or citizenId@muteISO..unmuteISO entries (max 90; unmute by closing the window, not deleting it), comma-separated, not a secret. Empty: nobody is muted. Malformed: mutes nobody, logs a warning.
     // #790 unmute: close the window (id@mute..unmute) so posts made during the mute stay hidden. Deleting an entry reveals that window's posts; only do it as a deliberate admin action.
     "HARIMU_CHAT_SHADOW_MUTE": "",
-    // #1532: Kindle presidential vote voiding (docs 21.3). Operator list of citizen ids, comma-separated, cap 90, not a secret. A listed id is refused when casting or changing a ballot. Empty: nobody is listed. Non-string or over-cap: voids nobody, logs a warning. Already-cast anonymous rankings stay in the tally.
-    "HARIMU_KINDLE_VOID_VOTES": "",
     "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsuaGFyaW11LmNvbSQ",
     "HARIMU_ACCOUNT_ELECTION_POC_ENABLED": "false",
     "HARIMU_STORAGE_MAINTENANCE": "false",
@@ -278,7 +276,9 @@
       // #1527: a purchase or city founding next to another MVP nation's land records a border incident that feeds the casus belli grievance score (docs §13.5). Off: border_incidents is never written or read and the score input stays 0. GRAY 105 at index 105, after #1505 AI treaty embargo (index 104). Grievance effect needs HARIMU_WAR_ENABLED and HARIMU_WAR_DECLARATION_LIMITS_ENABLED.
       "HARIMU_BORDER_INCIDENTS_ENABLED": "false",
       // #1537: a city-founding expedition travels to the site and claims on arrival (docs §15.1). Off: founding still claims in the request and city_expeditions is not read. Only acts when HARIMU_CITY_FOUNDING_ENABLED is on too. GRAY 107 at index 106, after border incidents.
-      "HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED": "false"
+      "HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED": "false",
+      // #1541: an attacker-won field battle moves one defender frontier square through transferBattleSquares (docs §15.3). Off: the stored battle is unchanged and no square, transfer, or refusal is written. Needs HARIMU_ARMY_BATTLES_ENABLED. GRAY 108 label, dense index 107, after expedition travel.
+      "HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",

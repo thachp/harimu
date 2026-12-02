@@ -118,7 +118,7 @@ export function inDefenseWindow(startHourUtc: number, at: number): boolean {
  *  `startHours` defaults to the seed windows; the server passes the saved ones (readDefenseWindows in lib/war.ts). */
 export const canResolveCityAssault = (defenderNation: string, at: number, startHours: DefenseStartHours = defaultDefenseStartHours) =>
   isWarNation(defenderNation) && inDefenseWindow(startHours[defenderNation], at);
-/** Docs 15.3: open-field skirmishes on frontier squares can happen anytime (they move control only slowly; that is not built here). */
+/** Docs 15.3: open-field skirmishes on frontier squares can happen anytime (control moves slowly on the battle tick, not in this predicate). */
 export const canResolveFieldSkirmish = () => true;
 /** When the window may next change; null when it has never been set (the first pick is free). */
 export const defenseWindowNextChange = (changedAt: number | null) => changedAt === null ? null : changedAt + defenseWindowConfig.changeCooldownSeconds;

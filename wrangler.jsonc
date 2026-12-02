@@ -274,7 +274,9 @@
       // #1527: a purchase or city founding next to another MVP nation's land records a border incident that feeds the casus belli grievance score (docs §13.5). Off: border_incidents is never written or read and the score input stays 0. GRAY 105 at index 105, after #1505 AI treaty embargo (index 104). Grievance effect needs HARIMU_WAR_ENABLED and HARIMU_WAR_DECLARATION_LIMITS_ENABLED.
       "HARIMU_BORDER_INCIDENTS_ENABLED": "true",
       // #1537: a city-founding expedition travels to the site and claims on arrival (docs §15.1). Off: founding still claims in the request and city_expeditions is not read. Only acts when HARIMU_CITY_FOUNDING_ENABLED is on too. GRAY 107 at index 106, after border incidents.
-      "HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED": "true"
+      "HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED": "true",
+      // #1541: an attacker-won field battle moves one defender frontier square through transferBattleSquares (docs §15.3). Off: the stored battle is unchanged and no square, transfer, or refusal is written. Needs HARIMU_ARMY_BATTLES_ENABLED. GRAY 108 label, dense index 107, after expedition travel.
+      "HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",
