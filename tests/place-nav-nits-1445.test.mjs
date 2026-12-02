@@ -53,8 +53,8 @@ describe('place nav nits 1445', { concurrency: false }, () => {
     assert.match(shell, /cityId: crumbTargets\?\.cityId, district: crumbTargets\?\.district/);
     assert.match(panels, /onWalk \? districtLabels\(slots\)/);
     assert.match(panels, /detail: placeNavShown\(\) \? 'Back to the walk'/);
-    assert.match(walk, /houseDoorPose\(houses\[you\]\)/);
-    assert.match(walk, /door\.position\.set\(doorPose\.x, doorPose\.y, doorPose\.z\)/);
+    assert.match(walk, /houseDoorPose\(plots\[you\]\)/);
+    assert.match(walk, /door\.position\.set\(plots\[you\]\.x \+ \(doorPose\.x - plots\[you\]\.x\) \* span, doorPose\.y, plots\[you\]\.z \+ \(doorPose\.z - plots\[you\]\.z\) \* span\)/);
     assert.match(walk, /door\.rotation\.y = doorPose\.rotationY/);
     const lifted = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^}]*)\}/g)].filter(rule => rule[2].includes('z-index:5') || rule[2].includes('z-index:auto'));
     assert.ok(lifted.length >= 2);
