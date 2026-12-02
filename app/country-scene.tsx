@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { citiesForNation, cityForNation } from '../lib/cities';
 import { desktopGateEnabled } from '../lib/desktop-gate';
-import { nationCities3dEnabled, onNationCity, pickNationCity } from '../lib/nation-cities-3d';
+import { clearNationCity, nationCities3dEnabled, onNationCity, pickNationCity } from '../lib/nation-cities-3d';
 import { NationCitiesScene } from './nation-cities-scene';
 import styles from './country-scene.module.css';
 
@@ -14,6 +14,7 @@ export function CountryScene({ nationId, currentCityId, homeCityId, onTravel, pe
   presence?: readonly { cityId: string; present: number }[];
 }) {
   const [destinationId, setDestinationId] = useState<string | null>(null);
+  useEffect(() => clearNationCity, [nationId]);
   useEffect(() => onNationCity(id => { if (!pending) setDestinationId(id); }), [pending]);
   const cities = citiesForNation(nationId);
   const destination = destinationId ? cityForNation(nationId, destinationId) : undefined;

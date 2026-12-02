@@ -37,4 +37,5 @@ let pickedCity: string | null = null;
 export function pickedNationCity() { return pickedCity; }
 export function subscribeNationCity(fn: () => void) { cityWatch.add(fn); return () => { cityWatch.delete(fn); }; }
 export function onNationCity(fn: (id: string) => void) { cityPick.add(fn); return () => { cityPick.delete(fn); }; }
+export function clearNationCity() { if (pickedCity === null) return; pickedCity = null; for (const fn of cityWatch) fn(); }
 export function pickNationCity(id: string) { pickedCity = id; for (const fn of cityPick) fn(id); for (const fn of cityWatch) fn(); }
