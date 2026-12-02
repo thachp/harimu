@@ -59,7 +59,7 @@ test('the explainer says what the game keeps, not what other players can see: fa
   for (const t of [...explainerLines(),EX.intro.text]) assert.doesNotMatch(t,/\b(the world knows|everyone|others? can see|visible|publicly|shown to|seen by)\b/i,t);
   for (const t of all()) assert.doesNotMatch(t,/reward|badge|prize|\bXP\b|bonus|points?\b/i,t);
 });
-test('unwired: nothing in app/, components/ or lib/ imports privacy-controls-copy', () => {
+test('wired only by the account menu export link (#1538): nothing else in app/, components/ or lib/ imports privacy-controls-copy', () => {
   const walk=d=>{ try { return readdirSync(d).flatMap(f=>{const p=`${d}/${f}`; return statSync(p).isDirectory()?walk(p):[p];}); } catch { return []; } };
-  for (const f of [...walk('app'),...walk('components'),...walk('lib')]) if (/\.(t|j)sx?$/.test(f)&&!f.endsWith('privacy-controls-copy.ts')) assert.doesNotMatch(readFileSync(f,'utf8'),/privacy-controls-copy/, f);
+  for (const f of [...walk('app'),...walk('components'),...walk('lib')]) if (/\.(t|j)sx?$/.test(f)&&!f.endsWith('privacy-controls-copy.ts')&&f!=='app/account-menu.tsx') assert.doesNotMatch(readFileSync(f,'utf8'),/privacy-controls-copy/, f);
 });

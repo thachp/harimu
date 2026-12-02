@@ -2,8 +2,10 @@
 import {useEffect,useRef,useState} from 'react';
 import {useClerk} from '@clerk/nextjs';
 import styles from './account-menu.module.css';
+import {privacyExport} from '@/lib/privacy-controls-copy';
 /** Keep Clerk account/session actions inside a clearly dismissible native modal. */
-export function AccountMenu(){
+/** #1538: exportEnabled (HARIMU_ACCOUNT_EXPORT_ENABLED via /api/citizen flags) adds one "Export my data" download link. */
+export function AccountMenu({exportEnabled=false}:{exportEnabled?:boolean}={}){
   const clerk=useClerk();
   const menu=useRef<HTMLDivElement>(null);
   const [open,setOpen]=useState(false);
@@ -28,7 +30,7 @@ export function AccountMenu(){
     fixAlt();
     return ()=>{observer?.disconnect();clerk.unmountUserButton(element);};
   },[clerk,open]);
-  return <><button ref={trigger} className={styles.trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls="harimu-account-menu" onClick={()=>setOpen(true)}>Account</button><dialog id="harimu-account-menu" ref={dialog} className={styles.dialog} aria-labelledby="harimu-account-title" onKeyDown={event=>{if(event.key==='Escape')event.stopPropagation();}} onCancel={event=>{event.preventDefault();close();}} onClose={()=>setOpen(false)} onClick={event=>{if(event.target===event.currentTarget)close();}}><div className={styles.content}><header><h2 id="harimu-account-title">Account menu</h2><button type="button" onClick={close} aria-label="Close account menu">Close</button></header><div ref={menu} /></div></dialog></>;
+  return <><button ref={trigger} className={styles.trigger} type="button" aria-haspopup="dialog" aria-expanded={open} aria-controls="harimu-account-menu" onClick={()=>setOpen(true)}>Account</button><dialog id="harimu-account-menu" ref={dialog} className={styles.dialog} aria-labelledby="harimu-account-title" onKeyDown={event=>{if(event.key==='Escape')event.stopPropagation();}} onCancel={event=>{event.preventDefault();close();}} onClose={()=>setOpen(false)} onClick={event=>{if(event.target===event.currentTarget)close();}}><div className={styles.content}><header><h2 id="harimu-account-title">Account menu</h2><button type="button" onClick={close} aria-label="Close account menu">Close</button></header>{exportEnabled&&<p className={styles.export}><a href="/api/account/export" download>{privacyExport.label}</a><span>{privacyExport.help.text}</span></p>}<div ref={menu} /></div></dialog></>;
 }
 /** Only Clerk's avatar images get the account label; other images (including decorative alt="") are left alone. */
 export function labelAvatars(root:Pick<Element,"querySelectorAll">,label:string){

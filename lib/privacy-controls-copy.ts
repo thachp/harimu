@@ -1,5 +1,5 @@
-/** "What we keep and why" explainer and the export, delete and AI-memory control copy (issue #539). Content only; nothing imports this until
- * those controls exist. Canon: harimu-docs vision/wellbeing-responsibility, "Data and privacy" (collect only what the world needs and explain what
+/** "What we keep and why" explainer and the export, delete and AI-memory control copy (issue #539). Content only. #1538: the account menu's export link
+ * imports privacyExport; the other controls are not wired yet. Canon: harimu-docs vision/wellbeing-responsibility, "Data and privacy" (collect only what the world needs and explain what
  * is stored and why; players can export and delete their data) and "Consent" (players opt in to deeper features such as memory with AI
  * characters and linking real identity; an AI character's memory of a person can be viewed and cleared by that person). The docs still mark the
  * retention rules as needing verification, so no retention period is stated anywhere here.
