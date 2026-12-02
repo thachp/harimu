@@ -486,7 +486,7 @@ function getLocationSearch() {
   return window.location.search;
 }
 
-function ClerkAccountControl() {
+function ClerkAccountControl({ accountExport = false }: { accountExport?: boolean }) {
   if (!clerkConfigured) return <span className="account-demo-label">Local demo</span>;
 
   return (
@@ -497,7 +497,7 @@ function ClerkAccountControl() {
         </SignInButton>
       </Show>
       <Show when="signed-in">
-        <AccountMenu />
+        <AccountMenu exportEnabled={accountExport} />
       </Show>
     </div>
   );
@@ -506,7 +506,7 @@ function ClerkAccountControl() {
 type CitizenSnapshot = {
   /** #872: present only when a flag-opened nation is playable for this account (nationPlayable). */
   openNations?: string[];
-  flags?: { market?: boolean; diplomaticHall?: boolean; mapOverlays?: boolean; armyMap?: boolean; civicRank?: boolean; kindleBudget?: boolean; enrollHomeCity?: boolean; brasswellPort?: boolean; dunmorrow?: boolean; corvelIsles?: boolean; vakkHarbor?: boolean; ruelWorks?: boolean; thessalyWells?: boolean; marrowMills?: boolean; daoWorks?: boolean; dunkarPass?: boolean; kindleNewspapers?: boolean; aurelleBroadsheets?: boolean; aurelleRanks?: boolean };
+  flags?: { accountExport?: boolean; market?: boolean; diplomaticHall?: boolean; mapOverlays?: boolean; armyMap?: boolean; civicRank?: boolean; kindleBudget?: boolean; enrollHomeCity?: boolean; brasswellPort?: boolean; dunmorrow?: boolean; corvelIsles?: boolean; vakkHarbor?: boolean; ruelWorks?: boolean; thessalyWells?: boolean; marrowMills?: boolean; daoWorks?: boolean; dunkarPass?: boolean; kindleNewspapers?: boolean; aurelleBroadsheets?: boolean; aurelleRanks?: boolean };
   civicRank?: CivicRank;
   aurelleRank?: AurelleRank;
   firstWeek?: { completed: string[] } | null;
@@ -704,6 +704,7 @@ export default function Home() {
   // #344: the server's market flag (HARIMU_ORDER_BOOK_ENABLED). Fails closed until the citizen snapshot says otherwise.
   const [marketFlag, setMarketFlag] = useState(false);
   const [hallFlag, setHallFlag] = useState(false); // #599
+  const [accountExportFlag, setAccountExportFlag] = useState(false); // #1538
   const [overlaysFlag, setOverlaysFlag] = useState(false); // #82
   const [armyMapFlag, setArmyMapFlag] = useState(false); // #738 slice 4: flags.armyMap
   const [civicRank, setCivicRank] = useState<CivicRank | null>(null); // #741
@@ -1413,6 +1414,7 @@ export default function Home() {
     if ('cycleStartAt' in snapshot) setCycleStartAt(typeof snapshot.cycleStartAt === 'number' ? snapshot.cycleStartAt : null); // #969
     if ('collectivePetitions' in snapshot)setCollectivePetitions(snapshot.collectivePetitions??null);
     if ('government' in snapshot) setGovernment(snapshot.government ?? null);
+    setAccountExportFlag(snapshot.flags?.accountExport === true); // #1538
     if (snapshot.flags) { bindBrasswellPortEnv({ [BRASSWELL_PORT_FLAG]: snapshot.flags.brasswellPort === true ? 'true' : 'false' }); bindDunmorrowEnv({ [DUNMORROW_FLAG]: snapshot.flags.dunmorrow === true ? 'true' : 'false' }); bindCorvelIslesEnv({ [CORVEL_ISLES_FLAG]: snapshot.flags.corvelIsles === true ? 'true' : 'false' }); bindVakkHarborEnv({ [VAKK_HARBOR_FLAG]: snapshot.flags.vakkHarbor === true ? 'true' : 'false' }); bindRuelWorksEnv({ [RUEL_WORKS_FLAG]: snapshot.flags.ruelWorks === true ? 'true' : 'false' }); bindThessalyWellsEnv({ [THESSALY_WELLS_FLAG]: snapshot.flags.thessalyWells === true ? 'true' : 'false' }); bindMarrowMillsEnv({ [MARROW_MILLS_FLAG]: snapshot.flags.marrowMills === true ? 'true' : 'false' }); bindDaoWorksEnv({ [DAO_WORKS_FLAG]: snapshot.flags.daoWorks === true ? 'true' : 'false' }); bindDunkarPassEnv({ [DUNKAR_PASS_FLAG]: snapshot.flags.dunkarPass === true ? 'true' : 'false' }); setBudgetFlag(snapshot.flags.kindleBudget === true); setMarketFlag(snapshot.flags.market === true); setHallFlag(snapshot.flags.diplomaticHall === true); setOverlaysFlag(snapshot.flags.mapOverlays === true); setArmyMapFlag(snapshot.flags.armyMap === true); setEnrollHomeCity(snapshot.flags.enrollHomeCity === true); setKindleNewspapersFlag(snapshot.flags.kindleNewspapers === true); setAurelleBroadsheetsFlag(snapshot.flags.aurelleBroadsheets === true); setCivicRank(snapshot.civicRank ?? null); setAurelleRank(snapshot.aurelleRank ?? null); } // #741: civicRank rides with the full GET; absent with the flag off or outside Kindle. #1241, #1242, #1259, #1261, #1270, #1271, #1275, #1279, and #1282: each resident list follows its own flag; absent while off
     if ('firstWeek' in snapshot) setServerWeekIds(snapshot.firstWeek?.completed ?? null);
     if (snapshot.demoGovernment) setDemoGovernment(snapshot.demoGovernment);
@@ -2018,7 +2020,7 @@ export default function Home() {
       onOpenWallet={clerkConfigured && !guestActive && citizenNation?.id === 'kindle' ? () => setWalletOpen(true) : undefined}
       onNavigate={navigateGame} onSelectNation={selectNation} onDailyLoop={twoTap}
       socialDock={<CitizenDock diplomaticHall={hallFlag} kindleNewspapers={kindleNewspapersFlag} aurelleBroadsheets={aurelleBroadsheetsFlag} key={`${citizenSessionKey}:${citizenNationId}:${citizenSessionStatus}`} nationId={citizenNationId} session={citizenSessionStatus} configured={clerkConfigured && !guestActive} cityId={currentCityAccount?.currentCityId} cityVisible={viewMode==='square'&&Boolean(currentCityAccount)} shifts={[...workShifts,...(korundPlan?.shifts??[]),...(aurellePlan?.shifts??[])]} government={government} collectivePetitions={collectivePetitions} election={election} korund={korundPlan} onNavigate={navigateGame} />}
-      accountControls={<>{citizenNation && !guestActive && <button id={MORNING_BRIEF_TRIGGER_ID} type="button" className="game-glossary" onClick={() => setMorningBriefOpen(true)} aria-label="Open morning brief" aria-haspopup="dialog" aria-expanded={morningBriefOpen} aria-controls={morningBriefOpen ? 'morning-brief' : undefined}><Newspaper size={17} aria-hidden="true" /><span>Brief</span></button>}<ClerkAccountControl /></>} />
+      accountControls={<>{citizenNation && !guestActive && <button id={MORNING_BRIEF_TRIGGER_ID} type="button" className="game-glossary" onClick={() => setMorningBriefOpen(true)} aria-label="Open morning brief" aria-haspopup="dialog" aria-expanded={morningBriefOpen} aria-controls={morningBriefOpen ? 'morning-brief' : undefined}><Newspaper size={17} aria-hidden="true" /><span>Brief</span></button>}<ClerkAccountControl accountExport={accountExportFlag} /></>} />
       {morningBriefOpen && citizenNation && !guestActive && <MorningBrief nationName={citizenNation.name} sections={briefSections} onNavigate={navigateGame} onClose={closeMorningBrief} />}
       {walletOpen && clerkConfigured && citizenNation?.id === 'kindle' && !guestActive && <WalletPanel sparkMinor={economy?.walletMinor} tesseraMinor={economy?.tesseraMinor} transactions={economy?.transactions} onBuyTessera={kioskOpen ? buyTessera : undefined} testFaucet={testFaucet ? { ...testFaucet, claim: claimTestFaucet } : undefined} rewards={rewardsView ? { ...rewardsView, claim: claimReward } : undefined} onClose={() => { setWalletOpen(false); requestAnimationFrame(() => (document.querySelector('.game-wallet-button') as HTMLElement | null)?.focus()); }} />}
       {qualityOrder && rewards[qualityOrder.order.id] && <ShiftQualityStep orderName={qualityOrder.order.name} cost={qualityOrder.order.cost} base={rewards[qualityOrder.order.id]} questions={qualityOrder.questions}

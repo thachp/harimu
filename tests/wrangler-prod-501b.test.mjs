@@ -192,6 +192,7 @@ const previewOnFlags = [
   'HARIMU_EMBARGO_STABILITY_ENABLED', // #1526 packed in HARIMU_GRAY_PACK, after war-loss (index 103). indexOf only; pack length is not pinned.
   'HARIMU_AI_TREATY_EMBARGO_ENABLED', // #1505 packed in HARIMU_GRAY_PACK at index 104, after embargo stability. indexOf only.
   'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED', // #1537 packed in HARIMU_GRAY_PACK, after border incidents (index 106). indexOf only; pack length is not pinned.
+  'HARIMU_ACCOUNT_EXPORT_ENABLED', // #1538 packed in HARIMU_GRAY_PACK (GRAY 109 at index 107, after #1537). indexOf only; pack length is not pinned.
   'HARIMU_HOARVALE_AUTO_ASSENT_ENABLED', // #1134 packed in HARIMU_GRAY_PACK
   'HARIMU_KORUND_STATE_MEDIA_WRITERS_ENABLED', // #1469 packed in HARIMU_GRAY_PACK (index 94, GRAY 95)
   'HARIMU_DIPLOMACY_ENABLED',
