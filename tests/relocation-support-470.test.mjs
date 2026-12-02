@@ -1,10 +1,12 @@
-/** #470 slice 2 (Decision 109): relocation support claims, on SQLite and PGlite. Flag off (no DB calls), eligibility, flat split and caps, weekly cap, idempotency, replay, pot never overpaid, lapse, empty pot,
- *  the shared TSR balance and reconciliation legs, the Postgres 0058 migration, and the flag in both wrangler files. Numbers are the [ASSUMPTION]s in lib/relocation-support-rules.ts. */
+/** #470 slice 2 (Decision 109) + evacuee eligibility: relocation support claims, on SQLite and PGlite. Flag off (no DB calls), eligibility (a citizen_evacuations row for the capture), flat split and caps,
+ *  weekly cap, idempotency, replay, pot never overpaid, lapse, empty pot, the shared TSR balance and reconciliation legs, the Postgres 0058 migration, and the flag in both wrangler files. Numbers are the
+ *  [ASSUMPTION]s in lib/relocation-support-rules.ts. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
 import { localRuntime } from './helpers/local-runtime.mjs';
+import { mutantTree } from './helpers/mutant-tree.mjs';
 import * as rules from '../lib/relocation-support-rules.ts';
 
 const D = 86400;
@@ -26,11 +28,12 @@ async function scene(t, backend, { enabled = true, citizens = ['ava', 'ben'], de
     await run('INSERT INTO citizen_city_locations (user_id,nation_id,home_city_id,current_city_id,updated_at) VALUES (?,?,?,?,?)', id, nation, homeCity, homeCity, created);
     r.setVerification(id, evidence(r, id));
   };
-  for (const id of citizens) await citizen(id);
+  const evac = (id, captureId = 'cap1') => run('INSERT INTO citizen_evacuations (user_id,capture_id,from_name,to_name,evacuated_at) VALUES (?,?,?,?,?)', id, captureId, 'from', 'to', now - D);
+  for (const id of citizens) { await citizen(id); await evac(id); }
   let n = 0;
   const claim = (user, captureId = 'cap1', requestId = `req-relief-${++n}`) => r.call('relocation/claim', user, { action: 'claim', captureId, requestId });
   const count = async (table, where = '1=1') => Number((await r.db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`).first()).n);
-  return { r, lib, now, run, citizen, claim, count };
+  return { r, lib, now, run, citizen, evac, claim, count };
 }
 const body = async res => ({ status: res.status, ...res.data });
 
@@ -79,6 +82,7 @@ for (const backend of ['sqlite', 'postgres']) {
     const c = await scene(t, backend, { citizens: ['ava'] });
     await c.citizen('far', { homeCity: 'forgehaven' }); await c.citizen('late', { created: c.now - 2 * D }); await c.citizen('kor', { nation: 'korund' });
     await c.citizen('bot'); c.r.setVerification('bot', { ...evidence(c.r, 'bot'), phoneVerified: false });
+    await c.evac('late'); await c.evac('kor'); await c.evac('bot');
     for (const [user, reason] of [['far', 'not_eligible'], ['late', 'not_eligible'], ['kor', 'not_eligible'], ['bot', 'not_verified']]) assert.equal((await body(await c.claim(user))).reason, reason, user);
     assert.equal((await body(await c.claim('ava', 'cap-none'))).reason, 'no_capture');
     assert.equal(await c.count('relocation_support_claims'), 0); assert.equal(await c.count('relocation_support_pots'), 0, 'a refused claim writes no pot');
@@ -88,14 +92,14 @@ for (const backend of ['sqlite', 'postgres']) {
 
   test(`weekly cap: the third pot in a week is empty and says so; a pot never pays more than it holds (${backend})`, async t => {
     const c = await scene(t, backend, { citizens: [], captures: 4 });
-    for (let i = 1; i <= 4; i++) { const id = `u${i}`; await c.citizen(id, { homeCity: i === 1 ? 'ashby-crossing' : `founded-${i}` }); }
+    for (let i = 1; i <= 4; i++) { const id = `u${i}`; await c.citizen(id, { homeCity: i === 1 ? 'ashby-crossing' : `founded-${i}` }); await c.evac(id, `cap${i === 4 ? 1 : i}`); }
     await c.run('INSERT INTO relocation_support_pots (capture_id,protocol_minor,treasury_topup_minor,eligible_count,per_citizen_minor,created_at) VALUES (?,?,?,?,?,?)', 'cap4', 20000, 0, 1, 500, c.now - 3600); // an earlier pot used 200.00 of the 300.00
     assert.equal((await body(await c.claim('u1', 'cap1'))).amountMinor, 500); // gets the last 100.00
     const empty = await body(await c.claim('u2', 'cap2')); assert.deepEqual([empty.status, empty.reason], [409, 'pot_empty']); assert.match(empty.error, /No funds/);
     const used = Number((await c.r.db.prepare('SELECT SUM(protocol_minor) AS n FROM relocation_support_pots').first()).n); assert.equal(used, rules.reliefWeeklyCapMinor);
     // A pot sized for one citizen never pays a second, even if a second becomes eligible later.
     await c.run('INSERT INTO relocation_support_pots (capture_id,protocol_minor,treasury_topup_minor,eligible_count,per_citizen_minor,created_at) VALUES (?,?,?,?,?,?)', 'cap3', 500, 0, 1, 500, c.now - 8 * D);
-    await c.citizen('u5', { homeCity: 'founded-3' });
+    await c.citizen('u5', { homeCity: 'founded-3' }); await c.evac('u5', 'cap3');
     assert.equal((await body(await c.claim('u3', 'cap3'))).amountMinor, 500); assert.equal((await body(await c.claim('u5', 'cap3'))).reason, 'pot_empty');
   });
 
@@ -142,7 +146,7 @@ test('Postgres 0058 is additive, re-runnable, matches SQLite, and enforces the g
 for (const backend of ['sqlite', 'postgres']) {
   test(`weekly cap: two simultaneous first claims on different captures never overrun the cap (${backend})`, async t => {
     const c = await scene(t, backend, { citizens: [], captures: 4 });
-    for (let i = 1; i <= 3; i++) await c.citizen(`u${i}`, { homeCity: i === 1 ? 'ashby-crossing' : `founded-${i}` });
+    for (let i = 1; i <= 3; i++) { await c.citizen(`u${i}`, { homeCity: i === 1 ? 'ashby-crossing' : `founded-${i}` }); await c.evac(`u${i}`, `cap${i}`); }
     await c.run('INSERT INTO relocation_support_pots (capture_id,protocol_minor,treasury_topup_minor,eligible_count,per_citizen_minor,created_at) VALUES (?,?,?,?,?,?)', 'cap4', 20000, 0, 1, 500, c.now - 3600); // 100.00 left this week
     const res = await Promise.all([c.claim('u1', 'cap1'), c.claim('u2', 'cap2'), c.claim('u3', 'cap3')].map(p => p.then(body)));
     const used = Number((await c.r.db.prepare('SELECT SUM(protocol_minor) AS n FROM relocation_support_pots').first()).n);
@@ -166,7 +170,46 @@ for (const backend of ['sqlite', 'postgres']) {
     const c = await scene(t, backend, { citizens: [] });
     const start = Number((await c.r.db.prepare("SELECT created_at FROM city_sieges WHERE id='s1'").first()).created_at);
     await c.citizen('at', { created: start }); await c.citizen('pre', { created: start - 1 });
+    await c.evac('at'); await c.evac('pre');
     assert.equal((await body(await c.claim('at'))).reason, 'not_eligible');
     assert.equal((await body(await c.claim('pre'))).amountMinor, 500);
   });
 }
+
+
+for (const backend of ['sqlite', 'postgres']) {
+  test(`evacuee vs not: a citizen_evacuations row for the capture is eligible after home moves; no row is not; pot counts evacuees (${backend})`, async t => {
+    const c = await scene(t, backend, { citizens: [] });
+    await c.citizen('ava'); await c.citizen('ben'); await c.citizen('cyn');
+    await c.evac('ava'); await c.evac('cyn');
+    await c.run('UPDATE citizen_city_locations SET home_city_id=?,current_city_id=? WHERE user_id=?', 'forgehaven', 'forgehaven', 'ava');
+    const a = await body(await c.claim('ava'));
+    assert.deepEqual([a.status, a.ok, a.amountMinor], [200, true, 500], `evacuee whose home was rewritten still claims: ${JSON.stringify(a)}`);
+    assert.equal((await body(await c.claim('ben'))).reason, 'not_eligible', 'no evac row, even with the old home city');
+    assert.equal((await body(await c.claim('cyn'))).amountMinor, 500);
+    const pot = await c.r.db.prepare('SELECT eligible_count,per_citizen_minor FROM relocation_support_pots WHERE capture_id=?').bind('cap1').first();
+    assert.deepEqual([Number(pot.eligible_count), Number(pot.per_citizen_minor)], [2, 500], 'the pot counts evacuees, not post-move homes');
+    assert.equal(await c.count('relocation_support_claims'), 2);
+  });
+}
+
+test('#470 mutations catch evac eligibility, pot counts, pre-siege and flag-off', () => {
+  const cases = [
+    { file: 'lib/relocation-support.ts', find: 'FROM citizens c JOIN citizen_evacuations e ON e.user_id=c.clerk_user_id AND e.capture_id=? WHERE c.nation_id=? AND c.created_at<?', replace: 'FROM citizens c JOIN citizen_city_locations l ON l.user_id=c.clerk_user_id WHERE c.nation_id=? AND l.nation_id=? AND l.home_city_id=? AND c.created_at<?', pattern: 'eligible after home moves' },
+    { file: 'lib/relocation-support.ts', find: "if (!mine) return fail(403, 'not_eligible', 'Relocation support is for citizens who were evacuated from this city.');", replace: "if (false && !mine) return fail(403, 'not_eligible', 'Relocation support is for citizens who were evacuated from this city.');", pattern: 'no row is not' },
+    { file: 'lib/relocation-support.ts', find: 'AND c.created_at<?', replace: 'AND c.created_at<=?', pattern: 'created exactly at siege start' },
+    { file: 'app/api/relocation/claim/route.ts', find: "if (!relocationSupportEnabled(bindings())) return privateJson({ error: 'Not found.', reason: 'disabled' }, 404);", replace: '', pattern: 'flag off: 404' },
+  ];
+  const previous = process.env.HARIMU_MUTANT_BACKENDS;
+  process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
+  const tree = mutantTree();
+  try {
+    for (const c of cases) {
+      const restore = tree.mutate(c.file, c.find, c.replace);
+      try {
+        const result = tree.run(['tests/relocation-support-470.test.mjs'], c.pattern);
+        assert.notEqual(result.status, 0, `mutant survived (${c.pattern}):\n${result.stdout}\n${result.stderr}`);
+      } finally { restore(); }
+    }
+  } finally { tree.close(); if (previous === undefined) delete process.env.HARIMU_MUTANT_BACKENDS; else process.env.HARIMU_MUTANT_BACKENDS = previous; }
+});
