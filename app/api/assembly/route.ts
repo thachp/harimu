@@ -3,6 +3,7 @@ import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
 import { readVerification } from '@/lib/verification';
 import { kindleEligibility } from '@/lib/kindle-eligibility';
+import { readVoterTenure, type VoterTenureBindings } from '@/lib/kindle-voter-tenure';
 import { isSameOriginCommand, readCommandObject } from '@/lib/command-request';
 import { validPetitionId } from '@/lib/collective-petitions';
 import { ballotPrivacyReason } from '@/lib/ballot-privacy';
@@ -18,8 +19,10 @@ async function kindleCitizen(userId: string) {
   const db = await getDatabase();
   return { db, kindle: (await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{ nation_id: string | null }>())?.nation_id === 'kindle' };
 }
+// #1564: with HARIMU_KINDLE_VOTER_TENURE_ENABLED on, the Tier-1 path also needs 14 real days of tenure (never read on the preview exception or with the flag off).
 async function eligibility(scope: ReturnType<typeof assemblyScope>, userId: string) {
-  return kindleEligibility(await readVerification(userId), { on: scope?.scope === 'preview-citizen', reason: 'Signed-in Kindle citizens may vote once in this preview PoC.' });
+  const on = scope?.scope === 'preview-citizen';
+  return kindleEligibility(await readVerification(userId), { on, reason: 'Signed-in Kindle citizens may vote once in this preview PoC.' }, on ? null : await readVoterTenure(await getDatabase(), env as unknown as VoterTenureBindings, userId));
 }
 
 export async function GET(request: Request) {
