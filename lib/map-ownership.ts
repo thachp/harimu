@@ -1,6 +1,9 @@
-/** #82 slice 2: the Ownership overlay. Pure helper for the read-only GET /api/world/ownership. */
+/** #82 slice 2: the Ownership overlay. Pure helpers for the read-only GET /api/world/ownership.
+ *  #1557: contested squares are the claim block of each open siege (docs §6.2). No writes. */
+import { claimSquares, type CityKind, type Point } from './siege.ts';
 
-export type OwnershipMap = { width: number; height: number; cells: [number, number, string][]; totals: { nationId: string; squares: number }[] };
+export type OwnershipMap = { width: number; height: number; cells: [number, number, string][]; totals: { nationId: string; squares: number }[]; contested?: [number, number][] };
+export type OpenSiege = { cityKind: CityKind; centre: Point };
 
 /** Only owned squares, as [x, y, nation]; totals sorted by squares, then nation id. */
 export function ownershipMap(width: number, height: number, squares: readonly { x: number; y: number; owner: string | null }[]): OwnershipMap {
@@ -8,5 +11,17 @@ export function ownershipMap(width: number, height: number, squares: readonly { 
   for (const { x, y, owner } of squares) if (owner) { cells.push([x, y, owner]); counts.set(owner, (counts.get(owner) ?? 0) + 1); }
   const totals = [...counts].map(([nationId, n]) => ({ nationId, squares: n })).sort((a, b) => b.squares - a.squares || a.nationId.localeCompare(b.nationId));
   return { width, height, cells, totals };
+}
+
+/** Claim-block squares of open sieges, clipped to the grid by claimSquares, each [x, y] once, sorted by x then y. */
+export function contestedSquares(sieges: readonly OpenSiege[], bounds: { width: number; height: number }): [number, number][] {
+  const seen = new Set<string>(), out: [number, number][] = [];
+  for (const siege of sieges) for (const { x, y } of claimSquares(siege.cityKind, siege.centre, bounds)) {
+    const key = `${x},${y}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push([x, y]);
+  }
+  return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
 }
 
