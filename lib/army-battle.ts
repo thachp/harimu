@@ -5,7 +5,8 @@
  *  running battle. Behind HARIMU_ARMY_BATTLES_ENABLED (needs HARIMU_ARMY_SUPPLY_ENABLED and its flags). #1052: a running battle also applies the unit's
  *  squad-stance mix (counts only). A stored battle is read back as stored. #1061: a live response carries only the viewer's side;
  *  the mix is frozen on the stored row and both sides are visible once the battle has resolved. #1491: HARIMU_BATTLE_TERRAIN_ENABLED
- *  (needs army battles) adds the staging square's terrain to the defender's bonus on battles that are not stored yet. A stored battle is read back as stored, with no terrain fields. */
+ *  (needs army battles) adds the staging square's terrain to the defender's bonus on battles that are not stored yet. A stored battle is read back as stored, with no terrain fields.
+ *  #1541: HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED (needs army battles) moves one frontier square through captureFrontierForBattle after a newly stored attacker win. Off: the stored rows are unchanged. */
 import type { GameDatabase } from './database-contract';
 import { armyUnits, unitForNation } from './army-rules';
 import { marchArrivalAt, marchPace, readActiveWars, terrainMap, unitMarch, type ArmyWar } from './army-map';
@@ -14,12 +15,15 @@ import { marchTimeFactor, type MarchPace } from './winter-march'; // #1038: batt
 import { flagOn } from './flag-pack.mjs';
 import { readUnitReadiness, readUnitStances, type StanceCounts } from './army';
 import { woundedUntil } from './army-wounds';
+import { captureFrontierForBattle } from './war-loss-cap';
 /** #934: battle square transfers use the same weekly-cap guard as siege captures. #910 does not capture; call `transferBattleSquares` when a path gains transfers. */
 export { transferBattleSquares } from './war-loss-cap';
 
 export const armyBattlesEnabled = (env: unknown) => armySupplyEnabled(env) && flagOn(env, 'HARIMU_ARMY_BATTLES_ENABLED');
 /** #1491: staging-square terrain adds to the defender's bonus. Off, or army battles off: resolveBattle's bonus stays 0 and responses gain no terrain keys. */
 export const battleTerrainEnabled = (env: unknown) => armyBattlesEnabled(env) && flagOn(env, 'HARIMU_BATTLE_TERRAIN_ENABLED');
+/** #1541: one frontier square after an attacker-won battle. Needs army battles. Unset or any parent flag off: the store is unchanged. */
+export const battleFrontierCaptureEnabled = (env: unknown) => armyBattlesEnabled(env) && flagOn(env, 'HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED');
 /** Docs §15.3: a round every 10 real minutes. */
 export const BATTLE_ROUND_SECONDS = 600;
 /** [ASSUMPTION] Tuning values (the docs give none). */
@@ -203,7 +207,7 @@ export const destroyedUnit = (b: { retreated: 'attacker' | 'defender' | null; at
   b.retreated === 'attacker' ? b.attackerUnit : b.retreated === 'defender' ? b.defenderUnit : null;
 /** World tick (write path, behind the flag): store every finished, not yet stored battle once. INSERT ... ON CONFLICT DO NOTHING on the battle key, so
  *  concurrent ticks store exactly one row and a later strength change never alters it. */
-export async function recordFinishedBattles(db: GameDatabase, now: number, winter = false, terrain = false) {
+export async function recordFinishedBattles(db: GameDatabase, now: number, winter = false, terrain = false, capture = false) {
   const done = (await readBattles(db, await readActiveWars(db), now, await marchPace(db, winter), terrain ? { terrain: true } : undefined)).filter(b => !b.stored && b.status !== 'ongoing');
   if (!done.length) return;
   // #911 (ARC on #944): only a unit that retreated broken is destroyed; its members are wounded (never killed), in the same batch; conditional too,
@@ -217,4 +221,7 @@ export async function recordFinishedBattles(db: GameDatabase, now: number, winte
     return db.prepare(`INSERT INTO army_battles (battle_key, war_id, attacker_unit, defender_unit, started_at, rounds, status, retreated, attacker_strength, defender_strength, recorded_at, attacker_hold, attacker_advance, attacker_fall_back, defender_hold, defender_advance, defender_fall_back)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (battle_key) DO NOTHING`).bind(b.key, b.warId, b.attackerUnit, b.defenderUnit, b.startedAt, b.rounds, b.status, b.retreated, b.attackerStrength, b.defenderStrength, now, a?.hold ?? null, a?.advance ?? null, a?.fall_back ?? null, d?.hold ?? null, d?.advance ?? null, d?.fall_back ?? null);
   }), ...wounds]);
+  // #1541: only a battle this tick stored as an attacker win. A later tick sees it stored and does not enter here.
+  // A throw after that store is not retried: the win moves nothing and the request fails. Fails closed.
+  if (capture) for (const b of done) if (b.status === 'attacker_won') await captureFrontierForBattle(db, { warId: b.warId, battleKey: b.key, attacker: b.attackerNationId, defender: b.defenderNationId, now });
 }
