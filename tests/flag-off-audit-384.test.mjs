@@ -43,6 +43,7 @@ const flagOffPins = {
   HARIMU_AI_TREATY_EMBARGO_ENABLED: 'ai-treaty-embargo-1505.test.mjs', // #1505 flag off: no proposal, no lift, and the cron does not break a NAP
   HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED: 'city-expedition-travel-1537.test.mjs', // #1537 flag off: founding SQL and 200 response are unchanged and city_expeditions is not read (index 106)
   HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED: 'battle-frontier-capture-1541.test.mjs', // #1541 flag off: a stored attacker win writes no transfer, refusal, or square change
+  HARIMU_ACCOUNT_EXPORT_ENABLED: 'account-export-1538.test.mjs', // #1538 flag off: the export route is 404 before auth or any read, and /api/citizen flags has no accountExport (index 108)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
   HARIMU_CITY_TIER_FESTIVAL_NOTE_ENABLED: 'city-tier-festival-note-984.test.mjs',
