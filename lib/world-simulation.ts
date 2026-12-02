@@ -4,7 +4,7 @@ import { runRiskScoring } from './risk-scoring'; // #879
 import { dormantAt } from './dormancy-rules'; // #739
 import { dormantJobStatements } from './dormant-job'; // #1066
 import { runFoundingDay30 } from './founding-period'; // #612
-import { settleCityExpeditions } from './city-expedition-travel'; // #1537
+import { prefetchDueCityExpeditions, settleCityExpeditions } from './city-expedition-travel'; // #1537, #1542
 import { finalizeDueElection } from './elections';
 import { runKindleAssembly, type AssemblyTickConfig } from './assembly';
 import { runPrimaries, type PrimaryScope } from './primaries';
@@ -147,6 +147,14 @@ export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()
   await Promise.all([db, accountElectionDatabase(db)].map(electionDb => finalizeDueElection(electionDb, now).catch(error => { console.warn('[world] due election finalize failed', error instanceof Error ? error.name : 'unknown'); }))); // #668: the two ballots are separate rows, so they close concurrently
   // #679 slice 3: the clock insert and the two clock reads share one batch (one round trip, one transaction), so the reads still see the insert, as when they ran after it.
   // #1066: the job release rides this same batch. A separate batch would put GET /api/world over the #679 round-trip budget. Flag off: those statements are absent.
+  // #1542/#679: start the score-gap read (and the due-expedition prefetch, when the flags are on) with this clock batch.
+  // When this request inserts no ticks, both results are kept and the later score-gap await is not a new round trip.
+  // When ticks are inserted, the early score-gap result is dropped and the read is repeated after those inserts, as before.
+  const travelOn = flagOn(options.atlasEnv, 'HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_CITY_FOUNDING_ENABLED');
+  if (travelOn) prefetchDueCityExpeditions(db, now);
+  const earlyMissing = db.prepare(`SELECT t.tick,t.scheduled_at FROM world_ticks t WHERE t.tick>(SELECT COALESCE(MAX(tick),0) FROM world_ticks)-?
+      AND (SELECT COUNT(*) FROM nation_stability_scores s WHERE s.tick=t.tick)<${stabilityNations.length} ORDER BY t.tick`)
+      .bind(maximumCatchupTicks+scoreRepairTicks).all<{tick:number;scheduled_at:number}>();
   const [, clockResult, lastResult] = await db.batch([
     db.prepare("INSERT OR IGNORE INTO world_clock (id,epoch_seconds) VALUES ('main',?)").bind(Math.floor(now/tickSeconds)*tickSeconds),
     db.prepare("SELECT epoch_seconds FROM world_clock WHERE id='main'"),
@@ -174,15 +182,19 @@ export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()
   // #95 hotfix / #159: scores are written after the ticks commit, so a missing nation_stability_scores table
   // can't abort a tick. Each pass (re)writes scores for every recent tick that lacks them, so a transient
   // failure is repaired on the next request instead of leaving a permanent gap. INSERT OR IGNORE keeps it idempotent.
+  const insertedTicks = Math.min(due, (last?.tick ?? 0) + maximumCatchupTicks) > (last?.tick ?? 0);
   try {
     // #967: both flags. Off: no ration-cut read below, and Korund's score inputs stay unchanged.
     const rationEnv = env as { HARIMU_KORUND_RATION_CUT_ENABLED?: string; HARIMU_KORUND_RATION_STABILITY_ENABLED?: string; HARIMU_KORUND_STABILITY_RECOVERY_ENABLED?: string };
     const rationStability = korundRationStabilityEnabled(rationEnv);
     // #983: also the recovery flag. Off: no recovery read, and the score stays the #967 result.
     const rationRecoveryOn = korundStabilityRecoveryEnabled(rationEnv);
-    const missing = await db.prepare(`SELECT t.tick,t.scheduled_at FROM world_ticks t WHERE t.tick>(SELECT COALESCE(MAX(tick),0) FROM world_ticks)-?
+    if (insertedTicks) await earlyMissing.catch(() => {});
+    const missing = insertedTicks
+      ? await db.prepare(`SELECT t.tick,t.scheduled_at FROM world_ticks t WHERE t.tick>(SELECT COALESCE(MAX(tick),0) FROM world_ticks)-?
       AND (SELECT COUNT(*) FROM nation_stability_scores s WHERE s.tick=t.tick)<${stabilityNations.length} ORDER BY t.tick`)
-      .bind(maximumCatchupTicks+scoreRepairTicks).all<{tick:number;scheduled_at:number}>();
+      .bind(maximumCatchupTicks+scoreRepairTicks).all<{tick:number;scheduled_at:number}>()
+      : await earlyMissing;
     // #679: the score inputs only read source tables (never nation_stability_scores), so missing ticks' inputs are read concurrently (scoreRepairConcurrency at a time) and all
     // scores are written in one batch, oldest tick first, instead of a read and a batch per tick in a row.
     const statements = await mapLimited(missing.results, scoreRepairConcurrency, async row => {
