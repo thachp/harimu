@@ -57,7 +57,10 @@ for (const backend of ['sqlite', 'postgres']) {
     const post = (u, body) => r.call('army', u, { requestId: rid(), ...body });
     assert.equal((await r.call('army', null)).status, 401); assert.equal((await post(null, { action: 'leave' })).status, 401);
     assert.equal((await r.call('army', 'alice', { action: 'leave', requestId: rid() }, 'https://evil.invalid')).status, 403, 'same origin only');
-    assert.deepEqual((await r.call('army', 'alice')).data.army, { unit: { id: 'kindle-home-guard', name: 'Kindle Home Guard', officer: 'Captain Arden', memberCount: 0, openToVolunteers: true }, member: false, stance: null });
+    const aliceArmy = (await r.call('army', 'alice')).data.army;
+    const { newcomerShield: aliceShield, ...aliceRest } = aliceArmy;
+    assert.deepEqual(aliceRest, { unit: { id: 'kindle-home-guard', name: 'Kindle Home Guard', officer: 'Captain Arden', memberCount: 0, openToVolunteers: true }, member: false, stance: null });
+    assert.equal(aliceShield.proposal, true); // #1548: a just-created Kindle citizen is still inside the 14-real-day shield; the field and copy are pinned in newcomer-shield-read-1548.test.mjs
     assert.equal((await post('alice', { action: 'stance', stance: 'charge' })).status, 400);
     for (const unitId of ['korund-home-guard', 'nowhere']) { const x = await post('alice', { action: 'join', unitId }); assert.deepEqual([x.status, x.data.reason], [403, 'not_eligible'], unitId); }
     assert.equal((await post('cam', { action: 'join', unitId: 'kindle-home-guard' })).status, 403, 'no MVP nation, no unit');
