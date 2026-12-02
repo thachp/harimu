@@ -51,7 +51,8 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_AI_TREATY_EMBARGO_ENABLED'), 104); // #1505 is index 104, after embargo stability. indexOf only, no at(-1).
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_BORDER_INCIDENTS_ENABLED'), 105); // #1527 is GRAY 105 at index 105, after #1505. indexOf only.
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED'), 106); // #1537 follows border incidents at index 106. indexOf only, no length pin.
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.length, 107);
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED'), 107); // #1541 is GRAY 108 at dense index 107, after expedition travel. indexOf only, no at(-1).
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.length, 108);
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-1), 'HARIMU_WAR_EVACUATION_ENABLED'); // #1324 entry 10, after national service. Pack length is not pinned.
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-2), 'HARIMU_VARKAND_NATIONAL_SERVICE_ENABLED'); // #1095 stays entry 9
   assert.equal(FLAG_PACKS.HARIMU_CITY_PACK.length, 13); // #1034 sea lanes and #1028 capture history stay inside the pack. #1285 festival host note is last
@@ -567,8 +568,12 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED'), 106);
   assert.equal(preview.vars.HARIMU_GRAY_PACK.HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED, 'true');
   assert.equal(prod.vars.HARIMU_GRAY_PACK.HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED, 'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).length, 107);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).length, 107);
+  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED'), 107);
+  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED'), 107);
+  assert.equal(preview.vars.HARIMU_GRAY_PACK.HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED, 'true');
+  assert.equal(prod.vars.HARIMU_GRAY_PACK.HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED, 'false');
+  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).length, 108);
+  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).length, 108);
   assert.equal(preview.vars.HARIMU_VARKAND_RED_ALERT_CANCELS_ENABLED, undefined, 'Varkand red-alert cancels is not its own binding');
   assert.equal(prod.vars.HARIMU_VARKAND_RED_ALERT_CANCELS_ENABLED, undefined);
   assert.equal(preview.vars.HARIMU_GRAY_PACK.HARIMU_VARKAND_RED_ALERT_CANCELS_ENABLED, 'true');
