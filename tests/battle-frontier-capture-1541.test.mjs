@@ -31,7 +31,7 @@ test('flag is GRAY 108 at index 105, preview on, production off, and capture nee
   assert.equal(flagOn({ HARIMU_GRAY_PACK: prod.vars.HARIMU_GRAY_PACK }, FLAG), false);
   assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK, [FLAG]: 'false' }, FLAG), false);
   assert.match(readFileSync('tests/wrangler-prod-501b.test.mjs', 'utf8'), /'HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED'/);
-  assert.match(readFileSync('worker/entry.ts', 'utf8'), /HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED\?: string/);
+  assert.doesNotMatch(readFileSync('worker/entry.ts', 'utf8'), /HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED/);
   assert.match(readFileSync('app/api/world/route.ts', 'utf8'), /battleFrontierCapture: battleFrontierCaptureEnabled\(env as unknown as \{ HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED\?: string; HARIMU_GRAY_PACK\?: unknown \}\)/);
   assert.match(readFileSync('lib/world-simulation.ts', 'utf8'), /options\.battleFrontierCapture === true/);
   assert.match(readFileSync('lib/war-loss-cap.ts', 'utf8'), /\[ASSUMPTION\][^\n]*One defender frontier square per attacker-won battle/);
@@ -228,6 +228,41 @@ for (const backend of ['sqlite', 'postgres']) {
       const reverted = await peace.revertPeaceCaptures(r.db, 'w1541', now);
       assert.equal(reverted.squares, 1);
       assert.equal(await owner(5, 7), 'korund');
+    });
+
+    await t.test('an overlapping tick with room under the cap still moves one square', async () => {
+      await fresh();
+      const centres = (await r.db.prepare("SELECT x,y FROM world_squares WHERE feature IN ('city','capital')").all()).results;
+      const clear = (s, c) => Math.max(Math.abs(Number(s.x) - Number(c.x)), Math.abs(Number(s.y) - Number(c.y))) > 2;
+      const pool = (await r.db.prepare("SELECT x,y FROM world_squares WHERE feature IS NULL OR feature NOT IN ('capital','city','border outpost')").all()).results
+        .filter(s => centres.every(c => clear(s, c))).slice(0, 22);
+      assert.ok(pool.length >= 20, `need 20 frontier squares, got ${pool.length}`);
+      for (const s of pool) await set(Number(s.x), Number(s.y), 'korund', 'frontier', null);
+      await tick(true);
+      const row = await battle();
+      const forKey = async () => Number((await one('SELECT COUNT(*) AS n FROM war_frontier_transfers WHERE battle_key=?', row.battle_key)).n);
+      const moved = async () => (await Promise.all(pool.map(s => owner(Number(s.x), Number(s.y))))).filter(who => who === 'kindle').length;
+      assert.equal(row.status, 'attacker_won');
+      assert.equal(await forKey(), 1);
+      assert.equal(await moved(), 1);
+      const prepare = r.db.prepare.bind(r.db);
+      r.db.prepare = sql => {
+        const st = prepare(sql);
+        if (!String(sql).includes('UNION ALL SELECT 1 FROM war_capture_refusals')) return st;
+        const wrap = s => new Proxy(s, { get(target, key) {
+          if (key === 'bind') return (...a) => wrap(target.bind(...a));
+          if (key === 'first') return async () => null;
+          const value = target[key]; return typeof value === 'function' ? value.bind(target) : value;
+        } });
+        return wrap(st);
+      };
+      try {
+        const again = await cap.captureFrontierForBattle(r.db, { warId: 'w1541', battleKey: row.battle_key, attacker: 'kindle', defender: 'korund', now });
+        assert.equal(again.reason, 'already');
+      } finally { r.db.prepare = prepare; }
+      assert.equal(await forKey(), 1, 'the gate insert refuses a second square for the same battle_key');
+      assert.equal(await moved(), 1);
+      assert.deepEqual(await refusals(), []);
     });
   });
 }

@@ -222,5 +222,6 @@ export async function recordFinishedBattles(db: GameDatabase, now: number, winte
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT (battle_key) DO NOTHING`).bind(b.key, b.warId, b.attackerUnit, b.defenderUnit, b.startedAt, b.rounds, b.status, b.retreated, b.attackerStrength, b.defenderStrength, now, a?.hold ?? null, a?.advance ?? null, a?.fall_back ?? null, d?.hold ?? null, d?.advance ?? null, d?.fall_back ?? null);
   }), ...wounds]);
   // #1541: only a battle this tick stored as an attacker win. A later tick sees it stored and does not enter here.
+  // A throw after that store is not retried: the win moves nothing and the request fails. Fails closed.
   if (capture) for (const b of done) if (b.status === 'attacker_won') await captureFrontierForBattle(db, { warId: b.warId, battleKey: b.key, attacker: b.attackerNationId, defender: b.defenderNationId, now });
 }

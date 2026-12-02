@@ -125,7 +125,7 @@ export async function readCaptureRefusals(db: GameDatabase, warId: string) {
 export async function transferBattleSquares(db: GameDatabase, cmd: {
   warId: string; battleKey: string; requestId: string; attacker: string; defender: string; now: number;
   squares: readonly { x: number; y: number }[];
-}): Promise<{ ok: true; moved: number; truce?: number } | { ok: false; reason: 'weekly_loss_cap' | 'nothing'; lost?: number; limit?: number } | { ok: false; reason: 'foundation_truce'; error: string; cityId: string; endsAt: number }> {
+}): Promise<{ ok: true; moved: number; truce?: number } | { ok: false; reason: 'weekly_loss_cap' | 'nothing' | 'already'; lost?: number; limit?: number } | { ok: false; reason: 'foundation_truce'; error: string; cityId: string; endsAt: number }> {
   if (!cmd.squares.length) return { ok: false, reason: 'nothing' };
   // #1070 (docs §15.4): squares of a founded city's claim block do not move during its 10-real-day foundation truce; the battle itself still stands.
   const truce = await truceCitiesFor(db, cmd.squares, cmd.now), open = cmd.squares.filter(sq => !underTruce(sq, truce));
@@ -145,16 +145,18 @@ export async function transferBattleSquares(db: GameDatabase, cmd: {
   const frontier = decision.transfer.filter(t => t.zone === 'frontier');
   if (!frontier.length) return { ok: false, reason: 'nothing' };
   const guard = capGuardSql(cmd.defender, frontier.length, cmd.now), gate = `wft-${crypto.randomUUID()}`;
+  // #1541: one transfer per battle_key, checked in this batch after the defender lock. A second tick that already passed the earlier read inserts nothing.
   await db.batch([
     db.prepare(defenderLockSql).bind(cmd.defender),
-    db.prepare(`INSERT INTO war_frontier_transfers (id,war_id,battle_key,request_id,x,y,from_nation,to_nation,transferred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE ${guard}`)
-      .bind(gate, cmd.warId, cmd.battleKey, cmd.requestId, frontier[0].x, frontier[0].y, cmd.defender, cmd.attacker, cmd.now),
+    db.prepare(`INSERT INTO war_frontier_transfers (id,war_id,battle_key,request_id,x,y,from_nation,to_nation,transferred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE ${guard} AND NOT EXISTS (SELECT 1 FROM war_frontier_transfers WHERE battle_key=?)`)
+      .bind(gate, cmd.warId, cmd.battleKey, cmd.requestId, frontier[0].x, frontier[0].y, cmd.defender, cmd.attacker, cmd.now, cmd.battleKey),
     ...frontier.slice(1).map(t => db.prepare(`INSERT INTO war_frontier_transfers (id,war_id,battle_key,request_id,x,y,from_nation,to_nation,transferred_at) SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS (SELECT 1 FROM war_frontier_transfers WHERE id=?)`)
       .bind(`wft-${crypto.randomUUID()}`, cmd.warId, cmd.battleKey, cmd.requestId, t.x, t.y, cmd.defender, cmd.attacker, cmd.now, gate)),
     ...frontier.map(t => db.prepare(`UPDATE world_squares SET owner=? WHERE x=? AND y=? AND owner=? AND zone='frontier' AND EXISTS (SELECT 1 FROM war_frontier_transfers WHERE id=?)`)
       .bind(cmd.attacker, t.x, t.y, cmd.defender, gate)),
   ]);
   if (!(await db.prepare('SELECT 1 AS found FROM war_frontier_transfers WHERE id=?').bind(gate).first())) {
+    if (await db.prepare('SELECT 1 AS hit FROM war_frontier_transfers WHERE battle_key=?').bind(cmd.battleKey).first()) return { ok: false, reason: 'already' };
     const after = await frontierLedger(db, cmd.defender, cmd.now), limit = weeklyLossLimit(after.heldAtWindowStart);
     await refusalStatement(db, { ...log, lost: after.lost, reason: 'weekly_cap', squares: frontier.length, limit }).run();
     return { ok: false, reason: 'weekly_loss_cap', lost: after.lost, limit };
@@ -195,6 +197,7 @@ export async function captureFrontierForBattle(db: GameDatabase, cmd: { warId: s
   const requestId = battleCaptureRequestId(cmd.battleKey);
   const picked = selectBattleCaptureSquares(facts, cmd.defender, keys, centres);
   if (picked.length) return transferBattleSquares(db, { ...cmd, requestId, squares: picked });
+  // War log only: a claim-block square is never a candidate. When it is the only frontier ground and the city is still under truce, record foundation_truce and move nothing.
   const blocked = facts.filter(s => s.owner === cmd.defender && s.zone === 'frontier' && !s.purchased && !CENTRE_FEATURES.has(s.feature ?? '') && inCityClaimBlock(s, centres));
   const held = orderCaptureSquares(blocked.map(s => ({ x: s.x, y: s.y, zone: s.zone, from: cmd.defender, to: cmd.attacker })), keys).slice(0, BATTLE_FRONTIER_SQUARES_PER_WIN);
   if (!held.length) return { ok: false as const, reason: 'nothing' as const };
