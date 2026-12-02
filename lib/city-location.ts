@@ -1,7 +1,6 @@
 import type {GameDatabase} from './database-contract';
 import {nationNotables} from './notable-choice';
 import { capitalCityForNation, citiesForNation, cityForNation, residentCitiesForNation } from './cities';
-import { isMissingRelation, tolerate } from './db-errors';
 export const cityLocationSchema=`CREATE TABLE IF NOT EXISTS citizen_city_locations (
  user_id TEXT PRIMARY KEY REFERENCES citizens(clerk_user_id) ON DELETE CASCADE,
  nation_id TEXT NOT NULL, home_city_id TEXT NOT NULL, current_city_id TEXT NOT NULL, updated_at INTEGER NOT NULL
@@ -11,20 +10,16 @@ export async function readCityLocation(db:GameDatabase,userId:string,nationId:st
  const capital=capitalCityForNation(nationId);if(!capital)throw new Error('Unknown nation city.');
  const ids=residentCitiesForNation(nationId).map(city=>city.id); // #798: a spa-home city stays put
  const placeholders=ids.map(()=>'?').join(',');
- // #1547: a current city that is one of this nation's world_cities rows is kept (founded cities are not in the catalog). Home stays catalog-only.
- const founded=((await db.prepare('SELECT id FROM world_cities WHERE nation_id=?').bind(nationId).all<{id:string}>().catch(tolerate(isMissingRelation,{results:[] as {id:string}[]})))?.results??[]).map(row=>row.id).filter(id=>!ids.includes(id));
- const currentIds=[...ids,...founded];
- const currentPlace=currentIds.map(()=>'?').join(',');
  // #781: a move in this nation keeps its city. #965: with no move in this nation, a catalog home is kept (signup choice; no cooldown row).
  // A home that disagrees with a move in this nation, a nation change, or an unknown city still resets to the capital.
  const kept=`(citizen_city_locations.nation_id=excluded.nation_id AND citizen_city_locations.home_city_id IN (${placeholders}) AND (EXISTS(SELECT 1 FROM home_city_moves m WHERE m.clerk_user_id=citizen_city_locations.user_id AND m.nation_id=excluded.nation_id AND m.to_city_id=citizen_city_locations.home_city_id) OR NOT EXISTS(SELECT 1 FROM home_city_moves m WHERE m.clerk_user_id=citizen_city_locations.user_id AND m.nation_id=excluded.nation_id)))`;
  await db.prepare(`INSERT INTO citizen_city_locations(user_id,nation_id,home_city_id,current_city_id,updated_at)
  SELECT clerk_user_id,nation_id,?,?,? FROM citizens WHERE clerk_user_id=? AND nation_id=?
  ON CONFLICT(user_id) DO UPDATE SET home_city_id=CASE WHEN ${kept} THEN citizen_city_locations.home_city_id ELSE excluded.home_city_id END,
- current_city_id=CASE WHEN ${kept} AND citizen_city_locations.current_city_id IN (${currentPlace}) THEN citizen_city_locations.current_city_id ELSE excluded.current_city_id END,
+ current_city_id=CASE WHEN ${kept} AND citizen_city_locations.current_city_id IN (${placeholders}) THEN citizen_city_locations.current_city_id ELSE excluded.current_city_id END,
  nation_id=excluded.nation_id,updated_at=excluded.updated_at
- WHERE citizen_city_locations.nation_id!=excluded.nation_id OR citizen_city_locations.current_city_id NOT IN (${currentPlace}) OR (citizen_city_locations.home_city_id!=excluded.home_city_id AND NOT ${kept})`)
- .bind(capital.id,capital.id,now,userId,nationId,...ids,...ids,...currentIds,...currentIds,...ids).run();
+ WHERE citizen_city_locations.nation_id!=excluded.nation_id OR citizen_city_locations.current_city_id NOT IN (${placeholders}) OR (citizen_city_locations.home_city_id!=excluded.home_city_id AND NOT ${kept})`)
+ .bind(capital.id,capital.id,now,userId,nationId,...ids,...ids,...ids,...ids,...ids).run();
  const row=await db.prepare('SELECT nation_id,home_city_id,current_city_id FROM citizen_city_locations WHERE user_id=? AND nation_id=?').bind(userId,nationId).first<{nation_id:string;home_city_id:string;current_city_id:string}>();
  return {nationId,homeCityId:row?.home_city_id??capital.id,currentCityId:row?.current_city_id??capital.id};
 }

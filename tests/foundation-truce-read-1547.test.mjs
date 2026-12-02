@@ -1,4 +1,4 @@
-/** #1547: read-only foundation-truce notice and endsAt on GET /api/city (and GET /api/travel when the arrived place is a founded city). No flag, no migration. */
+/** #1547: read-only foundation-truce notice and endsAt on GET /api/city and GET /api/travel when the arrived place is a founded city of the viewer's nation. No flag, no migration. No travel-off gameplay change. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -24,7 +24,7 @@ const present = (data, endsAt) => {
   assert.deepEqual(data.foundationTruce, { label, notice, endsAt, proposal: true });
 };
 
-async function plant(t, backend, { foundedAgo, travelOn, arrive = true } = {}) {
+async function plant(t, backend, { foundedAgo, travelOn, arrive = true, arriveAt } = {}) {
   const r = await localRuntime(backend ? { backend } : {});
   t.after(() => r.close());
   r.setNow(DAY1);
@@ -33,8 +33,9 @@ async function plant(t, backend, { foundedAgo, travelOn, arrive = true } = {}) {
   await r.db.prepare("INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at) VALUES ('city-f1','kindle','Newtown',1,12,9,'kindle-charter','alice','rq-city-f1',?)").bind(foundedAt).run();
   r.setTravel(Boolean(travelOn));
   if (travelOn && arrive) {
-    await r.db.prepare("INSERT INTO citizen_travel (user_id,nation_id,from_x,from_y,to_x,to_y,departed_at,traveling_until,request_id) VALUES ('alice','kindle',?,?,12,9,?,?,?)")
-      .bind(kindleCapital.x, kindleCapital.y, nowS - 600, nowS - 1, randomUUID()).run();
+    const dest = arriveAt ?? { x: 12, y: 9 };
+    await r.db.prepare("INSERT INTO citizen_travel (user_id,nation_id,from_x,from_y,to_x,to_y,departed_at,traveling_until,request_id) VALUES ('alice','kindle',?,?,?,?,?,?,?)")
+      .bind(kindleCapital.x, kindleCapital.y, dest.x, dest.y, nowS - 600, nowS - 1, randomUUID()).run();
   }
   return { r, nowS, foundedAt };
 }
@@ -48,16 +49,14 @@ for (const backend of ['sqlite', 'postgres']) {
     absent(res.data);
   });
 
-  test(`travel-off: POST /api/city to a founded city under truce returns the notice and endsAt (${backend})`, async t => {
-    const { r, foundedAt } = await plant(t, backend, { foundedAgo: 3 * 86400, travelOn: false });
+  test(`travel-off: POST /api/city to a founded city is refused and GET stays a catalog read (${backend})`, async t => {
+    const { r } = await plant(t, backend, { foundedAgo: 3 * 86400, travelOn: false });
     const travelled = await r.call('city', 'alice', { action: 'travel', cityId: 'city-f1' });
-    assert.equal(travelled.status, 200, JSON.stringify(travelled.data));
-    assert.equal(travelled.data.currentCityId, 'city-f1');
-    present(travelled.data, foundedAt + T);
+    assert.equal(travelled.status, 400, JSON.stringify(travelled.data));
     const again = await r.call('city', 'alice');
     assert.equal(again.status, 200);
-    assert.equal(again.data.currentCityId, 'city-f1');
-    present(again.data, foundedAt + T);
+    assert.equal(again.data.currentCityId, capital.id);
+    absent(again.data);
   });
 
   test(`travel-on: GET /api/city and /api/travel show the truce at an arrived founded city (${backend})`, async t => {
@@ -72,14 +71,30 @@ for (const backend of ['sqlite', 'postgres']) {
   });
 
   test(`fields are omitted at founded_at + 10 days exactly, and present 1 s before (${backend})`, async t => {
-    const before = await plant(t, backend, { foundedAgo: T - 1, travelOn: false });
-    const still = await before.r.call('city', 'alice', { action: 'travel', cityId: 'city-f1' });
-    present(still.data, before.foundedAt + T);
-    const end = await plant(t, backend, { foundedAgo: T, travelOn: false });
-    const gone = await end.r.call('city', 'alice', { action: 'travel', cityId: 'city-f1' });
-    assert.equal(gone.status, 200, JSON.stringify(gone.data));
-    assert.equal(gone.data.currentCityId, 'city-f1');
-    absent(gone.data);
+    const before = await plant(t, backend, { foundedAgo: T - 1, travelOn: true, arrive: true });
+    const stillCity = await before.r.call('city', 'alice');
+    present(stillCity.data, before.foundedAt + T);
+    const stillTravel = await before.r.call('travel', 'alice');
+    present(stillTravel.data, before.foundedAt + T);
+    const end = await plant(t, backend, { foundedAgo: T, travelOn: true, arrive: true });
+    const goneCity = await end.r.call('city', 'alice');
+    assert.equal(goneCity.status, 200, JSON.stringify(goneCity.data));
+    absent(goneCity.data);
+    const goneTravel = await end.r.call('travel', 'alice');
+    assert.equal(goneTravel.status, 200);
+    absent(goneTravel.data);
+  });
+
+  test(`travel-on: arriving at a catalog city does not attach a truce (${backend})`, async t => {
+    const { r } = await plant(t, backend, { foundedAgo: 3 * 86400, travelOn: true, arrive: true, arriveAt: kindleCapital });
+    const city = await r.call('city', 'alice');
+    assert.equal(city.status, 200, JSON.stringify(city.data));
+    assert.equal(city.data.currentCityId, capital.id);
+    absent(city.data);
+    const travel = await r.call('travel', 'alice');
+    assert.equal(travel.status, 200, JSON.stringify(travel.data));
+    assert.equal(travel.data.location?.cityId, capital.id);
+    absent(travel.data);
   });
 }
 
@@ -99,6 +114,24 @@ test('helper: seed-capital and unknown ids omit; in-window copy is pinned to war
   assert.equal(m.inFoundationTruce(100, 100 + T), false);
   assert.equal(notice, 'Newtown is newly founded. No assaults on it for 10 real days.');
   assert.equal((await r.importModule('lib/war-protections-copy.ts')).foundationTruce.proposal, true);
+});
+
+test('isNationFoundedCity and nationFoundationTruceFields are scoped to the viewer nation', async t => {
+  const r = await localRuntime(); t.after(() => r.close());
+  const m = await r.importModule('lib/foundation-truce.ts');
+  r.setNow(DAY1);
+  const nowS = Math.floor(DAY1 / 1000);
+  await r.db.prepare("INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at) VALUES ('city-f1','kindle','Newtown',1,12,9,'kindle-charter','alice','rq-city-f1',?)").bind(nowS - 3 * 86400).run();
+  await r.db.prepare("INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at) VALUES ('city-k1','korund','Stonefold',1,3,18,'korund-chairman-order','bob','rq-city-k1',?)").bind(nowS - 3 * 86400).run();
+  assert.equal(await m.isNationFoundedCity(r.db, 'kindle', 'city-f1'), true);
+  assert.equal(await m.isNationFoundedCity(r.db, 'kindle', 'city-k1'), false);
+  assert.equal(await m.isNationFoundedCity(r.db, 'korund', 'city-k1'), true);
+  assert.equal(await m.isNationFoundedCity(r.db, 'kindle', capital.id), false);
+  assert.deepEqual(await m.nationFoundationTruceFields(r.db, 'kindle', 'city-f1', nowS), {
+    foundationTruce: { label, notice, endsAt: nowS - 3 * 86400 + T, proposal: true },
+  });
+  assert.deepEqual(await m.nationFoundationTruceFields(r.db, 'kindle', 'city-k1', nowS), {});
+  assert.deepEqual(await m.nationFoundationTruceFields(r.db, 'kindle', capital.id, nowS), {});
 });
 
 test('GET /api/travel at the capital is unchanged (no truce keys)', async t => {
@@ -138,7 +171,7 @@ test('CitySummary: flag-off/no-truce markup unchanged; the notice and end time r
   assert.ok(withTruce.includes(new Date(endsAt * 1000).toISOString()));
 });
 
-test('mutants of the as-of bound, travel viewing city, kept founded current city, and endsAt are caught', () => {
+test('mutants of the as-of bound, travel viewing city, nation scoping, and endsAt are caught', () => {
   const cases = [
     {
       file: 'lib/foundation-truce.ts',
@@ -150,7 +183,7 @@ test('mutants of the as-of bound, travel viewing city, kept founded current city
       file: 'lib/foundation-truce.ts',
       find: 'endsAt: Math.floor(city.foundedAt) + FOUNDATION_TRUCE_SECONDS',
       replace: 'endsAt: Math.floor(now)',
-      pattern: 'travel-off: POST /api/city to a founded city under truce returns the notice and endsAt \\(sqlite\\)',
+      pattern: 'travel-on: GET /api/city and /api/travel show the truce at an arrived founded city \\(sqlite\\)',
     },
     {
       file: 'lib/foundation-truce.ts',
@@ -160,15 +193,15 @@ test('mutants of the as-of bound, travel viewing city, kept founded current city
     },
     {
       file: 'app/api/city/route.ts',
-      find: 'if(travel.location?.cityId)return travel.location.cityId;',
-      replace: 'if(false && travel.location?.cityId)return travel.location.cityId;',
+      find: 'if(id&&await isNationFoundedCity(db,nationId,id))return id;',
+      replace: 'if(false&&id&&await isNationFoundedCity(db,nationId,id))return id;',
       pattern: 'travel-on: GET /api/city and /api/travel show the truce at an arrived founded city \\(sqlite\\)',
     },
     {
-      file: 'lib/city-location.ts',
-      find: 'const currentIds=[...ids,...founded];',
-      replace: 'const currentIds=ids;',
-      pattern: 'travel-off: POST /api/city to a founded city under truce returns the notice and endsAt \\(sqlite\\)',
+      file: 'lib/foundation-truce.ts',
+      find: 'SELECT 1 AS x FROM world_cities WHERE id=? AND nation_id=?',
+      replace: 'SELECT 1 AS x FROM world_cities WHERE id=? AND (nation_id=? OR 1=1)',
+      pattern: 'isNationFoundedCity and nationFoundationTruceFields are scoped to the viewer nation',
     },
   ];
   const tree = mutantTree();

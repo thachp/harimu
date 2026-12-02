@@ -5,7 +5,7 @@ import { isSameOriginCommand, readCommandObject } from '@/lib/command-request';
 import { flagOn } from '@/lib/flag-pack.mjs';
 import { visitPermitOpts } from '@/lib/home-move';
 import { parseTravelCommand, readTravel, startTravel } from '@/lib/travel';
-import { foundationTruceFields } from '@/lib/foundation-truce'; // #1547
+import { nationFoundationTruceFields } from '@/lib/foundation-truce'; // #1547
 
 export const dynamic = 'force-dynamic';
 const privateJson = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -17,7 +17,8 @@ export async function GET(request: Request) {
   if (!userId) return privateJson({ error: 'Sign in required.' }, 401);
   const db = await getDatabase(), now = Math.floor(Date.now() / 1000);
   const state = await readTravel(db, userId, now, travelEnabled());
-  return privateJson({ ...state, ...(await foundationTruceFields(db, state.location?.cityId, now)) });
+  const citizen = await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{ nation_id: string | null }>();
+  return privateJson({ ...state, ...(await nationFoundationTruceFields(db, citizen?.nation_id, state.location?.cityId, now)) });
 }
 
 export async function POST(request: Request) {

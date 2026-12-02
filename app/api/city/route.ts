@@ -1,7 +1,7 @@
 import {authenticatedUserId} from '@/lib/auth';
 import {getDatabase} from '@/lib/db';
 import {readTravel,startCityTravel} from '@/lib/travel';
-import {foundationTruceFields,isNationFoundedCity} from '@/lib/foundation-truce'; // #1547
+import {isNationFoundedCity,nationFoundationTruceFields} from '@/lib/foundation-truce'; // #1547
 import {env} from 'cloudflare:workers';
 import {isSameOriginCommand,readCommandObject} from '@/lib/command-request';
 import {bindBrasswellPortEnv,bindCorvelIslesEnv,bindDaoWorksEnv,bindDunkarPassEnv,bindDunmorrowEnv,bindMarrowMillsEnv,bindRuelWorksEnv,bindThessalyWellsEnv,bindVakkHarborEnv,CORVEL_ISLES_FLAG,CORVEL_ISLES_REGATTA_NOTE,DUNMORROW_FLAG,DUNMORROW_HEARTH_NOTE,LUME_MESA_PILGRIMAGE_NOTE,STONEHEARTH_BIRTHDAY_NOTE,STONEHEARTH_HOST_NOTE,STONEHEARTH_PLAN_NOTE,cityForNation,cityImportsFields,citySpecialtyFields,cityCaptureNote,cityCivicUnitNote,cityGovernorFields} from '@/lib/cities'; // #996 specialty, #1001 imports, #1002 capture, #1006 civic unit, #1007 governor, #1241 port, #1242 Dunmorrow, #1259 Corvel Isles, #1261 port, #1270 Ruel Works, #1271 Thessaly Wells, #1275 Marrow Mills, #1279 Dao Works, #1282 Dunkar Pass, #1373 Stonehearth host notes, #1437 Lume Mesa
@@ -87,22 +87,22 @@ async function withTierUnlocks(db:Awaited<ReturnType<typeof getDatabase>>,nation
  return out;
 }
 
-/** #1547: when travel is on, the arrived square's founded city (if any) is the city to show the truce for. */
-async function viewingCityId(db:Awaited<ReturnType<typeof getDatabase>>,userId:string,currentCityId:string,now:number){
- if((env as unknown as {HARIMU_TRAVEL_ENABLED?:string}).HARIMU_TRAVEL_ENABLED==='true'){
-  const travel=await readTravel(db,userId,now,true);
-  if(travel.location?.cityId)return travel.location.cityId;
- }
- return currentCityId;
+/** #1547: when travel is on, attach the truce only if the arrived place is a founded city of the viewer's nation, not a catalog city. */
+async function viewingFoundedCityId(db:Awaited<ReturnType<typeof getDatabase>>,userId:string,nationId:string,now:number){
+ if((env as unknown as {HARIMU_TRAVEL_ENABLED?:string}).HARIMU_TRAVEL_ENABLED!=='true')return null;
+ const travel=await readTravel(db,userId,now,true);
+ const id=travel.location?.cityId;
+ if(id&&await isNationFoundedCity(db,nationId,id))return id;
+ return null;
 }
-async function withFoundationTruce(db:Awaited<ReturnType<typeof getDatabase>>,userId:string,currentCityId:string,now:number,body:Record<string,unknown>){
- return {...body,...(await foundationTruceFields(db,await viewingCityId(db,userId,currentCityId,now),now))};
+async function withFoundationTruce(db:Awaited<ReturnType<typeof getDatabase>>,userId:string,nationId:string,now:number,body:Record<string,unknown>){
+ return {...body,...(await nationFoundationTruceFields(db,nationId,await viewingFoundedCityId(db,userId,nationId,now),now))};
 }
 export async function GET(request:Request){
  const ctx=await context(request);if(!ctx)return json({error:'Sign in required.'},401);if(!ctx.nationId)return json({error:'Enroll in a nation first.'},403);
  const location=await readCityLocation(ctx.db,ctx.userId,ctx.nationId,ctx.now);
  const reads=await cityReads(ctx.db,ctx.userId,ctx.nationId,location.currentCityId,ctx.now);
- return json(await withFoundationTruce(ctx.db,ctx.userId,location.currentCityId,ctx.now,await withTierUnlocks(ctx.db,ctx.nationId,location.currentCityId,{...location,...spaField(ctx.nationId,location.homeCityId,location.currentCityId),...reads,...hearthHost(ctx.nationId,location.currentCityId,ctx.now),...regattaHost(ctx.nationId,location.currentCityId,ctx.now),...await festivalHost(ctx.db,ctx.nationId,location.currentCityId,ctx.now)})));
+ return json(await withFoundationTruce(ctx.db,ctx.userId,ctx.nationId,ctx.now,await withTierUnlocks(ctx.db,ctx.nationId,location.currentCityId,{...location,...spaField(ctx.nationId,location.homeCityId,location.currentCityId),...reads,...hearthHost(ctx.nationId,location.currentCityId,ctx.now),...regattaHost(ctx.nationId,location.currentCityId,ctx.now),...await festivalHost(ctx.db,ctx.nationId,location.currentCityId,ctx.now)})));
 }
 export async function POST(request:Request){
  if(!isSameOriginCommand(request))return json({error:'Same-origin request required.'},403);
@@ -115,7 +115,7 @@ export async function POST(request:Request){
   const result=await startCityTravel(ctx.db,ctx.userId,body.cityId,requestId,ctx.now,await visitPermitOpts(ctx.db,ctx.nationId,env));
   return result.ok?json({...result,timed:true}):json({error:result.error,reason:result.reason},result.status);
  }
- if(body.action!=='travel'||typeof body.cityId!=='string'||!(cityForNation(ctx.nationId,body.cityId)||await isNationFoundedCity(ctx.db,ctx.nationId,body.cityId)))return json({error:'Choose a city in your current nation.'},400);
+ if(body.action!=='travel'||typeof body.cityId!=='string'||!cityForNation(ctx.nationId,body.cityId))return json({error:'Choose a city in your current nation.'},400);
  const permit=await visitPermitOpts(ctx.db,ctx.nationId,env);
  if(permit.enabled){
   const before=await readCityLocation(ctx.db,ctx.userId,ctx.nationId,ctx.now);
@@ -129,7 +129,7 @@ export async function POST(request:Request){
  if(!results[1].meta.changes)return json({error:'Citizenship changed. Refresh your citizen before traveling.'},409);
  const current=await readCityLocation(ctx.db,ctx.userId,ctx.nationId,ctx.now);
  const reads=await cityReads(ctx.db,ctx.userId,ctx.nationId,current.currentCityId,ctx.now);
- return json(await withFoundationTruce(ctx.db,ctx.userId,current.currentCityId,ctx.now,await withTierUnlocks(ctx.db,ctx.nationId,current.currentCityId,{...current,homeCityId:location.homeCityId,...spaField(ctx.nationId,location.homeCityId,current.currentCityId),...reads,...hearthHost(ctx.nationId,current.currentCityId,ctx.now),...regattaHost(ctx.nationId,current.currentCityId,ctx.now),...await festivalHost(ctx.db,ctx.nationId,current.currentCityId,ctx.now)})));
+ return json(await withTierUnlocks(ctx.db,ctx.nationId,current.currentCityId,{...current,homeCityId:location.homeCityId,...spaField(ctx.nationId,location.homeCityId,current.currentCityId),...reads,...hearthHost(ctx.nationId,current.currentCityId,ctx.now),...regattaHost(ctx.nationId,current.currentCityId,ctx.now),...await festivalHost(ctx.db,ctx.nationId,current.currentCityId,ctx.now)}));
 }
 const spaField=(nationId:string,homeCityId:string,currentCityId:string)=>spaWcBonusEnabled(env)&&cityForNation(nationId,homeCityId)?.spa&&currentCityId===homeCityId?{spaWcNote}:{};
 /** #1259: one read-only line on Corvel Isles. Both flags on, else no keys. The date is the #1178 clock (same nextAt as the government read). */

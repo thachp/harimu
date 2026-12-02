@@ -45,3 +45,7 @@ export async function isNationFoundedCity(db: GameDatabase, nationId: string, ci
     .first().catch(tolerate(isMissingRelation, null));
   return Boolean(row);
 }
+export async function nationFoundationTruceFields(db: GameDatabase, nationId: string | null | undefined, cityId: string | null | undefined, now: number): Promise<{ foundationTruce: FoundationTruceRead } | Record<string, never>> {
+  if (!nationId || !cityId || !(await isNationFoundedCity(db, nationId, cityId))) return {};
+  return foundationTruceFields(db, cityId, now);
+}
