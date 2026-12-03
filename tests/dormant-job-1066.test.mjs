@@ -94,7 +94,7 @@ const welcomeHtml = async (data, nationId = 'kindle') => {
   const require = createRequire(import.meta.url);
   const src = await readFile(new URL('../app/welcome-back.tsx', import.meta.url), 'utf8');
   const exports = {};
-  new Function('exports', 'require', ts.transpileModule(src, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText)(exports, (name) => name === '@/lib/dormancy-copy' ? copy : require(name));
+  new Function('exports', 'require', ts.transpileModule(src, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText)(exports, (name) => name === '@/lib/dormancy-copy' ? copy : name === '@/lib/catch-up' ? { catchUpCopy: { heading: 'Since you were away' } } : name === '@/lib/morning-brief' ? { requestOpenNews() {} } : require(name)); // #1587
   return renderToStaticMarkup(React.createElement(exports.WelcomeBack, { nationId, data, now: Date.parse('2026-03-01T00:00:00.000Z'), onClose() {} }));
 };
 
@@ -211,7 +211,7 @@ test('Welcome back renders the job line only when a job was released', async () 
   const require = createRequire(import.meta.url);
   const src = await readFile(new URL('../app/welcome-back.tsx', import.meta.url), 'utf8');
   const exports = {};
-  new Function('exports', 'require', ts.transpileModule(src, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText)(exports, (name) => name === '@/lib/dormancy-copy' ? copy : require(name));
+  new Function('exports', 'require', ts.transpileModule(src, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText)(exports, (name) => name === '@/lib/dormancy-copy' ? copy : name === '@/lib/catch-up' ? { catchUpCopy: { heading: 'Since you were away' } } : name === '@/lib/morning-brief' ? { requestOpenNews() {} } : require(name)); // #1587
   const html = (data, nationId = 'kindle') => renderToStaticMarkup(React.createElement(exports.WelcomeBack, { nationId, data, now: Date.parse('2026-03-01T00:00:00.000Z'), onClose() {} }));
   const since = '2026-01-01T00:00:00.000Z';
   assert.match(html({ status: 'dormant', since, jobReleased: true }), /Your job slot was released\. Open the job board to find work\./);
