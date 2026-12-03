@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { ReportButton } from './report-button';
 import { acquisitionRules, zoneLabels, zoneOrder, type Zone } from '@/lib/map-zone-labels';
 import type { WorldSquare } from '@/lib/map-zones';
+import { ownershipStatusLabel, squareListed, type OwnershipMap } from '@/lib/map-ownership';
 import { zoneTooltips } from '@/lib/land-copy';
 import styles from './world-zones.module.css';
 
@@ -31,12 +32,15 @@ export function ZoneLegend({ explained = zoneLegendEnabled() }: { explained?: bo
 export const defenseValueLine = (s: { terrainBonusPct: number; fortificationBonusPct: number }) =>
   s.terrainBonusPct ? `Terrain +${s.terrainBonusPct}%, fortification +${s.fortificationBonusPct}% (defender's capital)` : `Fortification +${s.fortificationBonusPct}% (defender's capital)`;
 
-/** Plain-words inspector fields for one square (#66). #1566 adds Defense value when the squares payload carries the battle points. */
-export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}) {
+/** Plain-words inspector fields for one square (#66). #1566 adds Defense value when the squares payload carries the battle points.
+ *  #1597: Status (docs §6.2) only when the ownership read says this square is contested, occupied, or both. Unclaimed stays on Owner. */
+export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}, status?: { contested?: boolean; occupied?: boolean } | null) {
   const rows: [string, string][] = [
-    ['Zone', zoneLabels[square.zone]], ['Owner', ownerName(square.owner, names)], ['Terrain', square.terrain],
-    ['Resource', square.resource ?? 'None'], ['Acquisition', acquisitionRules[square.zone]],
+    ['Zone', zoneLabels[square.zone]], ['Owner', ownerName(square.owner, names)],
   ];
+  const line = ownershipStatusLabel(Boolean(status?.contested), Boolean(status?.occupied));
+  if (line) rows.push(['Status', line]);
+  rows.push(['Terrain', square.terrain], ['Resource', square.resource ?? 'None'], ['Acquisition', acquisitionRules[square.zone]]);
   if (typeof square.terrainBonusPct === 'number' && typeof square.fortificationBonusPct === 'number' && typeof square.defenseBonusPct === 'number') {
     rows.push(['Defense value', defenseValueLine({ terrainBonusPct: square.terrainBonusPct, fortificationBonusPct: square.fortificationBonusPct })]);
   }
@@ -51,6 +55,15 @@ export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, 
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<InspectedSquare | null>(null);
+  // #1597: status comes from GET /api/world/ownership, never from the cached squares payload. One read, reused for later squares.
+  const [war, setWar] = useState<Pick<OwnershipMap, 'contested' | 'occupied'> | null>(null);
+  useEffect(() => {
+    if (!selected || war) return;
+    let live = true;
+    fetch('/api/world/ownership').then(r => r.ok ? r.json() as Promise<Pick<OwnershipMap, 'contested' | 'occupied'>> : null)
+      .then(v => { if (live) setWar(v && typeof v === 'object' ? v : {}); }, () => { if (live) setWar({}); });
+    return () => { live = false; };
+  }, [selected, war]);
   type PosterListing = { poster?: { text: string; mine?: boolean } | null; reportsEnabled?: boolean };
   const [listing, setListing] = useState<PosterListing | null>(null);
   useEffect(() => {
@@ -82,7 +95,7 @@ export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, 
       </div>}
       {selected && <section className={styles.inspector} aria-live="polite" aria-label="Square inspector">
         <h3>Square {selected.x}, {selected.y}{selected.feature ? ` · ${selected.feature}` : ''}</h3>
-        <dl>{squareInspection(selected, nationNames).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+        <dl>{squareInspection(selected, nationNames, war ? { contested: squareListed(war.contested, selected.x, selected.y), occupied: squareListed(war.occupied, selected.x, selected.y) } : null).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {listing?.poster?.text ? <p>{listing.poster.text}</p> : null}
         {listing?.reportsEnabled === true && listing.poster && listing.poster.mine !== true ? <ReportButton kind="square-poster" targetId={`${selected.x},${selected.y}`} /> : null}
         <button type="button" onClick={() => { setSelected(null); setListing(null); }}>Close</button>
