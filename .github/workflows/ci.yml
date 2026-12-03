@@ -18,20 +18,20 @@ concurrency:
 
 jobs:
   node-tests:
-    name: Node tests (${{ matrix.shard }}/2)
+    name: Node tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
-    # 30 min (#949). The 20 min cap was cancelling a shard that had already
-    # passed. Run 40686733431 (PR #947, f27b5a9) Node shard 2/2 printed
-    # "pass 1616 / fail 0" after 19.6 min of tests and was killed in teardown
-    # at 20m20s. On dev 82cf4eb (run 40066838432) shard 2 finished in 19m40s.
-    # Same-day node shards range ~13–20m, so 20m has no margin for setup.
+    # 30 min per shard (#949; kept). Dec 3, 2026: Node tests moved from 2
+    # shards to 3. Two-way shards now take over 30 min (about 25 min at
+    # 5:08 AM PT; cancelled at the 30-min cap at 8:43 AM PT on run
+    # 47143416743, dev 3c96cf1b), so the next green tip is at risk.
+    # Three-way split keeps the 30 min cap with margin.
     timeout-minutes: 30
     strategy:
-      # Finish both shards even if one fails, so every file is exercised.
+      # Finish all three shards even if one fails, so every file is exercised.
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 3
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -41,7 +41,7 @@ jobs:
       - run: npm ci
       # Native file sharding: same glob and process isolation as npm test.
       # TAP logs retain per-test durations for profiling; no coverage filters.
-      - run: node --experimental-strip-types --test --test-shard=${{ matrix.shard }}/2 tests/*.test.mjs
+      - run: node --experimental-strip-types --test --test-shard=${{ matrix.shard }}/3 tests/*.test.mjs
 
   # #591: the Postgres suite (HARIMU_TEST_STORAGE=postgres on PGlite), the same files as npm run test:postgres.
   # Sharded like the Node tests; --test-concurrency=1 inside a shard, as in the npm script (PGlite instances are memory-heavy).
@@ -187,7 +187,7 @@ jobs:
 
   # Keep the existing required context. A skipped required job can otherwise
   # appear green: explicitly accept only success from every prerequisite.
-  # #706: `check` waits for every test job (both Node shards, all six Postgres shards,
+  # #706: `check` waits for every test job (all three Node shards, all six Postgres shards,
   # validation); any failure, cancellation or skip in any shard fails the gate.
   check:
     if: ${{ always() }}
