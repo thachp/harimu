@@ -1,0 +1,51 @@
+/** #1445 slice 6c. NEXT_PUBLIC_HARIMU_CITY_VEHICLE is HARIMU_UI_PACK index 79. Preview on, production off. */
+import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
+import { FLAG_PACKS } from '../lib/flag-pack.mjs';
+import { placeKit, placeNationIds } from '../lib/place-kits.ts';
+import { driveStep } from '../lib/city-drive.ts';
+import { CITY_VEHICLE_FLAG, cityVehicleEnabled, vehicleBodyColor, vehicleLook } from '../lib/city-vehicle.ts';
+const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), key = CITY_VEHICLE_FLAG;
+const geom = look => look.pieces.map(p => [p.shape, p.x, p.y, p.z, p.sx, p.sy, p.sz].join(':')).join('|');
+const brown = 0x6d5a45, cabin = 0xcbb98a;
+
+test('flag is index 79, pack length 80, on only for the exact string "true", and off returns null', async () => {
+  for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(cityVehicleEnabled(value), false, String(value));
+  assert.equal(cityVehicleEnabled('true'), true);
+  const previous = process.env[key];
+  try {
+    for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+      assert.equal(cityVehicleEnabled(), false, String(value)); assert.equal(vehicleLook('aurelle'), null, String(value)); assert.equal(vehicleLook('ilmar', true), null, String(value));
+    }
+    process.env[key] = 'true';
+    assert.equal(placeNationIds.length, 10);
+    for (const id of placeNationIds) {
+      const full = vehicleLook(id, false), low = vehicleLook(id, true), mark = Number.parseInt(placeKit(id).banner.slice(1), 16);
+      assert.equal(full.id, id); assert.equal(full.roof, placeKit(id).roof); assert.equal(full.banner, placeKit(id).banner); assert.equal(full.body, vehicleBodyColor(full.banner));
+      assert.ok(low.pieces.length < full.pieces.length, id); assert.equal(full.pieces.filter(p => p.color === mark).length, 1, id); assert.equal(low.pieces.filter(p => p.color === mark).length, 1, id);
+      for (const part of [...full.pieces, ...low.pieces]) { assert.ok(Math.abs(part.x) + part.sx / 2 <= 0.45 + 1e-9, `${id} x ${part.x} ${part.sx}`); assert.ok(Math.abs(part.z) + part.sz / 2 <= 0.85 + 1e-9, `${id} z ${part.z} ${part.sz}`); }
+    }
+    const n = Number.parseInt(placeKit('aurelle').banner.slice(1), 16), red = Math.round(((n >> 16) & 255) * 0.42 + ((brown >> 16) & 255) * 0.58);
+    assert.equal((vehicleLook('aurelle').body >> 16) & 255, red); assert.notEqual(vehicleLook('aurelle').body, brown); assert.notEqual(vehicleLook('aurelle').body, vehicleLook('kindle').body); assert.equal(vehicleLook('kindle').body, vehicleLook('confluence').body);
+    for (const roof of ['gable', 'flat', 'stepped', 'dome']) assert.equal(new Set(placeNationIds.filter(id => placeKit(id).roof === roof && id !== 'aurelle').map(id => geom(vehicleLook(id)))).size, 1, roof);
+    assert.equal(new Set(['kindle', 'confluence', 'korund', 'ilmar'].map(id => geom(vehicleLook(id)))).size, 4);
+    const gable = vehicleLook('confluence').pieces.filter(p => p.color === cabin), stepped = vehicleLook('korund').pieces.filter(p => p.color === cabin), flat = vehicleLook('kindle').pieces.find(p => p.color === cabin);
+    assert.equal(gable.length, 2); assert.ok(gable[1].sy > gable[0].sy && gable[1].sx < gable[0].sx); assert.equal(vehicleLook('confluence', true).pieces.filter(p => p.color === cabin).length, 1);
+    assert.equal(stepped.length, 2); assert.ok(stepped[1].sx < stepped[0].sx && stepped[1].y > stepped[0].y); assert.equal(vehicleLook('korund', true).pieces.filter(p => p.color === cabin).length, 1);
+    assert.ok(flat.sy <= 0.1 && flat.sx > 0.6); assert.equal(vehicleLook('ilmar').pieces.filter(p => p.shape === 'sphere').length, 1);
+    for (const id of placeNationIds) if (id !== 'aurelle') { const body = vehicleLook(id).pieces[0]; assert.deepEqual([body.x, body.y, body.z, body.sx, body.sy, body.sz, body.color], [0, 0.42, 0, 0.9, 0.36, 1.7, vehicleLook(id).body]); assert.equal(vehicleLook(id).cart, false); }
+    const cart = vehicleLook('aurelle'), horse = cart.pieces.find(p => p.shape === 'box' && p.z > 0), bed = cart.pieces.find(p => p.sz > 0.8);
+    assert.equal(cart.cart, true); assert.equal(cart.pieces.filter(p => p.shape === 'cylinder').length, 2); assert.equal(cart.pieces.filter(p => p.shape === 'sphere').length, 0);
+    assert.equal(horse.color, brown); assert.ok(horse.z - horse.sz / 2 >= bed.z + bed.sz / 2 - 1e-9); assert.equal(vehicleLook('aurelle', true).pieces.filter(p => p.shape === 'cylinder').length, 2);
+    assert.equal(vehicleLook('no-such').id, 'kindle'); assert.equal(geom(vehicleLook('no-such')), geom(vehicleLook('kindle')));
+    assert.deepEqual(driveStep(0, 0, 0, 1, 0.5, []), { x: Math.sin(-0.025) * 0.26, z: Math.cos(-0.025) * 0.26, yaw: -0.025 });
+  } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 80); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_KITS'), 78);
+  const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));
+  assert.equal(preview.vars[key], undefined); assert.equal(prod.vars[key], undefined); assert.equal(preview.vars.HARIMU_UI_PACK[key], 'true'); assert.equal(prod.vars.HARIMU_UI_PACK[key], 'false');
+  assert.match(await read('lib/city-vehicle.ts'), /try \{ return process\.env\.NEXT_PUBLIC_HARIMU_CITY_VEHICLE/);
+  const scene = await read('app/city-drive.tsx');
+  assert.match(scene, /vehicleLook\(nationId, low\)/); assert.match(scene, /if \(!ride\)/); assert.match(scene, /BoxGeometry\(0\.9, 0\.36, 1\.7\)/); assert.match(scene, /color: 0x6d5a45/); assert.match(scene, /BoxGeometry\(0\.7, 0\.32, 0\.72\)/); assert.match(scene, /color: 0xcbb98a/); assert.match(scene, /city-vehicle/);
+  assert.doesNotMatch(await read('lib/city-drive.ts'), /CITY_VEHICLE|vehicleLook/);
+  assert.doesNotMatch(`${scene}\n${await read('app/city-drive.css')}\n${await read('lib/city-vehicle.ts')}`, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
+});
