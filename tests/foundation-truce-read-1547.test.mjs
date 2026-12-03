@@ -1,4 +1,4 @@
-/** #1547: read-only foundation-truce notice and endsAt on GET /api/city and GET /api/travel when the arrived place is a founded city of the viewer's nation. No flag, no migration. No travel-off gameplay change. */
+/** #1547: read-only foundation-truce notice and endsAt on GET /api/city and GET /api/travel when the arrived place is a founded city of the viewer's nation. No flag, no migration. No travel-off gameplay change. #1563: GET /api/travel omits the truce fields when HARIMU_TRAVEL_ENABLED is off, matching GET /api/city. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -24,7 +24,7 @@ const present = (data, endsAt) => {
   assert.deepEqual(data.foundationTruce, { label, notice, endsAt, proposal: true });
 };
 
-async function plant(t, backend, { foundedAgo, travelOn, arrive = true, arriveAt } = {}) {
+async function plant(t, backend, { foundedAgo, travelOn, arrive = Boolean(travelOn), arriveAt } = {}) {
   const r = await localRuntime(backend ? { backend } : {});
   t.after(() => r.close());
   r.setNow(DAY1);
@@ -32,7 +32,7 @@ async function plant(t, backend, { foundedAgo, travelOn, arrive = true, arriveAt
   const foundedAt = nowS - foundedAgo;
   await r.db.prepare("INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at) VALUES ('city-f1','kindle','Newtown',1,12,9,'kindle-charter','alice','rq-city-f1',?)").bind(foundedAt).run();
   r.setTravel(Boolean(travelOn));
-  if (travelOn && arrive) {
+  if (arrive) {
     const dest = arriveAt ?? { x: 12, y: 9 };
     await r.db.prepare("INSERT INTO citizen_travel (user_id,nation_id,from_x,from_y,to_x,to_y,departed_at,traveling_until,request_id) VALUES ('alice','kindle',?,?,?,?,?,?,?)")
       .bind(kindleCapital.x, kindleCapital.y, dest.x, dest.y, nowS - 600, nowS - 1, randomUUID()).run();
@@ -57,6 +57,18 @@ for (const backend of ['sqlite', 'postgres']) {
     assert.equal(again.status, 200);
     assert.equal(again.data.currentCityId, capital.id);
     absent(again.data);
+  });
+
+  test(`#1563 travel-off leftover arrival omits truce (${backend})`, async t => {
+    const { r } = await plant(t, backend, { foundedAgo: 3 * 86400, travelOn: false, arrive: true });
+    const travel = await r.call('travel', 'alice');
+    assert.equal(travel.status, 200, JSON.stringify(travel.data));
+    assert.equal(travel.data.enabled, false);
+    assert.equal(travel.data.location?.cityId, 'city-f1');
+    absent(travel.data);
+    const city = await r.call('city', 'alice');
+    assert.equal(city.status, 200, JSON.stringify(city.data));
+    absent(city.data);
   });
 
   test(`travel-on: GET /api/city and /api/travel show the truce at an arrived founded city (${backend})`, async t => {
@@ -171,7 +183,7 @@ test('CitySummary: flag-off/no-truce markup unchanged; the notice and end time r
   assert.ok(withTruce.includes(new Date(endsAt * 1000).toISOString()));
 });
 
-test('mutants of the as-of bound, travel viewing city, nation scoping, and endsAt are caught', () => {
+test('mutants of the as-of bound, travel viewing city, nation scoping, endsAt, and the travel flag gate are caught', () => {
   const cases = [
     {
       file: 'lib/foundation-truce.ts',
@@ -202,6 +214,12 @@ test('mutants of the as-of bound, travel viewing city, nation scoping, and endsA
       find: 'SELECT 1 AS x FROM world_cities WHERE id=? AND nation_id=?',
       replace: 'SELECT 1 AS x FROM world_cities WHERE id=? AND (nation_id=? OR 1=1)',
       pattern: 'isNationFoundedCity and nationFoundationTruceFields are scoped to the viewer nation',
+    },
+    {
+      file: 'app/api/travel/route.ts',
+      find: 'if (!enabled) return privateJson(state); // #1563: same travel flag gate as GET /api/city; omit nationFoundationTruceFields',
+      replace: 'if (false && !enabled) return privateJson(state); // #1563: same travel flag gate as GET /api/city; omit nationFoundationTruceFields',
+      pattern: '#1563 travel-off leftover arrival omits truce \\(sqlite\\)',
     },
   ];
   const tree = mutantTree();
