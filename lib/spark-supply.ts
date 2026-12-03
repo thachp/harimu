@@ -70,8 +70,12 @@ async function ensureSeed(db: GameDatabase, month: number, now: number): Promise
 
 /** Read-only. Flag off: the caller does not call this. A database without migration 0043, or before the first scheduled run, shows the live supply and the base index. */
 export async function readReserveBoard(db: GameDatabase, now: number, options: { confidence?: boolean } = {}): Promise<ReserveBoard> {
-  const board = await readBoard(db, now);
-  return options.confidence ? { ...board, confidence: sparkConfidence(board.priceIndex) } : board; // #1565: derived, only while HARIMU_SPARK_CONFIDENCE_ENABLED is on
+  return withSparkConfidence(await readBoard(db, now), !!options.confidence);
+}
+/** #1565: derived, only while HARIMU_SPARK_CONFIDENCE_ENABLED is on; no reading (a NaN or missing Price Index) adds no `confidence` key, so no row is shown. */
+export function withSparkConfidence(board: ReserveBoard, enabled: boolean): ReserveBoard {
+  const confidence = enabled ? sparkConfidence(board.priceIndex) : null;
+  return confidence === null ? board : { ...board, confidence };
 }
 async function readBoard(db: GameDatabase, now: number): Promise<ReserveBoard> {
   // #679: the reads that only matter once the seed exists start alongside the seed read (parked, so a database without the seed or migration 0043 leaves no

@@ -15,11 +15,13 @@ const WEEK = sparkConfig.gameWeekSeconds;
 const OLD_KEYS = ['lastIssuance', 'moneySupplyMinor', 'priceIndex'];
 const keys = o => Object.keys(o).sort(); // the board's key order differs between the seeded and unseeded reads; the set is what is pinned
 const rt = await localRuntime(); after(() => rt.close());
-const view = await rt.importModule('lib/reserve-board-view.ts'), copyMod = await rt.importModule('lib/spark-confidence-copy.ts'), boardCopy = await rt.importModule('lib/reserve-board-copy.ts');
+const view = await rt.importModule('lib/reserve-board-view.ts'), copyMod = await rt.importModule('lib/spark-confidence-copy.ts'), boardCopy = await rt.importModule('lib/reserve-board-copy.ts'), crown = await rt.importModule('lib/aurelle-debasement-copy.ts');
+const spark = await rt.importModule('lib/spark-supply.ts');
 
 test('curve [ASSUMPTION]: 100 at an index of 100 or less, one point lost per index point above it, whole points, 0 to 100, pure and never rising as the index rises', () => {
   for (const index of [0, 50, 99.9, 100]) assert.equal(sparkConfidence(index), 100, String(index));
-  for (const [index, want] of [[101, 99], [110, 90], [130, 70], [131, 69], [160, 40], [161, 39], [199, 1], [200, 0], [100.4, 100], [100.6, 99], [130.4, 70], [130.6, 69], [1000, 0], [Infinity, 0], [NaN, 100]]) assert.equal(sparkConfidence(index), want, String(index));
+  for (const [index, want] of [[101, 99], [110, 90], [130, 70], [131, 69], [160, 40], [161, 39], [199, 1], [200, 0], [100.4, 100], [100.6, 99], [130.4, 70], [130.6, 69], [1000, 0], [Infinity, 0], [130.5, 70]]) assert.equal(sparkConfidence(index), want, String(index));
+  for (const none of [NaN, undefined, null, '120', {}]) assert.equal(sparkConfidence(none), null, `no reading: ${String(none)} is not "100, Trusted"`);
   let last = 100;
   for (let i = 0; i <= 3000; i++) { const c = sparkConfidence(i / 10), again = sparkConfidence(i / 10); assert.ok(Number.isInteger(c) && c >= 0 && c <= 100, String(i)); assert.equal(c, again); assert.ok(c <= last, `non-increasing at ${i / 10}`); last = c; }
 });
@@ -27,7 +29,7 @@ test('curve [ASSUMPTION]: 100 at an index of 100 or less, one point lost per ind
 test('bands [ASSUMPTION]: Trusted 70 and up, Wavering 40 to 69, Shaken below 40', () => {
   for (const [score, band] of [[100, 'high'], [70, 'high'], [69, 'middle'], [40, 'middle'], [39, 'low'], [0, 'low']]) assert.equal(sparkConfidenceBand(score), band, String(score));
   assert.deepEqual({ ...copyMod.sparkConfidenceCopy.bandLabels }, { high: 'Trusted', middle: 'Wavering', low: 'Shaken' });
-  assert.match(readFileSync('lib/aurelle-debasement-copy.ts', 'utf8'), /bandLabels:\{high:'Trusted',middle:'Wavering',low:'Shaken'\}/, 'the words mirror the Crown\'s');
+  assert.deepEqual({ ...copyMod.sparkConfidenceCopy.bandLabels }, { ...crown.crownStrip.bandLabels }, 'the mirrored words equal the Crown\'s crownStrip.bandLabels, so they cannot drift');
 });
 
 test('row: one extra proposal line marked [ASSUMPTION] only when the board carries confidence; the old three rows are untouched and every row fits the line limit', () => {
@@ -41,6 +43,20 @@ test('row: one extra proposal line marked [ASSUMPTION] only when the board carri
   }
   assert.equal(copyMod.sparkConfidenceCopy.proposal, true); assert.match(copyMod.sparkConfidenceCopy.row, /\[ASSUMPTION\]/);
   assert.match(readFileSync('app/page.tsx', 'utf8'), /citizenNation\.id==='kindle'&&simulation\?\.reserve&&<ReserveBoardLine/, 'the card stays Kindle-only: Korund and Aurelle see no change');
+});
+
+test('bands: no reading (NaN or a missing Price Index) omits the key and the row; Infinity is 0 (Shaken)', () => {
+  const board = { moneySupplyMinor: 5, lastIssuance: null, priceIndex: NaN };
+  for (const bad of [NaN, undefined, null]) {
+    const out = spark.withSparkConfidence({ ...board, priceIndex: bad }, true);
+    assert.deepEqual(Object.keys(out).sort(), OLD_KEYS, `payload: no confidence key for ${String(bad)}`); assert.equal('confidence' in out, false);
+  }
+  const card = view.reserveBoardRows(spark.withSparkConfidence(board, true)); // NaN is the one no-reading value a board can carry into the card
+  assert.equal(card.rows.length, 3, 'card: no Currency Confidence row'); assert.doesNotMatch(card.rows.join('|'), /Confidence|Trusted/);
+  assert.equal(spark.withSparkConfidence({ ...board, priceIndex: Infinity }, true).confidence, 0);
+  assert.equal(view.reserveBoardRows(spark.withSparkConfidence({ ...board, priceIndex: Infinity }, true)).rows[3], 'Currency Confidence: 0 (Shaken) [ASSUMPTION]');
+  assert.equal(spark.withSparkConfidence({ ...board, priceIndex: 100 }, false).confidence, undefined, 'flag off adds nothing');
+  assert.equal(spark.withSparkConfidence({ ...board, priceIndex: 100 }, true).confidence, 100);
 });
 
 test('flag pack: GRAY 111 at dense index 110, preview true, production false, no migration', () => {
@@ -81,6 +97,12 @@ for (const backend of backends) {
       assert.equal('reserve' in (await r.call(route, user)).data.simulation, false, `${route}: the confidence flag alone shows nothing`);
       r.setFixtureEnv(SUPPLY, 'true'); r.setFixtureEnv(FLAG, undefined);
     }
+    // The citizen POST (enroll) returns the world snapshot from advanceWorld, a separate wiring from the GET read.
+    const enrolled = async user => { const res = await r.call('citizen', user, { action: 'enroll', nationId: 'kindle', expectedNationId: null }); assert.equal(res.status, 200, JSON.stringify(res.data)); return res.data.simulation.reserve; };
+    assert.deepEqual(keys(await enrolled('carol')), OLD_KEYS, 'POST enroll: flag off');
+    r.setFixtureEnv(FLAG, 'true');
+    const posted = await enrolled('dave');
+    assert.deepEqual(keys(posted), ['confidence', ...OLD_KEYS], 'POST enroll: flag on'); assert.equal(posted.confidence, sparkConfidence(posted.priceIndex)); assert.ok(posted.confidence < 100);
   });
 }
 
@@ -93,17 +115,25 @@ test('mutants: each is caught', () => {
     { file: R, find: 'confidence >= 70', replace: 'confidence > 70', pattern: 'bands' },
     { file: R, find: 'confidence >= 40', replace: 'confidence > 40', pattern: 'bands' },
     { file: V, find: "typeof reserve.confidence === 'number'", replace: 'true', pattern: 'row' },
-    { file: S, find: 'options.confidence ?', replace: 'true ?', pattern: 'routes' },
+    { file: S, find: 'const confidence = enabled ?', replace: 'const confidence = true ?', pattern: 'routes' },
     { file: W, find: '{confidence:options.reserveConfidence}', replace: '{confidence:false}', pattern: 'routes' },
     { file: 'app/api/world/route.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: false', pattern: 'routes' },
     { file: 'app/api/citizen/route.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: false', pattern: 'routes' },
     { file: 'app/api/citizen/route.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: true', pattern: 'routes' },
+    // The citizen route has two sites (GET read, POST enroll). `pre` rewrites the first (GET) site into an equivalent spelling so the mutant lands on the POST site.
+    { file: 'app/api/citizen/route.ts', pre: { find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: "reserveConfidence: (flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED'))" }, find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: false', pattern: 'routes' },
+    { file: 'app/api/citizen/route.ts', pre: { find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: "reserveConfidence: (flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED'))" }, find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: true', pattern: 'routes' },
+    { file: R, find: "typeof priceIndex !== 'number' || Number.isNaN(priceIndex) ? null :", replace: "typeof priceIndex !== 'number' ? null : Number.isNaN(priceIndex) ? 100 :", pattern: 'curve' },
+    { file: R, find: "typeof priceIndex !== 'number' || Number.isNaN(priceIndex) ? null :", replace: "Number.isNaN(priceIndex) ? null :", pattern: 'curve' },
+    { file: S, find: 'return confidence === null ? board : { ...board, confidence };', replace: 'return { ...board, confidence: confidence ?? 100 };', pattern: 'no reading' },
+    { file: V, find: "typeof reserve.confidence === 'number'", replace: "reserve.confidence !== null", pattern: 'no reading' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
   try {
     for (const c of cases) {
-      const restore = tree.mutate(c.file, c.find, c.replace);
+      const restorePre = c.pre ? tree.mutate(c.file, c.pre.find, c.pre.replace) : () => {}, restoreMain = tree.mutate(c.file, c.find, c.replace);
+      const restore = () => { restoreMain(); restorePre(); };
       try {
         const result = tree.run(['tests/spark-confidence-1565.test.mjs'], c.pattern);
         assert.notEqual(result.status, 0, `mutant survived (${c.file}: ${c.replace.slice(0, 70)}):\n${result.stdout}\n${result.stderr}`);

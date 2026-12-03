@@ -18,8 +18,9 @@ export const sparkConfig = {
 } as const;
 
 /** #1565 Currency Confidence, 0-100, derived on read from the Price Index (nothing stored). [ASSUMPTION] Docs 12.4 give no curve (Architect ruling on #1565):
- *  100 at a Price Index of 100 or less, then one point lost per Price Index point above 100, whole points, never below 0. Same index, same score; a lower index never lowers it. */
-export const sparkConfidence = (priceIndex: number): number => Number.isNaN(priceIndex) ? 100 : Math.min(100, Math.max(0, Math.round(100 - Math.max(0, priceIndex - sparkConfig.priceBase))));
+ *  100 at a Price Index of 100 or less, then one point lost per Price Index point above 100, nearest whole point (half up), never below 0 (Infinity scores 0). Same index, same score; a lower index never lowers it.
+ *  NaN or a missing index is no reading: null, so nothing is shown (never "100, Trusted"; Architect ruling on #1565). */
+export const sparkConfidence = (priceIndex: number | null | undefined): number | null => typeof priceIndex !== 'number' || Number.isNaN(priceIndex) ? null : Math.min(100, Math.max(0, Math.round(100 - Math.max(0, priceIndex - sparkConfig.priceBase))));
 /** [ASSUMPTION] Bands, as for the Crown (Architect ruling on #1565): Trusted 70 and up, Wavering 40-69, Shaken below 40. */
 export type SparkConfidenceBand = 'high' | 'middle' | 'low';
 export const sparkConfidenceBand = (confidence: number): SparkConfidenceBand => confidence >= 70 ? 'high' : confidence >= 40 ? 'middle' : 'low';
