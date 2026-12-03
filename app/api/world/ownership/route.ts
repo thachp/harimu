@@ -3,14 +3,16 @@ import { getDatabase } from '@/lib/db';
 import { isMissingRelation, tolerate } from '@/lib/db-errors';
 import { foggedSquares } from '@/lib/korund-map-fog';
 import { readWorldSquares, mapWidth, mapHeight } from '@/lib/map-zones';
-import { contestedSquares, ownershipMap, type OpenSiege } from '@/lib/map-ownership';
+import { contestedSquares, occupiedSquares, ownershipMap, type OccupationTransfer, type OpenSiege } from '@/lib/map-ownership';
 
 // #82 slice 2: read-only square owners for the Ownership overlay. Behind HARIMU_MAP_OVERLAYS_ENABLED: off is a 404 that opens no database. GET only; it never writes.
 // #1381: a signed-in Korund viewer, with the fog flag on, sees owners only on Korund and adjacent squares.
 // #1557: with HARIMU_WAR_ENABLED also on, `contested` lists the claim block of each open siege (captured_at IS NULL and the war's ended_at IS NULL). No new flag. A database without the siege tables reads as none.
+// #1558: with the same two flags, `occupied` lists squares transferred in an open war (city_capture_squares and war_frontier_transfers) that the capturer still owns. An ended war contributes nothing. No new flag. A database without those tables reads as none.
 export const dynamic = 'force-dynamic';
 const bindings = () => env as unknown as { HARIMU_MAP_OVERLAYS_ENABLED?: string; HARIMU_WAR_ENABLED?: string };
 const noSieges = tolerate(isMissingRelation, { results: [] as { city_kind: string; center_x: number; center_y: number }[] });
+const noTransfers = tolerate(isMissingRelation, { results: [] as { x: number; y: number; to_nation: string }[] });
 
 export async function GET(request: Request) {
   if (bindings().HARIMU_MAP_OVERLAYS_ENABLED !== 'true') return Response.json({ error: 'Not found.', reason: 'not_found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
@@ -24,6 +26,11 @@ export async function GET(request: Request) {
     const sieges: OpenSiege[] = [];
     for (const row of rows) if (row.city_kind === 'outpost' || row.city_kind === 'founded') sieges.push({ cityKind: row.city_kind, centre: { x: Number(row.center_x), y: Number(row.center_y) } });
     body.contested = contestedSquares(sieges, { width: mapWidth, height: mapHeight }).filter(([x, y]) => visible.has(`${x},${y}`));
+    const captures = (await db.prepare('SELECT s.x AS x,s.y AS y,s.to_nation AS to_nation FROM city_capture_squares s JOIN city_captures c ON c.id=s.capture_id JOIN wars w ON w.id=c.war_id WHERE w.ended_at IS NULL').all<{ x: number; y: number; to_nation: string }>().catch(noTransfers)).results;
+    const battles = (await db.prepare('SELECT t.x AS x,t.y AS y,t.to_nation AS to_nation FROM war_frontier_transfers t JOIN wars w ON w.id=t.war_id WHERE w.ended_at IS NULL').all<{ x: number; y: number; to_nation: string }>().catch(noTransfers)).results;
+    const transfers: OccupationTransfer[] = [];
+    for (const row of [...captures, ...battles]) transfers.push({ x: Number(row.x), y: Number(row.y), toNation: String(row.to_nation) });
+    body.occupied = occupiedSquares(transfers, squares).filter(([x, y]) => visible.has(`${x},${y}`));
   }
   return Response.json(body, { headers: { 'Cache-Control': view.private ? 'private, no-store' : 'public, max-age=60' } });
 }

@@ -56,8 +56,9 @@ for (const backend of ['sqlite', 'postgres']) test(`ownership contested squares 
   r.setFixtureEnv('HARIMU_WAR_ENABLED', 'true');
   const empty = await r.call('world/ownership');
   assert.equal(empty.cache, 'public, max-age=60');
-  assert.deepEqual(keysOf(empty.data), ['width', 'height', 'cells', 'totals', 'contested']);
+  assert.deepEqual(keysOf(empty.data), ['width', 'height', 'cells', 'totals', 'contested', 'occupied']);
   assert.deepEqual(empty.data.contested, []);
+  assert.deepEqual(empty.data.occupied, []);
   assert.deepEqual(empty.data.cells, warOff.data.cells); assert.deepEqual(empty.data.totals, warOff.data.totals);
 
   const war = (id, pair, ended) => run('INSERT INTO wars (id,request_id,pair_key,attacker_nation,defender_nation,declared_by,declared_at,mobilization_ends_at,ended_at,end_kind) VALUES (?,?,?,?,?,?,?,?,?,?)', id, `rq-${id}`, pair, 'korund', 'kindle', 'test', T, T + 172800, ended ? T + 10 : null, ended ? 'treaty' : null);
