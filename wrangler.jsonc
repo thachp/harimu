@@ -566,6 +566,8 @@
     "HARIMU_ACCOUNT_SUSPENSION": "",
     // #1532: Kindle presidential vote voiding (docs 21.3). Operator list of citizen ids, comma-separated, cap 90, not a secret. A listed id is refused when casting or changing a ballot. Empty: nobody is listed. Non-string or over-cap: voids nobody, logs a warning. Already-cast anonymous rankings stay in the tally.
     "HARIMU_KINDLE_VOID_VOTES": "",
+    // #1601: Aurelle claimant pledge voiding (docs 21.3 pledge voiding). Operator list of citizen ids, comma-separated, cap 90, not a secret. A listed id is refused when pledging or changing a claimant (403 aurelle_pledge_voided) and is left out of the live pledge counts that open and resolve a Rising. Rows stay; removing an id restores its count. Empty: nobody is listed. Non-string or over-cap: voids nobody, logs a warning. Preview-only (unset in production).
+    "HARIMU_AURELLE_VOID_PLEDGES": "",
     // QA tooling (#138): preview-only nation switch for allowlisted QA account ids (set ids in the dashboard; --keep-vars keeps them).
     "HARIMU_QA_TEST_CITIZENS": "false"
   },
