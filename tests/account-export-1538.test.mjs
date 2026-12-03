@@ -1,5 +1,6 @@
-/** #1538: GET /api/account/export downloads the signed-in player's own records as JSON. Flag HARIMU_ACCOUNT_EXPORT_ENABLED (GRAY 109, index 108),
- *  no migration. Own rows only, no peer names, report snapshots, ballots or staff data; a missing table is an empty section; one export per 10 minutes. SQLite + PGlite. */
+/** #1538: GET /api/account/export downloads the signed-in player's own records as JSON. Flag HARIMU_ACCOUNT_EXPORT_ENABLED (GRAY 109, index 108).
+ *  Own rows only, no peer names, report snapshots, ballots or staff data; a missing table is an empty section; one export per 10 minutes. SQLite + PGlite.
+ *  #1553: the limit is durable (account_export_log, migration 0140), so its mutants and edge cases live in account-export-1553.test.mjs; this file keeps the 429 contract. */
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -10,7 +11,7 @@ import { mutantTree } from './helpers/mutant-tree.mjs';
 
 const require = createRequire(import.meta.url);
 const A = 'exp-alice-1538', B = 'exp-bob-1538';
-const LEAK = ['Bobsecret-1538', 'bob-body-1538', 'bob-msg-', 'bob-note-1538', 'bob-ledger-', 'bob-econ-', 'bob-report-'];
+const LEAK = ['Bobsecret-1538', 'bob-body-1538', 'bob-msg-', 'bob-note-1538', 'bob-ledger-', 'bob-econ-', 'bob-report-', 'bobiron-1538'];
 const SECRET = /ballot|receipt|risk|review_queue|reviewQueue|kill_switch|killSwitch|clerk/i;
 const quiet = fn => async t => { t.mock.method(console, 'warn', () => {}); t.mock.method(console, 'info', () => {}); await fn(t); };
 
@@ -26,8 +27,6 @@ test('#1538 mutations: own-user filter, auth, flag-off, rate limit, missing-tabl
     [route, "if(!userId)return Response.json({error:'Sign in required.'},{status:401,headers:noStore});", '', 'signed out is 401'],
     [route, 'if(!accountExportEnabled(env))return', 'if(false)return', 'flag off is 404'],
     ['app/api/citizen/route.ts', 'accountExportEnabled(env) ? { accountExport: true } : {}', '{ accountExport: true }', 'flag off is 404'],
-    [lib, 'if (last !== undefined && nowMs - last < accountExportWindowMs)', 'if (false)', 'second export within 10 minutes is 429'],
-    [lib, 'nowMs - last < accountExportWindowMs', 'nowMs - last < accountExportWindowMs - 1', 'second export within 10 minutes is 429'],
     [lib, 'catch (error) { if (isMissingRelation(error)) return []; throw error; }', 'catch (error) { throw error; }', 'missing table is an empty section'],
     [lib, 'catch (error) { if (isMissingRelation(error)) return []; throw error; }', 'catch (error) { return []; }', 'missing table is an empty section'],
     [lib, 'timeOf(a) - timeOf(b) || ', '', 'only the caller'],
@@ -81,6 +80,7 @@ for (const backend of backends) {
     await run("INSERT INTO citizen_economy_events (id,clerk_user_id,kind,item,quantity_delta,wallet_delta,occurred_at) VALUES ('a-econ-2',?,'buy','food',1,-100,100)", A);
     await run("INSERT INTO citizen_economy_events (id,clerk_user_id,kind,item,quantity_delta,wallet_delta,occurred_at) VALUES ('a-econ-1',?,'buy','food',2,-200,200)", A);
     await run("INSERT INTO citizen_economy_events (id,clerk_user_id,kind,item,quantity_delta,wallet_delta,occurred_at) VALUES ('bob-econ-1',?,'buy','food',1,-100,150)", B);
+    await run("INSERT INTO citizen_economy_events (id,clerk_user_id,kind,item,quantity_delta,wallet_delta,occurred_at) VALUES ('bob-econ-2',?,'buy','bobiron-1538',5,-500,160)", B);
     await run("INSERT INTO citizen_tessera_ledger (id,clerk_user_id,delta_minor,reason,occurred_at) VALUES ('a-ledger-1',?,500,'starter-grant',50)", A);
     await run("INSERT INTO citizen_tessera_ledger (id,clerk_user_id,delta_minor,reason,occurred_at) VALUES ('bob-ledger-1',?,500,'starter-grant',60)", B);
     for (const [u, p] of [[A, 'a'], [B, 'bob']]) {
@@ -111,7 +111,9 @@ for (const backend of backends) {
     assert.deepEqual(s.economyEvents[0], { id: 'a-econ-2', kind: 'buy', item: 'food', quantity_delta: 1, wallet_delta: -100, occurred_at: 100 });
     assert.deepEqual(s.tesseraLedger, [{ id: 'a-ledger-1', delta_minor: 500, reason: 'starter-grant', occurred_at: 50 }]);
     assert.equal(s.balances.tesseraMinor, 500);
-    assert.ok(s.balances.walletMinor === null || Number.isInteger(s.balances.walletMinor));
+    // #1553 (QA1 on #1552): wallet and inventory content, not just their shape. Alice bought food 1 + 2 for 100 + 200.
+    assert.deepEqual(s.balances, { walletMinor: -300, tesseraMinor: 500, inventory: [{ item: 'food', quantity: 3 }] });
+    assert.equal(res.data.rowLimit, 5000); assert.deepEqual(res.data.truncated, []);
     assert.deepEqual(s.messages.square.map(m => m.id), ['a-msg-sq-a', 'a-msg-sq-b']);
     assert.deepEqual(s.messages.city.map(m => m.id), ['a-msg-city']);
     assert.deepEqual(s.messages.global.map(m => m.id), ['a-msg-global']);
@@ -125,7 +127,9 @@ for (const backend of backends) {
     const bob = await get(B);
     assert.equal(bob.status, 200);
     assert.deepEqual(bob.data.sections.messages.dm.map(m => m.id), ['bob-msg-dm']);
+    assert.deepEqual(bob.data.sections.balances, { walletMinor: -600, tesseraMinor: 500, inventory: [{ item: 'bobiron-1538', quantity: 5 }, { item: 'food', quantity: 1 }] }, "Bob's own wallet and inventory, none of Alice's");
     assert.equal(bob.text.includes('alice-body-1538') || bob.text.includes('alice-note-1538') || bob.text.includes('Alice-1538'), false, 'only the caller sees their rows');
+    assert.equal(res.text.includes('bobiron') || res.text.includes('"walletMinor": -600'), false, "Alice's export has no Bob inventory or wallet");
   }));
 
   test(`#1538 ${backend}: signed in with no citizen is 200 with empty sections; signed out is 401`, quiet(async t => {
