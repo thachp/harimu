@@ -287,7 +287,9 @@
       "HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED": "false",
       // #1565: Kindle Spark Currency Confidence (0-100), derived on read from the Price Index and shown as one extra Reserve Board line (docs 12.4; the curve and the bands are [ASSUMPTION], ARC ruling on #1565). Needs HARIMU_SPARK_SUPPLY_ENABLED. Off: the Reserve Board payload and card are unchanged. Read-only; the Stability feed is a separate follow-up.
       "HARIMU_SPARK_CONFIDENCE_ENABLED": "false",
-      // #1592: closed counted Assembly midterm publishes verified-human turnout on read (docs §9.5). Off: closed snapshots stay byte-identical and citizens are not scanned. GRAY 114; dense index is the next free slot at squash (112 on dev 83af2041). #1590 takes GRAY 113 first if it merges first. indexOf only.
+      // #1587: the Welcome back card (a return after 7+ real days) lists up to 5 changes from the citizen's own national news edition inside the last 7 days (docs 11.2 morning brief, Decision 118). Derived on read, no table. Preview-on, production-off.
+      "HARIMU_CATCH_UP_ENABLED": "false",
+      // #1592: closed counted Assembly midterm publishes verified-human turnout on read (docs §9.5). Off: closed snapshots stay byte-identical and citizens are not scanned. GRAY 114 at dense index 113, after #1587/#1590 catch-up (index 112). indexOf only.
       "HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.

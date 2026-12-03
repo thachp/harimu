@@ -197,7 +197,8 @@ const previewOnFlags = [
   'HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED', // #1577 packed in HARIMU_GRAY_PACK (GRAY 112, dense index assigned at squash). indexOf only.
   'HARIMU_KINDLE_VOTER_TENURE_ENABLED', // #1564 packed in HARIMU_GRAY_PACK (GRAY 110 at index 109, after #1538). indexOf only; pack length is not pinned.
   'HARIMU_SPARK_CONFIDENCE_ENABLED', // #1565 packed in HARIMU_GRAY_PACK (GRAY 111 at dense index 111, after #1577). indexOf only; pack length is not pinned.
-  'HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED', // #1592 packed in HARIMU_GRAY_PACK (GRAY 114; dense index is the next free slot at squash, 112 on dev 83af2041). #1590 takes GRAY 113 first if it merges first. indexOf only; pack length is not pinned.
+  'HARIMU_CATCH_UP_ENABLED', // #1587 packed in HARIMU_GRAY_PACK (GRAY 113, appended last). indexOf only; pack length is not pinned.
+  'HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED', // #1592 packed in HARIMU_GRAY_PACK (GRAY 114 at dense index 113, after #1587/#1590 catch-up at index 112). indexOf only; pack length is not pinned.
   'HARIMU_HOARVALE_AUTO_ASSENT_ENABLED', // #1134 packed in HARIMU_GRAY_PACK
   'HARIMU_KORUND_STATE_MEDIA_WRITERS_ENABLED', // #1469 packed in HARIMU_GRAY_PACK (index 94, GRAY 95)
   'HARIMU_DIPLOMACY_ENABLED',

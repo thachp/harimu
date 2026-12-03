@@ -46,13 +46,15 @@ test('#1592 share and caption: reuse #1576 turnoutShare and the #609 line; the A
   assert.doesNotMatch(readFileSync('app/assembly-ballot.tsx', 'utf8'), /from '@\/lib\/kindle-presidential-turnout'|from '\.\.\/lib\/kindle-presidential-turnout'/);
 });
 
-test('#1592 mutants: each of the three is caught', () => {
+test('#1592 mutants: each of the five is caught', () => {
   const cases = [
     { file: 'app/api/assembly/route.ts', find: 'if (!assemblyTurnoutEnabled(env)) return snapshot;', replace: 'if (false && !assemblyTurnoutEnabled(env)) return snapshot;', pattern: 'flag off: closed midterm has no turnout key' },
     { file: 'app/api/assembly/route.ts', find: "snapshot.scope !== 'tier1' || !snapshot.id.startsWith('kindle-assembly-midterm-')", replace: "false && (snapshot.scope !== 'tier1' || !snapshot.id.startsWith('kindle-assembly-midterm-'))", pattern: 'account-preview PoC never gets a turnout key' },
     { file: 'app/api/assembly/route.ts', find: "if (snapshot.status !== 'closed' || !snapshot.result || snapshot.scope !== 'tier1' || !snapshot.id.startsWith('kindle-assembly-midterm-')) return snapshot;", replace: "if (true || snapshot.status !== 'closed' || !snapshot.result || snapshot.scope !== 'tier1' || !snapshot.id.startsWith('kindle-assembly-midterm-')) return snapshot;", pattern: 'closed midterm publishes turnout' },
+    { file: 'lib/kindle-presidential-turnout.ts', find: "if (status === 'dormant' || status === 'archived') continue;", replace: "if (status === 'archived') continue;", pattern: 'Dormant excluded when the activity gate is off' },
+    { file: 'lib/kindle-presidential-turnout.ts', find: "SELECT clerk_user_id, created_at FROM citizens WHERE nation_id='kindle'", replace: 'SELECT clerk_user_id, created_at FROM citizens', pattern: 'other-nation citizens stay out' },
   ];
-  assert.equal(cases.length, 3);
+  assert.equal(cases.length, 5);
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
   try {
@@ -195,12 +197,42 @@ for (const backend of backends) {
     assert.equal(closed.data.result.turnout, '50%', 'activity gate off: idle past 14 days still counts');
   });
 
-  test(`#1592 (${backend}) other-nation citizens stay out; turnout is capped at 100% when the denominator shrinks below humanBallots`, async t => {
+  test(`#1592 (${backend}) Dormant excluded when the activity gate is off`, async t => {
+    const r = await localRuntime({ backend }); t.after(() => r.close());
+    const open = await midterm(r);
+    r.setFixtureEnv('HARIMU_KINDLE_VOTER_TENURE_ENABLED', 'false');
+    r.setFixtureEnv('HARIMU_DORMANCY_ENABLED', 'true');
+    await citizen(r, 'alice'); await citizen(r, 'bob');
+    await citizen(r, 'ian', { idleSeconds: 0, ageSeconds: 40 * DAY });
+    assert.equal((await vote(r, 'alice')).status, 200);
+    await closeWindow(r, open);
+    await citizen(r, 'alice', { idleSeconds: 0, ageSeconds: 40 * DAY });
+    await citizen(r, 'bob', { idleSeconds: 0, ageSeconds: 40 * DAY });
+    await citizen(r, 'ian', { idleSeconds: DORMANCY_DAYS.dormant * DAY, ageSeconds: 40 * DAY });
+    const closed = await r.call('assembly', 'alice');
+    assert.equal(closed.data.result.humanBallots, 1);
+    assert.equal(closed.data.result.turnout, '50%', 'Dormant excluded'); // activity off (tenure off); 1/2, not 1/3
+  });
+
+  test(`#1592 (${backend}) other-nation citizens stay out of the denominator`, async t => {
+    const r = await localRuntime({ backend }); t.after(() => r.close());
+    const open = await midterm(r);
+    await citizen(r, 'alice'); await citizen(r, 'bob');
+    await citizen(r, 'cara', { idleSeconds: 0, ageSeconds: 40 * DAY });
+    await r.db.prepare("UPDATE citizens SET nation_id='aurelle' WHERE clerk_user_id='cara'").run();
+    assert.equal((await vote(r, 'alice')).status, 200);
+    await closeWindow(r, open);
+    eligible(r, 'alice'); eligible(r, 'bob'); eligible(r, 'cara');
+    const closed = await r.call('assembly', 'alice');
+    assert.equal(closed.data.result.humanBallots, 1);
+    assert.equal(closed.data.result.turnout, '50%', 'other-nation citizens stay out');
+  });
+
+  test(`#1592 (${backend}) turnout is capped at 100% when the denominator shrinks below humanBallots`, async t => {
     const r = await localRuntime({ backend }); t.after(() => r.close());
     const open = await midterm(r);
     r.setFixtureEnv('HARIMU_DORMANCY_ENABLED', 'true');
     await citizen(r, 'alice'); await citizen(r, 'bob');
-    await citizen(r, 'kara', { nation: 'korund' });
     assert.equal((await vote(r, 'alice')).status, 200);
     assert.equal((await vote(r, 'bob')).status, 200);
     await closeWindow(r, open);
@@ -209,7 +241,7 @@ for (const backend of backends) {
     eligible(r, 'bob');
     const closed = await r.call('assembly', 'alice');
     assert.equal(closed.data.result.humanBallots, 2);
-    assert.equal(closed.data.result.turnout, '100%', 'capped at 100 when denom shrinks below humanBallots; other-nation stays out');
+    assert.equal(closed.data.result.turnout, '100%', 'capped at 100 when denom shrinks below humanBallots');
   });
 
   test(`#1592 (${backend}) preview testers are not in the counted midterm denominator; 0 of 0 is 0%`, async t => {

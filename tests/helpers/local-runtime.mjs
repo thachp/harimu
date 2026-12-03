@@ -189,6 +189,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/kindle-voter-tenure.ts', // #1564
     'lib/kindle-presidential-turnout.ts', // #1576
     'lib/spark-confidence-copy.ts','lib/aurelle-debasement-copy.ts', // #1565
+    'lib/catch-up.ts', // #1587
     'lib/nation-opening-guard.ts', // #486
     'lib/debate.ts','lib/debate-rules.ts','lib/debate-ai.ts','lib/debate-copy.ts','lib/palace-coup-copy.ts','app/api/debate/route.ts', // #282
     'lib/emission-caps-rules.ts', // #885
@@ -355,6 +356,7 @@ export async function readVerification(userId) {
     setMapOverlays:on=>{env.HARIMU_MAP_OVERLAYS_ENABLED=String(on);}, // #82
     setFaith:on=>{env.HARIMU_FAITH_ENABLED=String(on);}, // #67
     setDormancy:on=>{env.HARIMU_DORMANCY_ENABLED=String(on);}, // #739
+    setCatchUp:on=>{env.HARIMU_CATCH_UP_ENABLED=String(on);}, // #1587
     reopen() { if(postgres){postgres.reopen();return;}env.DB.close(); env.DB = new LocalD1(path); },
     async close() { if(postgres)await postgres.close();else env.DB.close(); await rm(directory, { recursive: true, force: true }); },
   };
