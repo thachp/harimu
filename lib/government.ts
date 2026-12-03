@@ -124,6 +124,8 @@ export type GovernmentSnapshot = {
   review?: { periodStart: number; reviewedAt: number; petitionCount: number; active: boolean; expiresAt: number };
   petitions?: { requestId: string; topic: PetitionTopic; submittedAt: number; status: 'pending' | 'accepted' | 'deferred'; reason: string; reviewedAt: number | null }[];
   /** #985: Kindle Policy Ledger. Present only while HARIMU_KINDLE_POLICY_LEDGER_ENABLED is on. */
+  /** #1612 Kindle: the sitting President's consecutive terms against the 2-term limit. Present only while HARIMU_KINDLE_TERM_LIMIT_ENABLED is on and a closed presidential cycle has a winner. */
+  presidentialTerms?: { incumbentId: string; incumbentName: string; terms: number; maxConsecutiveTerms: 2; mustSitOut: boolean };
   policyLedger?: { id: string; publishedAt: number; office: string; title: string; brief: string }[];
   /** #1117 Kindle: presidential term end and the next Ballot Night. Present only while HARIMU_KINDLE_ELECTION_CLOCK_ENABLED is on and the cycle start is set. */
   electionClock?: KindleElectionClock;
