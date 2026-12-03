@@ -116,9 +116,8 @@ test('The Current Daily is the canon Confluence outlet',()=>{
 
 test('wiring is Confluence-only, gated on the existing opening flag, and counts nation_wage_settlements',()=>{
   const news=readFileSync('lib/national-news.ts','utf8');
-  const route=readFileSync('app/api/news/route.ts','utf8');
   assert.match(news,/if\(nationId==='confluence'\)return options\.confluence\?readConfluenceCurrentDaily\(db,now\):null;/);
   assert.match(news,/SELECT COUNT\(\*\) AS shifts FROM nation_wage_settlements WHERE nation_id=\?/);
   assert.doesNotMatch(news,/editions=\{[^}]*confluence/);
-  assert.match(route,/confluence:flagOn\(env,'HARIMU_CONFLUENCE_ENABLED'\)/);
+  assert.match(news,/confluence: flagOn\(raw, 'HARIMU_CONFLUENCE_ENABLED'\)/);
 });
