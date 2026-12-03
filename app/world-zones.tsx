@@ -9,7 +9,8 @@ import styles from './world-zones.module.css';
 export const zoneOverlayKey = 'harimu:zone-overlay';
 
 export const zoneColors: Record<Zone, string> = { heartland: '#c9893a', frontier: '#d9c46a', wildlands: '#6f9a6b', commons: '#8a6fb8' };
-type Payload = { width: number; height: number; squares: WorldSquare[] };
+type InspectedSquare = WorldSquare & { terrainBonusPct?: number; fortificationBonusPct?: number; defenseBonusPct?: number };
+type Payload = { width: number; height: number; squares: InspectedSquare[] };
 const ownerName = (owner: string | null, names: Record<string, string>) => owner ? names[owner] ?? owner : 'Unclaimed';
 
 /** #1017: build flag NEXT_PUBLIC_HARIMU_ZONE_LEGEND ("true" in preview, "false" in production). */
@@ -26,12 +27,20 @@ export function ZoneLegend({ explained = zoneLegendEnabled() }: { explained?: bo
   </ul>;
 }
 
-/** Plain-words inspector fields for one square (#66). */
-export function squareInspection(square: WorldSquare, names: Record<string, string> = {}) {
-  return [
+/** #1566: client-safe line for the Defense value row. Uses payload percents only; no server imports. Ends as the same total resolveBattle applies. */
+export const defenseValueLine = (s: { terrainBonusPct: number; fortificationBonusPct: number }) =>
+  s.terrainBonusPct ? `Terrain +${s.terrainBonusPct}%, fortification +${s.fortificationBonusPct}% (defender's capital)` : `Fortification +${s.fortificationBonusPct}% (defender's capital)`;
+
+/** Plain-words inspector fields for one square (#66). #1566 adds Defense value when the squares payload carries the battle points. */
+export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}) {
+  const rows: [string, string][] = [
     ['Zone', zoneLabels[square.zone]], ['Owner', ownerName(square.owner, names)], ['Terrain', square.terrain],
     ['Resource', square.resource ?? 'None'], ['Acquisition', acquisitionRules[square.zone]],
-  ] as const;
+  ];
+  if (typeof square.terrainBonusPct === 'number' && typeof square.fortificationBonusPct === 'number' && typeof square.defenseBonusPct === 'number') {
+    rows.push(['Defense value', defenseValueLine({ terrainBonusPct: square.terrainBonusPct, fortificationBonusPct: square.fortificationBonusPct })]);
+  }
+  return rows;
 }
 
 export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, string> }) {
@@ -41,7 +50,7 @@ export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, 
   const setShow = (value: boolean) => { setShowState(value); try { sessionStorage.setItem(zoneOverlayKey, value ? '1' : '0'); } catch {} };
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<WorldSquare | null>(null);
+  const [selected, setSelected] = useState<InspectedSquare | null>(null);
   type PosterListing = { poster?: { text: string; mine?: boolean } | null; reportsEnabled?: boolean };
   const [listing, setListing] = useState<PosterListing | null>(null);
   useEffect(() => {
