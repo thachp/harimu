@@ -17,11 +17,17 @@ export function cityFootprintScale(block: { w: number }, kit: PlaceKit | null): 
   if (!kit || !(block.w > 0)) return 1;
   return Math.min(kit.width, 1.45 / block.w);
 }
-/** No kit is today's near block: the same box and flat roof slab. The block's x and z stay put. Height and roof style stay the kit's. */
+/** No kit is today's near block: the same box and flat roof slab. The block's x and z stay put. Height and roof style stay the kit's. A roof or cap wider than 1.5 is scaled down on x and z. */
+const roofFit = (piece: CityPiece): CityPiece => { const span = Math.max(piece.sx, piece.sz); if (!(span > 1.5)) return piece; const k = 1.5 / span; return { sx: Math.min(1.5, piece.sx * k), sy: piece.sy, sz: Math.min(1.5, piece.sz * k), y: piece.y }; };
 export function cityNearPose(block: { w: number; d: number; h: number }, kit: PlaceKit | null, low = false): CityNear {
   if (!kit) return { wall: { sx: block.w, sy: block.h, sz: block.d, y: block.h / 2 }, roof: { sx: block.w * 1.12, sy: 0.36, sz: block.d * 1.12, y: block.h + 0.2 }, sphere: false, cap: null };
   const span = cityFootprintScale(block, kit), w = block.w * span, d = block.d * span, h = block.h * kit.height, pose = roofPose(kit.roof, w, h, low);
-  return { wall: { sx: w, sy: h, sz: d, y: h / 2 }, roof: pose.piece, sphere: pose.sphere, cap: pose.cap };
+  return { wall: { sx: w, sy: h, sz: d, y: h / 2 }, roof: roofFit(pose.piece), sphere: pose.sphere, cap: pose.cap ? roofFit(pose.cap) : null };
+}
+/** Far blocks use the same capped wall as the near block when a kit is on, and today's unscaled box when it is off. */
+export function cityFarPose(block: { w: number; d: number; h: number }, kit: PlaceKit | null): CityPiece {
+  if (!kit) return { sx: block.w, sy: block.h, sz: block.d, y: block.h / 2 };
+  return cityNearPose(block, kit).wall;
 }
 export type Spot = { x: number; z: number };
 export type Block = Spot & { w: number; d: number; h: number };
@@ -62,6 +68,38 @@ export function driveEntry(talk: boolean, onWalk: (() => void) | undefined, ente
 export function driveToward(x: number, z: number, yaw: number, gate: Spot): { steer: number; throttle: number } {
   let diff = Math.atan2(gate.x - x, gate.z - z) - yaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2;
   return { steer: Math.max(-1, Math.min(1, -diff * 4)), throttle: Math.abs(diff) < 0.35 ? 1 : 0 };
+}
+const headingGap = (x: number, z: number, yaw: number, gate: Spot) => { let diff = Math.atan2(gate.x - x, gate.z - z) - yaw; while (diff > Math.PI) diff -= Math.PI * 2; while (diff < -Math.PI) diff += Math.PI * 2; return diff; };
+const castClear = (x: number, z: number, yaw: number, blocks: readonly Block[], scale: number, steps: number) => {
+  let px = x, pz = z, travelled = 0;
+  for (let i = 0; i < steps; i++) {
+    px += Math.sin(yaw) * 0.35; pz += Math.cos(yaw) * 0.35;
+    for (const block of blocks) { const min = (block.w * scale) / 2 + 0.35; if (Math.hypot(px - block.x, pz - block.z) < min) return travelled; }
+    travelled += 0.35;
+  }
+  return travelled;
+};
+/** [ASSUMPTION] Positive is right (yaw decreases). The open side is the one whose casts at 0.5, 1 and 1.5 rad travel farther. */
+export function driveOpenSteer(x: number, z: number, yaw: number, blocks: readonly Block[], scale = 1): number {
+  let left = 0, right = 0;
+  for (const turn of [0.5, 1, 1.5]) { left += castClear(x, z, yaw + turn, blocks, scale, 8); right += castClear(x, z, yaw - turn, blocks, scale, 8); }
+  if (left === right) return 0;
+  return left > right ? -1 : 1;
+}
+export type DriveChase = { stuck: number; best: number; side: number };
+export const driveChaseStart = (): DriveChase => ({ stuck: 0, best: Infinity, side: 0 });
+/** [ASSUMPTION] Kits-on autopilot. driveToward until the gate distance fails to drop by 0.02 for 45 frames, then hold a steer toward the open side. A clear heading resumes driveToward. 480 stalled frames drops the chase. */
+export function driveChase(x: number, z: number, yaw: number, gate: Spot, blocks: readonly Block[], scale: number, prev: DriveChase): { steer: number; throttle: number; next: DriveChase; drop: boolean } {
+  const dist = Math.hypot(gate.x - x, gate.z - z);
+  let { stuck, best, side } = prev;
+  if (dist < best - 0.02) { best = dist; stuck = 0; side = 0; } else stuck += 1;
+  if (stuck >= 480) return { steer: 0, throttle: 0, next: driveChaseStart(), drop: true };
+  const aim = driveToward(x, z, yaw, gate);
+  if (stuck < 45) return { steer: aim.steer, throttle: aim.throttle, next: { stuck, best, side }, drop: false };
+  if (!side) side = driveOpenSteer(x, z, yaw, blocks, scale) || (headingGap(x, z, yaw, gate) > 0 ? -1 : 1);
+  const next = { stuck, best, side };
+  if (castClear(x, z, yaw, blocks, scale, 6) >= 1.4) { const gap = Math.abs(headingGap(x, z, yaw, gate)); return { steer: aim.steer, throttle: gap < 0.6 ? 1 : aim.throttle, next, drop: false }; }
+  return { steer: side, throttle: 1, next, drop: false };
 }
 type Ask = { index: number };
 const waits = new Set<(ask: Ask) => void>();
