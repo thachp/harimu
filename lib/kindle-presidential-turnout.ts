@@ -1,7 +1,7 @@
 /** #1576 (docs §9.5 "Results, verified-human turnout and per-district counts are published"): derived on read, never stored.
  *  Numerator is the published humanBallots count. Denominator is Kindle human citizens eligible for a counted presidential vote
  *  (the vote route's own Tier-1 / tenure gates; preview-citizen testers are out), excluding Dormant and Archived when dormancy is on (Away counts; §17.4 / #1065).
- *  No new flag, no migration. A published figure can drift as citizens go dormant after close. */
+ *  No new flag, no migration. A published figure can drift as citizens go dormant after close; the percent is capped at 100 via max(denominator, numerator). */
 import type { GameDatabase } from './database-contract';
 import { dormancyEnabled, dormancyStatus } from './dormancy-rules';
 import { voterTenure } from './kindle-eligibility';
@@ -10,10 +10,10 @@ import { readVerification } from '@/lib/verification';
 
 export type TurnoutBindings = VoterTenureBindings & { HARIMU_DORMANCY_ENABLED?: string };
 
-/** Integer percent, already carrying its unit, for the #609 `{turnout}` slot. A zero or unusable denominator is `0%`. */
+/** Integer percent, already carrying its unit, for the #609 `{turnout}` slot. A zero or unusable denominator is `0%`. Never exceeds 100: the share uses max(denominator, numerator). */
 export function turnoutShare(humanBallots: number, denominator: number): string {
   if (!Number.isSafeInteger(humanBallots) || humanBallots < 0 || !Number.isSafeInteger(denominator) || denominator <= 0) return '0%';
-  return `${Math.round((100 * humanBallots) / denominator)}%`;
+  return `${Math.round((100 * humanBallots) / Math.max(denominator, humanBallots))}%`;
 }
 
 const activitySeconds = (iso: string | null | undefined) => {

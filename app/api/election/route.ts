@@ -25,11 +25,12 @@ const cycleId=(now:number)=>electionIdFor(presidentialCycle(env as unknown as Ca
 const kindle=async(db:GameDatabase,userId:string)=>(await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{nation_id:string|null}>())?.nation_id==='kindle';
 // #1016: flag off returns the snapshot unchanged (no certification key). A closed count with no confirmed result stays unchanged too.
 // #1025: a certified count inside the transition week also carries certification.transition. Same object, no extra write.
-// #1576: closed results gain a derived turnout share on read; stored result_json is unchanged. Open ballots stay byte-identical (result stays null).
+// #1576: flag off returns the snapshot unchanged (no turnout key, no citizen scan). Flag on: closed results gain a derived turnout share on read; stored result_json is unchanged. Open ballots stay byte-identical (result stays null).
 async function published(snapshot:ElectionSnapshot,now:number,db:GameDatabase){
+ if(!kindleCertificationEnabled(env))return snapshot;
  const winnerId=snapshot.result?.winner??null;
  const winnerName=winnerId?snapshot.candidates.find(candidate=>candidate.id===winnerId)?.name??null:null;
- const certification=kindleCertificationEnabled(env)?kindleCertification({status:snapshot.status,closesAt:snapshot.closesAt,now,confirmed:snapshot.result!==null,winnerName}):null;
+ const certification=kindleCertification({status:snapshot.status,closesAt:snapshot.closesAt,now,confirmed:snapshot.result!==null,winnerName});
  const certified=certification?{...snapshot,certification}:snapshot;
  if(!certified.result)return certified;
  const turnout=turnoutShare(certified.result.humanBallots,await presidentialTurnoutDenominator(db,env as unknown as TurnoutBindings,now));
