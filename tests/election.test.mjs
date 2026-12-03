@@ -13,6 +13,7 @@ new Function('exports','require',source)(rules,name=>name==='./instant-runoff'?r
 const {candidateIds,electionId,ballotWindowSeconds}=rules;
 const eligible=(r,user)=>r.setVerification(user,{userId:user,emailVerified:true,phoneVerified:true,phoneUnique:true,revoked:false,checkedAt:r.now,expiresAt:r.now+60000});
 const vote=(ranking=candidateIds)=>({action:'vote',electionId,requestId:randomUUID(),ranking});
+
 test('production privacy gate is closed and even verified fixture humans cannot unlock it with request claims',async t=>{
  assert.equal(require('../lib/ballot-privacy.ts').trustedBallotPrivacyReady(),false);
  const r=await localRuntime({ballotPrivacyReady:false});t.after(()=>r.close());eligible(r,'alice');const read=await r.call('election','alice');assert.equal(read.data.privacyReady,false);assert.equal(read.data.status,'waiting');assert.equal(read.data.closesAt,null);
