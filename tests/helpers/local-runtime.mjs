@@ -187,6 +187,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/town-hall.ts','lib/town-hall-rules.ts','lib/town-hall-ai.ts','lib/campaign-copy.ts','app/api/town-hall/route.ts', // #441
     'lib/kindle-eligibility.ts', // #520
     'lib/kindle-voter-tenure.ts', // #1564
+    'lib/kindle-presidential-turnout.ts', // #1576
     'lib/nation-opening-guard.ts', // #486
     'lib/debate.ts','lib/debate-rules.ts','lib/debate-ai.ts','lib/debate-copy.ts','lib/palace-coup-copy.ts','app/api/debate/route.ts', // #282
     'lib/emission-caps-rules.ts', // #885

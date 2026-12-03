@@ -13,6 +13,8 @@ new Function('exports','require',source)(rules,name=>name==='./instant-runoff'?r
 const {candidateIds,electionId,ballotWindowSeconds}=rules;
 const eligible=(r,user)=>r.setVerification(user,{userId:user,emailVerified:true,phoneVerified:true,phoneUnique:true,revoked:false,checkedAt:r.now,expiresAt:r.now+60000});
 const vote=(ranking=candidateIds)=>({action:'vote',electionId,requestId:randomUUID(),ranking});
+const withoutTurnout=value=>{const {turnout,...rest}=value;void turnout;return rest;};
+
 test('production privacy gate is closed and even verified fixture humans cannot unlock it with request claims',async t=>{
  assert.equal(require('../lib/ballot-privacy.ts').trustedBallotPrivacyReady(),false);
  const r=await localRuntime({ballotPrivacyReady:false});t.after(()=>r.close());eligible(r,'alice');const read=await r.call('election','alice');assert.equal(read.data.privacyReady,false);assert.equal(read.data.status,'waiting');assert.equal(read.data.closesAt,null);
@@ -40,7 +42,7 @@ test('results stay hidden before exact close, then the human-only tally is immut
  const r=await localRuntime({ballotPrivacyReady:true});t.after(()=>r.close());eligible(r,'alice');eligible(r,'bob');const a=await r.call('election','alice',vote([...candidateIds].reverse()));await r.call('election','bob',vote([...candidateIds].reverse()));const close=a.data.closesAt;
  r.setNow(close*1000-1);const before=await r.call('election','bob');assert.equal(before.data.result,null);assert.equal(before.data.status,'open');
  r.setNow(close*1000);const result=await r.call('election','alice');assert.equal(result.data.status,'closed');assert.equal(result.data.result.humanBallots,2);assert.equal(result.data.result.simulatedPublicUnits,0);assert.equal(result.data.result.winner,candidateIds[2]);assert.equal(result.data.result.weightScale,4);assert.equal(result.data.result.rounds[0].human[candidateIds[2]],2);
- const {districts:hiddenDistricts,...irv}=result.data.result;assert.deepEqual(irv,instantRunoffCounts(candidateIds,[{ranking:[...candidateIds].reverse(),count:2}],[]));assert.ok(Array.isArray(hiddenDistricts));
+ const {districts:hiddenDistricts,...irv}=withoutTurnout(result.data.result);assert.deepEqual(irv,instantRunoffCounts(candidateIds,[{ranking:[...candidateIds].reverse(),count:2}],[]));assert.ok(Array.isArray(hiddenDistricts));
  r.reopen();r.setNow(close*1000+1000);assert.deepEqual((await r.call('election','bob')).data.result,result.data.result);assert.doesNotMatch(JSON.stringify(result.data),/ranking_json|ballot_id|receipt|clerk_user_id|"alice"|"bob"/);
  await (await r.importModule('lib/world-simulation.ts')).advanceWorld(r.db,Math.floor(r.now/1000));/* #221: the tick records the close GET only shows */r.setNow(close*1000-5000);eligible(r,'bob');assert.equal((await r.call('election','bob',vote())).status,409);assert.equal((await r.call('election','alice')).data.status,'closed');
 });
@@ -60,12 +62,12 @@ test('#1369 the old 20% bloc would elect Ines; the human-only count elects Mara 
  assert.equal(bloc.simulatedPublicUnits/(bloc.humanBallots*bloc.weightScale+bloc.simulatedPublicUnits),.2);
  assert.equal(human.winner,candidateIds[2],'human ballots elect Mara');assert.equal(human.simulatedPublicUnits,0);assert.notEqual(human.winner,bloc.winner);
  r.setNow(open.data.closesAt*1000);const closed=await r.call('election','alice');
- assert.equal(closed.data.result.humanBallots,4);assert.equal(closed.data.result.simulatedPublicUnits,0);const {districts:closedDistricts,...closedIrv}=closed.data.result;assert.deepEqual(closedIrv,human);assert.ok(Array.isArray(closedDistricts));
+ assert.equal(closed.data.result.humanBallots,4);assert.equal(closed.data.result.simulatedPublicUnits,0);const {districts:closedDistricts,...closedIrv}=withoutTurnout(closed.data.result);assert.deepEqual(closedIrv,human);assert.ok(Array.isArray(closedDistricts));
  await (await r.importModule('lib/world-simulation.ts')).advanceWorld(r.db,Math.floor(r.now/1000));
  const stored=JSON.stringify(bloc);
  await r.db.prepare('UPDATE civic_elections SET result_json=? WHERE id=?').bind(stored,electionId).run();
  const legacy=await r.call('election','bob');
- assert.deepEqual(legacy.data.result,bloc,'a count already stored with the bloc stays as published');
+ const {turnout,...legacyIrv}=legacy.data.result;void turnout;assert.deepEqual(legacyIrv,bloc,'a count already stored with the bloc stays as published');
  assert.equal((await r.db.prepare('SELECT result_json FROM civic_elections WHERE id=?').bind(electionId).first()).result_json,stored,'the saved bloc count is not rewritten');
 });
 test('an empty election closes with no simulated weight and no invented winner',async t=>{
