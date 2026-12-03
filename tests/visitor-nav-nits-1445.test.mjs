@@ -117,3 +117,84 @@ test('clicking World from City pushes World; browser Back from a zoom-in is the 
     assert.doesNotMatch(crumb[0].href, /view=country/);
   } finally { restore(); }
 });
+
+/** #1445 slice 7. The nation stage fits 1280×800 at 100% and 150% text. No new flag. */
+test('nation pins and both footnotes fit the first paint, and World preview clears the lore line', async (t) => {
+  const countryCss = await read('app/country-scene.module.css'), scene = await read('app/country-scene.tsx');
+  assert.match(scene, /const pins = \[\{x:50,y:32\},\{x:26,y:76\},\{x:76,y:76\}\]/);
+  assert.match(scene, /Presence shows in your own nation/);
+  assert.match(scene, /Static lore and illustrative geography · jobs and markets are shared\. Presence is opt-in \(90-second expiry, refreshed every 15 seconds, may include you\)\./);
+  const slice = countryCss.slice(countryCss.indexOf('#1445 slice 7'));
+  assert.match(slice, /@media\(min-width:761px\)/);
+  assert.match(slice, /--pin-edge:min\(calc\(56px \* var\(--text-scale, 1\)\), 15%\)/);
+  assert.match(slice, /min-height:0/);
+  assert.match(slice, /--nation-clock-clear:calc\(14px \+ 8px \+ max\(32px, 14px \+ 1\.2 \* 12px \* var\(--text-scale, 1\)\)\)/);
+  assert.match(slice, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
+  assert.doesNotMatch(slice, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
+  assert.match(countryCss, /min-height:calc\(320px \* var\(--text-scale, 1\)\)/, 'phones keep the slice 4c floor');
+  let chromium;
+  try { ({ chromium } = await import('playwright')); }
+  catch { return t.skip('playwright is not installed'); }
+  let browser;
+  try { browser = await chromium.launch({ args: ['--disable-gpu', '--disable-dev-shm-usage'] }); }
+  catch { return t.skip('headless chromium is not installed'); }
+  const unwrap = css => css.replace(/:global\(([^)]+)\)/g, '$1');
+  const css = ['app/game-shell.css', 'app/concept-chrome.css', 'app/zoom-path.css', 'app/nation-cities.css'].map(file => read(file));
+  const [shell, concept, zoom, cities] = await Promise.all(css);
+  const zones = await read('app/world-zones.module.css');
+  const style = `*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,ui-sans-serif,system-ui,sans-serif}${shell}${concept}${zoom}${cities}${unwrap(countryCss)}${zones}`;
+  const pins = [{ x: 50, y: 32, name: 'Forgehaven', status: 'Capital · Current · Home', capital: true }, { x: 26, y: 76, name: 'Tarrek Foundry', status: '' }, { x: 76, y: 76, name: 'Kolt Savanna', status: '' }];
+  const pinHtml = pins.map(pin => `<button type="button" class="pin" style="left:clamp(calc(var(--pin-max) / 2), ${pin.x}%, calc(100% - var(--pin-max) / 2));top:clamp(var(--pin-edge, 0px), ${pin.y}%, calc(100% - var(--pin-edge, 0px)))">${pin.capital ? '<span class="capitalMarker"></span>' : ''}<span>${pin.name}</span><small>${pin.status}</small></button>`).join('');
+  const pillHtml = `<div class="nation-cities-live"><div class="nation-cities-pills">${pins.map(pin => `<button type="button" class="nation-city-pill" style="left:${pin.x}%;top:${pin.y}%"><span>${pin.name}</span></button>`).join('')}</div></div>`;
+  const pageHtml = (scale, { place = true, zonesOn = true, pills = false } = {}) => `<!doctype html><html style="--text-scale:${scale}"><head><style>${style}</style></head><body><main class="harimu-game game-mode-city has-inspector game-rail-on game-zoom-on game-zoom-country game-concept-chrome${place ? ' game-place-nav' : ''}${pills ? ' game-nation-cities-3d' : ''}" style="--text-scale:${scale}"><div class="game-stage game-country-stage"><div class="game-country-header"><nav class="game-zoom-path" aria-label="Zoom path"><a href="?view=world">World</a><span class="game-zoom-path-sep">&gt;</span><span aria-current="page">Kindle Republic</span></nav></div><section class="country bleed nation-map-bleed"><h2>Nation map</h2><p>Sample visit · no citizen changes. Free, instant travel within this nation · home city unchanged.</p><p>Current city: <strong>Forgehaven</strong> · Home city: <strong>Forgehaven</strong></p><div class="map nation-cities-map">${pills ? pillHtml : ''}<svg viewBox="0 0 100 100"></svg>${pinHtml}</div><small class="presence">Presence shows in your own nation</small><small class="lore">Static lore and illustrative geography · jobs and markets are shared. Presence is opt-in (90-second expiry, refreshed every 15 seconds, may include you).</small></section>${zonesOn ? '<section class="zones" aria-label="World map zones"><label class="toggle"><input type="checkbox" /> Zone overlay</label></section>' : ''}</div><div class="concept-clock"><button type="button" class="concept-clock-trigger">World preview</button></div></main></body></html>`;
+  const measure = () => {
+    const box = el => { const b = el.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, h: b.height, w: b.width }; };
+    const stage = document.querySelector('.game-country-stage'), map = document.querySelector('.map'), stageBox = box(stage), mapBox = box(map);
+    const inside = (node, frame) => node.t >= frame.t - 1 && node.b <= frame.b + 1 && node.l >= frame.l - 1 && node.r <= frame.r + 1;
+    const lore = box(document.querySelector('.lore')), clock = box(document.querySelector('.concept-clock-trigger'));
+    return {
+      stage: stageBox, map: { ...mapBox, minH: getComputedStyle(map).minHeight, edge: getComputedStyle(map).getPropertyValue('--pin-edge').trim() },
+      scrollTop: stage.scrollTop,
+      presence: box(document.querySelector('.presence')), lore, clock,
+      gap: clock.t - lore.b,
+      overlap: !(lore.r <= clock.l || clock.r <= lore.l || lore.b <= clock.t || clock.b <= lore.t),
+      pins: [...document.querySelectorAll('.map > button.pin')].map(el => { const b = box(el); const mark = el.querySelector('.capitalMarker'); return { name: el.querySelector('span:not(.capitalMarker)').textContent, x: ((b.l + b.r) / 2 - mapBox.l) / mapBox.w, y: ((b.t + b.b) / 2 - mapBox.t) / mapBox.h, inStage: inside(b, stageBox), inMap: inside(b, mapBox), markerInMap: mark ? inside(box(mark), mapBox) : null }; }),
+      pills: [...document.querySelectorAll('.nation-city-pill')].map(el => ({ name: el.textContent.trim(), inStage: inside(box(el), stageBox) })),
+    };
+  };
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    for (const scale of [1, 1.5]) {
+      for (const zonesOn of [true, false]) {
+        await page.setContent(pageHtml(scale, { zonesOn }), { waitUntil: 'load' });
+        const fit = await page.evaluate(measure);
+        assert.equal(fit.scrollTop, 0, `${scale} zones ${zonesOn}`);
+        assert.equal(fit.overlap, false, JSON.stringify({ scale, zonesOn, gap: fit.gap }));
+        assert.ok(fit.gap >= 8, JSON.stringify({ scale, zonesOn, gap: fit.gap, lore: fit.lore, clock: fit.clock }));
+        for (const node of [fit.presence, fit.lore]) assert.ok(node.t >= fit.stage.t - 1 && node.b <= fit.stage.b + 1, JSON.stringify({ scale, zonesOn, node, stage: fit.stage }));
+        assert.deepEqual(fit.pins.map(pin => pin.name), ['Forgehaven', 'Tarrek Foundry', 'Kolt Savanna']);
+        const want = [[0.5, 0.32], [0.26, 0.76], [0.76, 0.76]];
+        fit.pins.forEach((pin, index) => {
+          assert.ok(Math.abs(pin.x - want[index][0]) < 0.04 && Math.abs(pin.y - want[index][1]) < 0.04, JSON.stringify({ scale, zonesOn, pin, want: want[index] }));
+          assert.equal(pin.inStage, true, pin.name);
+          assert.equal(pin.inMap, true, pin.name);
+          if (pin.markerInMap !== null) assert.equal(pin.markerInMap, true, 'capital marker');
+        });
+      }
+      await page.setContent(pageHtml(scale, { pills: true }), { waitUntil: 'load' });
+      const pills = await page.evaluate(measure);
+      assert.deepEqual(pills.pills.map(pill => [pill.name, pill.inStage]), [['Forgehaven', true], ['Tarrek Foundry', true], ['Kolt Savanna', true]], JSON.stringify({ scale, pills: pills.pills }));
+      for (const node of [pills.presence, pills.lore]) assert.ok(node.b <= pills.stage.b + 1 && node.t >= pills.stage.t - 1, JSON.stringify({ scale, node, stage: pills.stage }));
+    }
+    await page.setContent(pageHtml(1.5, { place: false, zonesOn: false }), { waitUntil: 'load' });
+    const off = await page.evaluate(measure);
+    assert.equal(off.map.minH, '240px', 'place nav off keeps the bleed map floor');
+    assert.equal(off.map.edge, '', 'place nav off leaves --pin-edge unset');
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.setContent(pageHtml(1.5), { waitUntil: 'load' });
+    const phone = await page.evaluate(measure);
+    assert.equal(phone.map.minH, '480px', 'the phone keeps the slice 4c floor at 150% text');
+    assert.match(phone.map.edge, /^calc\(56px \* 1\.5\)$/);
+    await page.close();
+  } finally { await browser.close(); }
+});
