@@ -25,7 +25,7 @@ test('rail, dock title, square row, crumbs, presence and #924 stay on the existi
   assert.equal(levelDockTitle('neighborhood'), 'Neighborhood');
   assert.equal(levelDockTitle('household'), null);
   assert.equal(levelDockTitle('square'), null);
-  const page = await read('app/page.tsx'), panels = await read('app/scene-panels-v2.tsx'), shell = await read('app/game-shell.tsx');
+  const page = await read('app/page.tsx'), panels = await read('app/scene-panels-v2.tsx');
   const rail = await read('app/game-shell.css'), zoom = await read('app/zoom-path.css'), countryCss = await read('app/country-scene.module.css');
   assert.match(page, /viewMode === 'household' \? 'Belongings'/);
   assert.match(page, /levelDockTitle\(viewMode\) \?\? 'Household'/);
