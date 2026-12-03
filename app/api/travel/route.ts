@@ -16,7 +16,9 @@ export async function GET(request: Request) {
   const userId = await authenticatedUserId(request);
   if (!userId) return privateJson({ error: 'Sign in required.' }, 401);
   const db = await getDatabase(), now = Math.floor(Date.now() / 1000);
-  const state = await readTravel(db, userId, now, travelEnabled());
+  const enabled = travelEnabled();
+  const state = await readTravel(db, userId, now, enabled);
+  if (!enabled) return privateJson(state); // #1563: same travel flag gate as GET /api/city; omit nationFoundationTruceFields
   const citizen = await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{ nation_id: string | null }>();
   return privateJson({ ...state, ...(await nationFoundationTruceFields(db, citizen?.nation_id, state.location?.cityId, now)) });
 }
