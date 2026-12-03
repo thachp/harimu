@@ -24,7 +24,7 @@ async function mount(enabled, props = {}) {
 const pressed = m => MAP_OVERLAYS.map(o => o.label).filter(l => m.button(l).getAttribute('aria-pressed') === 'true');
 const click = b => act(async () => b.dispatchEvent(new w.MouseEvent('click', { bubbles: true })));
 // A native <button> turns Enter/Space into a click; happy-dom does not, so the keyboard path is the focused button's click.
-const key = async (b, k) => { b.focus(); assert.equal(document.activeElement, b, 'focusable'); await act(async () => b.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }))); await click(b); };
+const key = async (b, k) => { b.focus(); assert.ok(document.activeElement === b, 'focusable'); await act(async () => b.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }))); await click(b); };
 
 test('rules: Ownership and Unrest are exclusive, Resources combines with either, order is fixed', () => {
   assert.deepEqual(toggleOverlay([], 'ownership'), ['ownership']);
@@ -47,7 +47,7 @@ test('flag off renders nothing; the same spy sees the group with the flag on (ba
 test('aria-pressed toggles, all start off, mutual exclusion and the legend follow the buttons, keyboard works', async () => {
   const m = await mount(true);
   assert.deepEqual(pressed(m), [], 'all overlays start off');
-  assert.equal(m.el.querySelector('.map-overlays-legend'), null, 'no legend while nothing is on');
+  assert.ok(m.el.querySelector('.map-overlays-legend') === null, 'no legend while nothing is on');
   await key(m.button('Ownership'), 'Enter'); assert.deepEqual(pressed(m), ['Ownership']);
   await key(m.button('Resources'), ' '); assert.deepEqual(pressed(m), ['Ownership', 'Resources']);
   await click(m.button('Unrest')); assert.deepEqual(pressed(m), ['Resources', 'Unrest'], 'Unrest turns Ownership off');
@@ -84,12 +84,12 @@ test('phone trigger opens and Escape closes the popover', async () => {
   assert.deepEqual([legend.getAttribute('role'), legend.tabIndex, legend.getAttribute('aria-label')], ['region', 0, 'Overlay legend'], 'the scrolling legend is keyboard-reachable');
   m.button('Ownership').focus();
   await act(async () => m.button('Ownership').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
-  assert.equal(root.dataset.open, 'false'); assert.equal(document.activeElement, trigger, 'Escape returns focus to Overlays');
+  assert.equal(root.dataset.open, 'false'); assert.ok(document.activeElement === trigger, 'Escape returns focus to Overlays');
   await click(trigger); trigger.blur();
   await act(async () => m.button('Unrest').dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true })));
   assert.equal(root.dataset.open, 'true', 'a tap inside keeps it open');
   await act(async () => document.body.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true })));
-  assert.equal(root.dataset.open, 'false', 'an outside tap closes it'); assert.equal(document.activeElement, trigger, 'and returns focus to Overlays');
+  assert.equal(root.dataset.open, 'false', 'an outside tap closes it'); assert.ok(document.activeElement === trigger, 'and returns focus to Overlays');
   await m.close();
 });
 
@@ -149,7 +149,7 @@ test('ARC: the toggles survive leaving for the country view and coming back, but
 test('Ownership: flag off reads nothing; on, one read draws each owned square with its nation symbol and the legend counts squares', async () => {
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['ownership']));
   let calls = spyFetch();
-  const off = await mount(false); await act(async () => {}); assert.equal(calls.length, 0, 'flag off: no read even with Ownership remembered'); assert.equal(document.querySelector('.map-ownership'), null); await off.close();
+  const off = await mount(false); await act(async () => {}); assert.equal(calls.length, 0, 'flag off: no read even with Ownership remembered'); assert.ok(document.querySelector('.map-ownership') === null); await off.close();
   calls = spyFetch();
   const on = await mount(true); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
   assert.deepEqual(calls, ['/api/world/ownership'], 'baseline: the same spy sees the one read');
@@ -158,7 +158,7 @@ test('Ownership: flag off reads nothing; on, one read draws each owned square wi
   assert.ok(cells.every(c => c.style.backgroundColor), 'standard graphics tint the squares');
   assert.equal(on.el.querySelector('.map-ownership').getAttribute('aria-hidden'), 'true');
   assert.deepEqual([...on.el.querySelectorAll('.map-ownership-key li')].map(li => li.textContent), ['▣ Kindle Republic: 2 squares', '▦ Korund: 1 square']);
-  await click(on.button('Ownership')); assert.equal(document.querySelector('.map-ownership'), null, 'off removes the layer');
+  await click(on.button('Ownership')); assert.ok(document.querySelector('.map-ownership') === null, 'off removes the layer');
   await click(on.button('Ownership')); assert.equal(calls.length, 1, 'turning it back on reuses the read'); await on.close();
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['ownership'])); spyFetch();
   const low = await mount(true, { lowGraphics: true }); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
@@ -218,7 +218,7 @@ test('GameViewport places the cells from its draw loop in world mode only, and t
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['ownership'])); const calls = spyFetch();
   const city = await mount(true, { mapLayer: false }); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
   assert.equal(calls.length, 1, 'baseline: the read happens'); assert.ok(city.el.querySelector('.map-ownership-key'), 'legend still lists owners');
-  assert.equal(document.querySelector('.map-ownership'), null, 'no world squares over the city'); await city.close(); window.sessionStorage.clear();
+  assert.ok(document.querySelector('.map-ownership') === null, 'no world squares over the city'); await city.close(); window.sessionStorage.clear();
 });
 
 test('flag on, Ownership off: no read', async () => {
@@ -270,7 +270,7 @@ test('Resources: one distinct icon for every §6.2 node, rare ones marked; resou
 test('Resources: flag off reads nothing; Resources off reads nothing; on, one read places node icons and the legend counts them; hidden in the city view', async () => {
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['resources']));
   let calls = spyFetch();
-  const off = await mount(false); await act(async () => {}); assert.equal(calls.length, 0, 'flag off'); assert.equal(document.querySelector('.map-resources'), null); await off.close();
+  const off = await mount(false); await act(async () => {}); assert.equal(calls.length, 0, 'flag off'); assert.ok(document.querySelector('.map-resources') === null); await off.close();
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['ownership'])); calls = spyFetch();
   const own = await mount(true); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
   assert.deepEqual(calls, ['/api/world/ownership'], 'flag on, Resources off: no resource read'); await own.close();
@@ -280,11 +280,11 @@ test('Resources: flag off reads nothing; Resources off reads nothing; on, one re
   const layer = on.el.querySelector('.map-resources'); assert.equal(layer.getAttribute('aria-hidden'), 'true');
   assert.deepEqual([...layer.children].map(c => [c.dataset.resource, c.textContent, c.dataset.x, c.dataset.y, c.hidden, c.dataset.rare ?? null]), [['food', '✿', '2', '5', true, null], ['ore', '◆', '9', '9', true, null], ['Emberstone', '✹', '12', '6', true, 'true']], 'hidden until GameViewport places them on the globe');
   assert.deepEqual([...on.el.querySelectorAll('.map-ownership-key li')].map(li => li.textContent), ['✹ Emberstone (rare): 1 square', '✿ Food: 1 square', '◆ Ore: 1 square']);
-  await click(on.button('Resources')); assert.equal(document.querySelector('.map-resources'), null);
+  await click(on.button('Resources')); assert.ok(document.querySelector('.map-resources') === null);
   await click(on.button('Resources')); assert.equal(calls.length, 1, 'turning it back on reuses the read'); await on.close();
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['resources'])); spyFetch();
   const city = await mount(true, { mapLayer: false }); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
-  assert.equal(document.querySelector('.map-resources'), null, 'no world nodes over the city'); await city.close(); window.sessionStorage.clear();
+  assert.ok(document.querySelector('.map-resources') === null, 'no world nodes over the city'); await city.close(); window.sessionStorage.clear();
 });
 
 test('Resources: safe under reduced motion (static icons: no animation or transition in their CSS)', async () => {
@@ -326,7 +326,7 @@ test('#747 [ASSUMPTION] cut-offs live in one config and every boundary follows i
 test('Unrest: flag off reads nothing; off reads nothing; on, one read draws band symbols with heat tint (none in low graphics), legend per nation; exclusive with Ownership; hidden in the city view', async () => {
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['unrest']));
   let calls = spyFetch();
-  const off = await mount(false); await act(async () => {}); assert.equal(calls.length, 0, 'flag off'); assert.equal(document.querySelector('.map-unrest'), null); await off.close();
+  const off = await mount(false); await act(async () => {}); assert.equal(calls.length, 0, 'flag off'); assert.ok(document.querySelector('.map-unrest') === null); await off.close();
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['resources'])); calls = spyFetch();
   const res = await mount(true); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
   assert.deepEqual(calls.filter(u => u.endsWith('/unrest')), [], 'flag on, Unrest off: no unrest read'); await res.close();
@@ -337,14 +337,14 @@ test('Unrest: flag off reads nothing; off reads nothing; on, one read draws band
   assert.deepEqual([...layer.children].map(c => [c.dataset.band, c.textContent, c.dataset.x, c.dataset.y, c.hidden, Boolean(c.style.backgroundColor)]), [['Tense', '◐', '5', '4', true, true], ['Riot', '●', '12', '14', true, true]]);
   assert.deepEqual([...on.el.querySelectorAll('.map-ownership-key li')].map(li => li.textContent), ['● Aurelle: Riot (64)', '◐ Kindle Republic: Tense (30)', 'Korund: State-approved, not published', 'No data']);
   assert.doesNotMatch(on.el.querySelector('.map-overlays-legend, [role="dialog"]')?.textContent ?? on.el.textContent, /Korund: (Calm|Tense|Riot)|Korund.*\(\d+\)/, '#747: no Korund band or score in the client');
-  await click(on.button('Ownership')); assert.equal(document.querySelector('.map-unrest'), null, 'Ownership turns Unrest off'); assert.deepEqual(pressed(on), ['Ownership']);
+  await click(on.button('Ownership')); assert.ok(document.querySelector('.map-unrest') === null, 'Ownership turns Unrest off'); assert.deepEqual(pressed(on), ['Ownership']);
   await on.close();
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['unrest'])); spyFetch();
   const low = await mount(true, { lowGraphics: true }); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
   assert.ok([...low.el.querySelector('.map-unrest').children].every(c => !c.style.backgroundColor && c.textContent), 'low graphics: symbols only'); await low.close();
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['unrest'])); spyFetch();
   const city = await mount(true, { mapLayer: false }); await act(async () => { await new Promise(r => setTimeout(r, 0)); });
-  assert.equal(document.querySelector('.map-unrest'), null, 'no world squares over the city'); await city.close(); window.sessionStorage.clear();
+  assert.ok(document.querySelector('.map-unrest') === null, 'no world squares over the city'); await city.close(); window.sessionStorage.clear();
 });
 
 test('low graphics: Resources icons drop the text shadow, Unrest/Ownership cells never had one', async () => {
