@@ -78,7 +78,9 @@ test('opens as a modal, closes with the button, and gives focus back to the trig
     assert.equal(modal, 1, 'opens with showModal'); assert.equal(trigger.getAttribute('aria-expanded'), 'true'); assert.ok(dialog.hasAttribute('open'));
     const dismiss = [...dialog.querySelectorAll('button')].find(b => b.textContent === 'Back to the world'); assert.ok(dismiss);
     await act(async () => dismiss.click());
-    assert.equal(dialog.hasAttribute('open'), false); assert.equal(trigger.getAttribute('aria-expanded'), 'false'); assert.equal(document.activeElement, trigger, 'focus returns to the trigger');
+    assert.equal(dialog.hasAttribute('open'), false); assert.equal(trigger.getAttribute('aria-expanded'), 'false');
+    // Identity only. assert.equal inspects both happy-dom nodes, and a miss (the focus mutant) allocates without bound.
+    assert.ok(document.activeElement === trigger, 'focus returns to the trigger');
     await act(async () => root.unmount());
   });
   delete globalThis.window; delete globalThis.document; delete globalThis.IS_REACT_ACT_ENVIRONMENT;
