@@ -3,6 +3,7 @@ import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
 import { isSameOriginCommand, readCommandObject } from '@/lib/command-request';
 import { hallOpenTo, hallMessageMax, postHallSql, purgeExpiredHall, readHall } from '@/lib/diplomatic-hall';
+import { hiddenRadioEnabled, radioTunedToday } from '@/lib/korund-hidden-radio.ts'; // #1598
 import { hallRefusalFor, type HallRefusalKey } from '@/lib/diplomatic-hall-copy';
 import { uuidPattern, validSquareText } from '@/lib/square-chat-validation';
 import { travelBlock } from '@/lib/travel';
@@ -17,22 +18,26 @@ const refuse = (status: number, key: HallRefusalKey) => privateJson({ error: (ha
 // [ASSUMPTION] #599: a signed-in citizen with no nation yet gets 403 no_nation (the copy module has no line for it; this is the square's wording).
 const noNation = () => privateJson({ error: 'Enroll in a nation first.', reason: 'no_nation' }, 403);
 
-/** Signed in, enrolled, and in an open nation (Kindle or Aurelle), else the refusal to send. */
-async function member(request: Request) {
+/** Signed in, enrolled, and in an open nation (Kindle or Aurelle), else the refusal to send.
+ *  #1598: GET may also admit a Korund citizen who is radio-tuned today (read only; compose stays closed). */
+async function member(request: Request, listenOk = false) {
   const userId = await authenticatedUserId(request);
   if (!userId) return { refusal: refuse(401, 'signed_out') };
   const db = await getDatabase();
   const profile = await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{ nation_id: string | null }>();
   if (!profile?.nation_id) return { refusal: noNation() };
-  if (!hallOpenTo(profile.nation_id)) return { refusal: refuse(403, 'nation_closed') };
-  return { db, userId, now: Math.floor(Date.now() / 1000) };
+  const now = Math.floor(Date.now() / 1000);
+  if (hallOpenTo(profile.nation_id)) return { db, userId, now, compose: true as const };
+  if (listenOk && profile.nation_id === 'korund' && hiddenRadioEnabled(env) && await radioTunedToday(db, userId, now)) return { db, userId, now, compose: false as const };
+  return { refusal: refuse(403, 'nation_closed') };
 }
 
 export async function GET(request: Request) {
   if (!hallOn()) return notFound();
-  const ctx = await member(request);
+  const ctx = await member(request, true);
   if (!ctx.db) return ctx.refusal;
-  return privateJson(await readHall(ctx.db, ctx.userId, ctx.now));
+  const hall = await readHall(ctx.db, ctx.userId, ctx.now);
+  return privateJson(ctx.compose === false ? { ...hall, compose: false } : hall);
 }
 
 export async function POST(request: Request) {
