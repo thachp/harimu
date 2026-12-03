@@ -16,8 +16,8 @@ const run = (state, startMs, seconds, visible = true, step = 15) => { const prom
 test('flag: only the exact string "true"; UI_PACK by indexOf; preview true, production false', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true']) assert.equal(wellbeingRemindersEnabled(value), false, String(value));
   assert.equal(wellbeingRemindersEnabled('true'), true); assert.equal(key, 'NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS');
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 79); // 80 once #1583 lands first; indexOf only, never the pack length
-  assert.ok(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key) > FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_KITS'));
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 80); // indexOf only, never the pack length. After #1583 (index 79).
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_VEHICLE'), 79); assert.ok(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key) > FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_VEHICLE'));
   const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));
   assert.equal(preview.vars[key], undefined); assert.equal(prod.vars[key], undefined);
   assert.equal(preview.vars.HARIMU_UI_PACK[key], 'true'); assert.equal(prod.vars.HARIMU_UI_PACK[key], 'false');
