@@ -90,7 +90,7 @@ export type DistrictResult = {
   human: PartySeats;
   seatsUp: PartySeats; seatsHeld: PartySeats; seatsWon: PartySeats; seatsAfter: PartySeats;
 };
-export type AssemblyResult = { humanBallots: number; districts: DistrictResult[]; totals: { before: PartySeats; after: PartySeats } };
+export type AssemblyResult = { humanBallots: number; districts: DistrictResult[]; totals: { before: PartySeats; after: PartySeats }; turnout?: string };
 
 /** One district, counted from human ballots only (#449, Decision 65: no AI ballots, no simulated bloc). Under `assemblyMinBallotsPerDistrict` human ballots (none included) nothing is contested and the seats up stay with their incumbents (#463). */
 export function districtResult(districtId: string, humanVotes: PartySeats, carried: Incumbents = assemblyIncumbents): DistrictResult {

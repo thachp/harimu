@@ -14,8 +14,9 @@ const compile = async file => ts.transpileModule(await readFile(new URL(`../app/
 const load = async (file, shims) => { const exports = {}; new Function('exports', 'require', await compile(file))(exports, name => shims[name] ?? require(name)); return exports; };
 const actions = await load('action-button.tsx', {}), tags = await load('ai-disclosure.tsx', {});
 const civic = await load('kindle-civic-ballot.tsx', {});
+const turnoutCopy = await rt.importModule('lib/kindle-certification-copy.ts');
 const panel = (await load('assembly-ballot.tsx', {
-  '../lib/assembly-copy': copy, './action-button': actions, './ai-disclosure': tags, './game-timer': { GameTimer: ({ label }) => React.createElement('span', null, label) },
+  '../lib/assembly-copy': copy, '../lib/kindle-certification-copy': turnoutCopy, './action-button': actions, './ai-disclosure': tags, './game-timer': { GameTimer: ({ label }) => React.createElement('span', null, label) },
   './session-retry': await load('session-retry.tsx', {}), './nation-document': { NationDocument: ({ label, children }) => React.createElement('section', { 'aria-label': label }, children) },
   './kindle-civic-ballot': civic,
 })).AssemblyPanel;
@@ -45,4 +46,13 @@ test('closed: per-district count of human votes only (no AI bloc column), and th
 test('privacy gate closed: the reason is shown beside a disabled Cast ballot', () => {
   const out = html({ snapshot: base(), selected: 'steady-hand', reason: 'Ballot privacy has not completed review, so counted voting remains unavailable.' });
   assert.ok(out.includes('Ballot privacy has not completed review')); assert.match(out, /<button[^>]*disabled/);
+});
+
+test('#1592 closed count: the #609 turnout caption is formatted from the payload only, and is omitted when the key is absent', () => {
+  const result = rules.assemblyResult({ forgehaven: { 'steady-hand': 3, 'open-ledger': 1, 'dockside-builders': 2 } });
+  const without = html({ snapshot: { ...base(), status: 'closed', result, headlines: [] } });
+  assert.equal(without.includes('Verified-human turnout'), false);
+  const withTurnout = html({ snapshot: { ...base(), status: 'closed', result: { ...result, turnout: '50%' }, headlines: [] } });
+  assert.ok(withTurnout.includes('Verified-human turnout: 50%'));
+  assert.equal(withTurnout.includes('{turnout}'), false);
 });

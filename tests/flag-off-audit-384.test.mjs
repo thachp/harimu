@@ -47,6 +47,7 @@ const flagOffPins = {
   HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED: 'newcomer-transfer-cap-1577.test.mjs', // #1577 flag off: fillListingSql unchanged, no created_at read, no newcomerCap key (GRAY 112)
   HARIMU_SPARK_CONFIDENCE_ENABLED: 'spark-confidence-1565.test.mjs', // #1565 flag off: the Reserve Board payload has no confidence key and the card has no confidence row (GRAY 111, index 111)
   HARIMU_CATCH_UP_ENABLED: 'catch-up-1587.test.mjs', // #1587 flag off: the heartbeat response has no catchUp key and is identical to today's (GRAY 113)
+  HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED: 'assembly-turnout-1592.test.mjs', // #1592 flag off: closed Assembly midterm has no turnout key and does not scan citizens (GRAY 114, index 113)
   HARIMU_KINDLE_VOTER_TENURE_ENABLED: 'kindle-voter-tenure-1564.test.mjs', // #1564 flag off: the three vote routes never read citizens.created_at and their payloads carry no tenure key (index 109)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
