@@ -6,7 +6,11 @@ import { driveStep } from '../lib/city-drive.ts';
 import { CITY_VEHICLE_FLAG, cityVehicleEnabled, vehicleBodyColor, vehicleLook } from '../lib/city-vehicle.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), key = CITY_VEHICLE_FLAG;
 const geom = look => look.pieces.map(p => [p.shape, p.x, p.y, p.z, p.sx, p.sy, p.sz].join(':')).join('|');
-const brown = 0x6d5a45, cabin = 0xcbb98a;
+const brown = 0x6d5a45, cabin = 0xcbb98a, poleOf = look => look.pieces.filter(p => p.color === brown && p.sx === 0.04 && p.sy === 0.4 && p.sz === 0.04);
+const seatOf = (look, pole) => look.pieces.filter(p => p !== pole).reduce((top, part) => {
+  if (part.shape === 'sphere') { const rx = part.sx / 2, ry = part.sy / 2, rz = part.sz / 2, nx = (pole.x - part.x) / rx, nz = (pole.z - part.z) / rz, h2 = 1 - nx * nx - nz * nz; return h2 >= 0 ? Math.max(top, part.y + ry * Math.sqrt(h2)) : top; }
+  return Math.abs(pole.x - part.x) <= part.sx / 2 && Math.abs(pole.z - part.z) <= part.sz / 2 ? Math.max(top, part.y + part.sy / 2) : top;
+}, 0);
 
 test('flag is index 79, pack length 81, on only for the exact string "true", and off returns null', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(cityVehicleEnabled(value), false, String(value));
@@ -22,10 +26,12 @@ test('flag is index 79, pack length 81, on only for the exact string "true", and
     for (const id of placeNationIds) {
       const full = vehicleLook(id, false), low = vehicleLook(id, true), mark = Number.parseInt(placeKit(id).banner.slice(1), 16);
       assert.equal(full.id, id); assert.equal(full.roof, placeKit(id).roof); assert.equal(full.banner, placeKit(id).banner); assert.equal(full.body, vehicleBodyColor(full.banner));
-      assert.ok(low.pieces.length < full.pieces.length, id); assert.equal(full.pieces.filter(p => p.color === mark).length, 1, id); assert.equal(low.pieces.filter(p => p.color === mark).length, 1, id);
+      const drops = id !== 'aurelle' && (placeKit(id).roof === 'gable' || placeKit(id).roof === 'stepped');
+      assert.equal(low.pieces.length < full.pieces.length, drops, id); assert.equal(full.pieces.filter(p => p.color === mark).length, 1, id); assert.equal(low.pieces.filter(p => p.color === mark).length, 1, id);
+      for (const look of [full, low]) { const poles = poleOf(look), cloth = look.pieces.find(p => p.color === mark); assert.equal(poles.length, 1, `${id} pole`); assert.ok(Math.abs(poles[0].y - poles[0].sy / 2 - seatOf(look, poles[0])) < 1e-9, `${id} seat`); assert.equal(cloth.z, poles[0].z); assert.ok(cloth.y + cloth.sy / 2 <= poles[0].y + poles[0].sy / 2 + 1e-9); }
       for (const part of [...full.pieces, ...low.pieces]) { assert.ok(Math.abs(part.x) + part.sx / 2 <= 0.45 + 1e-9, `${id} x ${part.x} ${part.sx}`); assert.ok(Math.abs(part.z) + part.sz / 2 <= 0.85 + 1e-9, `${id} z ${part.z} ${part.sz}`); }
     }
-    const n = Number.parseInt(placeKit('aurelle').banner.slice(1), 16), red = Math.round(((n >> 16) & 255) * 0.42 + ((brown >> 16) & 255) * 0.58);
+    const n = Number.parseInt(placeKit('aurelle').banner.slice(1), 16), red = Math.round(((n >> 16) & 255) * 0.7 + ((brown >> 16) & 255) * 0.3);
     assert.equal((vehicleLook('aurelle').body >> 16) & 255, red); assert.notEqual(vehicleLook('aurelle').body, brown); assert.notEqual(vehicleLook('aurelle').body, vehicleLook('kindle').body); assert.equal(vehicleLook('kindle').body, vehicleLook('confluence').body);
     for (const roof of ['gable', 'flat', 'stepped', 'dome']) assert.equal(new Set(placeNationIds.filter(id => placeKit(id).roof === roof && id !== 'aurelle').map(id => geom(vehicleLook(id)))).size, 1, roof);
     assert.equal(new Set(['kindle', 'confluence', 'korund', 'ilmar'].map(id => geom(vehicleLook(id)))).size, 4);
@@ -37,6 +43,13 @@ test('flag is index 79, pack length 81, on only for the exact string "true", and
     const cart = vehicleLook('aurelle'), horse = cart.pieces.find(p => p.shape === 'box' && p.z > 0), bed = cart.pieces.find(p => p.sz > 0.8);
     assert.equal(cart.cart, true); assert.equal(cart.pieces.filter(p => p.shape === 'cylinder').length, 2); assert.equal(cart.pieces.filter(p => p.shape === 'sphere').length, 0);
     assert.equal(horse.color, brown); assert.ok(horse.z - horse.sz / 2 >= bed.z + bed.sz / 2 - 1e-9); assert.equal(vehicleLook('aurelle', true).pieces.filter(p => p.shape === 'cylinder').length, 2);
+    const head = cart.pieces.find(p => p.color === brown && p.z > horse.z && p.y > horse.y), legs = cart.pieces.filter(p => p.color === brown && p.sy > 0.2 && p.sx < 0.08 && p.z > 0), shafts = cart.pieces.filter(p => p.color === brown && p.sz > 0.4 && Math.abs(p.x) > 0.1);
+    assert.ok(head); assert.equal(legs.length, 4); assert.ok(legs.every(leg => Math.abs(leg.y - leg.sy / 2) < 1e-9)); assert.equal(shafts.length, 2);
+    assert.ok(shafts.every(shaft => shaft.z - shaft.sz / 2 <= bed.z + bed.sz / 2 + 1e-9 && shaft.z + shaft.sz / 2 >= horse.z - horse.sz / 2 - 1e-9));
+    assert.ok(Math.abs(poleOf(cart)[0].y - poleOf(cart)[0].sy / 2 - (bed.y + bed.sy / 2)) < 1e-9);
+    const ilmar = vehicleLook('ilmar'), ilmarPole = poleOf(ilmar)[0], dome = ilmar.pieces.find(p => p.shape === 'sphere');
+    assert.ok(Math.abs(ilmarPole.y - ilmarPole.sy / 2 - (ilmar.pieces[0].y + ilmar.pieces[0].sy / 2)) < 1e-9);
+    assert.ok(((ilmarPole.x - dome.x) / (dome.sx / 2)) ** 2 + ((ilmarPole.z - dome.z) / (dome.sz / 2)) ** 2 > 1);
     assert.equal(vehicleLook('no-such').id, 'kindle'); assert.equal(geom(vehicleLook('no-such')), geom(vehicleLook('kindle')));
     assert.deepEqual(driveStep(0, 0, 0, 1, 0.5, []), { x: Math.sin(-0.025) * 0.26, z: Math.cos(-0.025) * 0.26, yaw: -0.025 });
   } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
