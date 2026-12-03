@@ -12,11 +12,12 @@
  * succeeded by an heir, and the savings shield is partial. Only the page's own claims are used, and a test scans every reminder body for them.
  *
  * Rules: no figure is written into any line: the reminder interval is {interval} and the daily limit is {limit}, both pre-formatted by the code
- * (for example a length of time). The runtime values are capped by the shared name cap, which this module re-exports (COUP_NAME_MAX from the
- * palace coup copy module). Limits: labels 40, lines 80, bodies 140, tested with every placeholder filled to 24 characters. All wording is new:
- * `proposal: true`. */
+ * (for example a length of time). The runtime values are capped by the shared name cap BREAK_NAME_MAX, kept equal to palace-coup-copy's
+ * COUP_NAME_MAX (a test pins the two so they cannot drift). No cross-module import: Node's strip-types loader cannot resolve a bare
+ * './palace-coup-copy' specifier when hud-layout-check requires this file. Limits: labels 40, lines 80, bodies 140, tested with every
+ * placeholder filled to 24 characters. All wording is new: `proposal: true`. */
 
-export { COUP_NAME_MAX as BREAK_NAME_MAX } from './palace-coup-copy';
+export const BREAK_NAME_MAX=24;
 
 export const BREAK_PLACEHOLDERS=['{interval}','{limit}'] as const;
 export const BREAK_LABEL_MAX=40;

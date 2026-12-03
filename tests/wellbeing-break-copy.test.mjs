@@ -4,10 +4,11 @@ import { readFileSync, readdirSync, statSync, mkdtempSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
 import ts from 'typescript';
 import { COUP_NAME_MAX } from '../lib/palace-coup-copy.ts';
 
-// The module re-exports the shared name cap from './palace-coup-copy' (extensionless for tsc/Next): rewrite the specifier and transpile.
+// Load the copy module through a transpile (same as the other copy tests). The require() regression test below is the one that pins the layout path.
 const src=readFileSync('lib/wellbeing-break-copy.ts','utf8').replace("from './palace-coup-copy'",`from ${JSON.stringify(pathToFileURL(resolve('lib/palace-coup-copy.ts')).href)}`);
 const out=join(mkdtempSync(join(tmpdir(),'wellbeing-break-copy-')),'wellbeing-break-copy.mjs');
 writeFileSync(out,ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText);
@@ -24,6 +25,14 @@ test('shared name cap re-exported; limits 40/80/140; the two placeholders', () =
   assert.equal(BREAK_NAME_MAX,COUP_NAME_MAX); assert.equal(BREAK_LABEL_MAX,40); assert.equal(BREAK_LINE_MAX,80); assert.equal(BREAK_BODY_MAX,140);
   assert.deepEqual([...BREAK_PLACEHOLDERS],['{interval}','{limit}']);
 });
+
+test('Node can require wellbeing-break-copy.ts directly: no bare palace-coup-copy specifier (the hud-layout-check path)', () => {
+  const req = createRequire(import.meta.url);
+  const loaded = req('../lib/wellbeing-break-copy.ts');
+  assert.equal(loaded.BREAK_NAME_MAX, COUP_NAME_MAX);
+  assert.doesNotMatch(readFileSync('lib/wellbeing-break-copy.ts', 'utf8'), /from '\.\/palace-coup-copy'/);
+});
+
 test('exports every #537 item: settings labels and help, the reminder (title, 3 to 5 bodies, two actions), the limit notice with the settings note, the reassurance; all proposal true', () => {
   assert.ok(R.bodies.length>=3&&R.bodies.length<=5); assert.equal(R.actions.keepPlaying,'Keep playing'); assert.equal(R.actions.takeBreak,'Take a break');
   assert.deepEqual(N.actions,R.actions); assert.match(N.settingsNote.text,/change your limit in settings/);
