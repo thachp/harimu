@@ -70,8 +70,9 @@ for (const backend of ['sqlite', 'postgres']) test(`GET /api/citizen: one new fl
   assert.deepEqual(Object.keys(off), ['aurellePlan', 'election', 'collectivePetitions', 'korundPlan', 'firstWeek', 'flags', 'simulation', 'verification', 'economy', 'market', 'playerMarket', 'government', 'shifts', 'profile', 'plan', 'decision'].filter(k => k in off));
 });
 
-test('page and dock wiring: the flag is read from the snapshot, defaults to false, and the tab is gated by hallOpenTo', async () => {
+test('page and dock wiring: the flag is read from the snapshot, defaults to false, and the tab is gated by hallVisibleTo', async () => {
   const page = await readFile(new URL('../app/page.tsx', import.meta.url), 'utf8'), dockSrc = await readFile(new URL('../app/citizen-dock.tsx', import.meta.url), 'utf8');
   assert.match(page, /const \[hallFlag, setHallFlag\] = useState\(false\)/); assert.match(page, /setHallFlag\(snapshot\.flags\.diplomaticHall === true\)/); assert.match(page, /<CitizenDock diplomaticHall=\{hallFlag\}/);
-  assert.match(dockSrc, /const hallTab=diplomaticHall&&enabled&&hallOpenTo\(nationId\)/); assert.match(dockSrc, /diplomaticHall=false/);
+  assert.match(dockSrc, /const hallTab=diplomaticHall&&enabled&&hallVisibleTo\(nationId,radioTuned\)/); assert.match(dockSrc, /diplomaticHall=false/); assert.match(dockSrc, /radioTuned=false/);
+  assert.doesNotMatch(await dock({ diplomaticHall: true, nationId: 'korund' }), /Diplomatic Hall/, 'untuned Korund keeps the tab off');
 });

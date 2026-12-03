@@ -12,7 +12,7 @@ import { winterMarchEnabled } from '@/lib/winter-march'; // #1038
 import { flagOn } from '@/lib/flag-pack.mjs'; // #988
 import { readVarkandAlert, varkandAlertEnabled } from '@/lib/varkand-alert'; // #1081
 import { authenticatedUserId } from '@/lib/auth'; // #1434
-import { presentKorundWorldSimulation } from '@/lib/war'; // #1434
+import { presentWorldForCitizen } from '@/lib/korund-hidden-radio.ts'; // #1598
 
 export const dynamic = 'force-dynamic';
 
@@ -106,7 +106,7 @@ export async function GET(request: Request) {
       // #1041 / #1048: server flagOn of HARIMU_UI_PACK. The HUD reads these booleans; the browser bundle does not read the flags.
       worldAges: flagOn(env, 'HARIMU_WORLD_AGES_ENABLED'),
       faithFestivalHud: flagOn(env, 'HARIMU_FAITH_FESTIVAL_HUD_ENABLED'),
-      simulation: presentKorundWorldSimulation(simulation, nation), // #1434
+      simulation: await presentWorldForCitizen(env, database, userId, nation, simulation, Math.floor(Date.now()/1000)), // #1434, #1598
       nations: nationResult.results.map((nation) => ({
         id: nation.id,
         name: nation.name,

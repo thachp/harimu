@@ -288,7 +288,11 @@
       // #1587: the Welcome back card (a return after 7+ real days) lists up to 5 changes from the citizen's own national news edition inside the last 7 days (docs 11.2 morning brief, Decision 118). Derived on read, no table. Preview-on, production-off.
       "HARIMU_CATCH_UP_ENABLED": "true",
       // #1592: closed counted Assembly midterm publishes verified-human turnout on read (docs §9.5). Off: closed snapshots stay byte-identical and citizens are not scanned. GRAY 114 at dense index 113, after #1587/#1590 catch-up (index 112). indexOf only.
-      "HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED": "true"
+      "HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED": "true",
+      // #1598: Korund citizens can Tune the hidden radio to hear omitted foreign headlines and read the global / Diplomatic Hall channel, at Suspicion risk (docs §11.5, §18.1). Reuses #749 illicit-act figures. Off: Korund reads stay byte-identical; no control, no leak, no Suspicion from this path. GRAY 115 at dense index 114, after #1592 (index 113). indexOf only.
+      "HARIMU_KORUND_HIDDEN_RADIO_ENABLED": "true",
+      // #1600: Kindle citizens can post one server-composed line naming their civic rank (never a number) to city chat from the civic rank card (docs Kindle gameplay hooks, 11.6). Needs HARIMU_CIVIC_RANK_ENABLED and HARIMU_CITY_CHAT_ENABLED. Off: no route, no card button, no payload key. GRAY 116 (115 reserved for #1598). Preview-on, production-off.
+      "HARIMU_RANK_BRAG_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",

@@ -131,28 +131,30 @@ export async function dutyDevotionEvents(db: GameDatabase, userId: string): Prom
 }
 
 /** #749: the private Suspicion indicator for the Korund panel: discoveries plus this citizen's completed gray-market trades (either side). Read-only; null at 0. */
-export type SuspicionOptions = { graySuspicion?: boolean };
+export type SuspicionOptions = { graySuspicion?: boolean; radioListens?: boolean };
 /** #749/#752: the one source of the private Suspicion indicator for both panels (Korund plan and faith). Flag off: discoveries only, exactly #382.
  *  Flag on: discoveries plus this citizen's completed gray-market trades (either side). Gray Suspicion feeds ONLY this band: raids, Correction Duty
  *  and duty length stay discoveries-only (deriveDuties/dutyView never see trades). All of the citizen's trades are read (no window: see below). Read-only; null at 0. */
 export async function suspicionIndicatorFor(db: GameDatabase, userId: string, times: readonly number[], now: number, options: SuspicionOptions = {}): Promise<UndergroundView['suspicion']> {
   let level = suspicionLevel(times, now);
-  if (options.graySuspicion) {
+  if (options.graySuspicion || options.radioListens) {
     try {
       // QA1 on #756: no time window. A trade's effect lasts as long as the level never returns to 0, so any cut-off can change the band; read the full history.
-      const trades = (await db.prepare('SELECT traded_at FROM gray_trades WHERE seller_id=? OR buyer_id=?').bind(userId, userId).all<{ traded_at: number }>()).results.map(r => Number(r.traded_at));
-      level = suspicionLevelWithGray(times, trades, now);
+      const trades = options.graySuspicion ? (await db.prepare('SELECT traded_at FROM gray_trades WHERE seller_id=? OR buyer_id=?').bind(userId, userId).all<{ traded_at: number }>()).results.map(r => Number(r.traded_at)) : [];
+      // #1598: radio listens reuse the same #749 illicit-act fold (2 per listen, cap 4 per real day). Duties stay discoveries-only.
+      const listens = options.radioListens ? (await db.prepare('SELECT listened_at FROM korund_radio_listens WHERE clerk_user_id=?').bind(userId).all<{ listened_at: number }>()).results.map(r => Number(r.listened_at)) : [];
+      level = suspicionLevelWithGray(times, [...trades, ...listens], now);
     } catch (error) { if (!isMissingRelation(error)) throw error; }
   }
   const band = suspicionBand(level);
   return band === 'none' ? null : { line: suspicionIndicator.levelLine.replace('{level}', suspicionWord[band]), privateTag: suspicionIndicator.privateTag, tooltip: suspicionIndicator.tooltip.map(t => t.text) };
 }
 /** #749: the Korund panel indicator (always combined; called only with HARIMU_GRAY_SUSPICION_ENABLED on). */
-export async function readGraySuspicion(db: GameDatabase, userId: string, now: number): Promise<UndergroundView['suspicion']> {
+export async function readGraySuspicion(db: GameDatabase, userId: string, now: number, options: SuspicionOptions = {}): Promise<UndergroundView['suspicion']> {
   let times: number[] = [];
   try { times = (await db.prepare('SELECT raided_at FROM korund_raid_hits WHERE user_id=? ORDER BY raided_at').bind(userId).all<{ raided_at: number }>()).results.map(r => Number(r.raided_at)); }
   catch (error) { if (!isMissingRelation(error)) throw error; }
-  return suspicionIndicatorFor(db, userId, times, now, { graySuspicion: true });
+  return suspicionIndicatorFor(db, userId, times, now, { graySuspicion: true, radioListens: options.radioListens });
 }
 
 /** What a hidden-faith holder sees (private, derived on read). A recent inspection of them shows the first or repeat "found a shrine" notice and the Devotion note;
