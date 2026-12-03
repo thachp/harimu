@@ -18,7 +18,8 @@ test('flag: packed, preview on, production off, and it needs HARIMU_WAR_ENABLED'
   assert.equal(prod.vars.HARIMU_ARMY_PACK.HARIMU_WAR_PEACE_REVERT_ENABLED, 'false');
   assert.equal('HARIMU_WAR_PEACE_REVERT_ENABLED' in preview.vars, false);
   assert.ok(FLAG_PACKS.HARIMU_ARMY_PACK.includes('HARIMU_WAR_PEACE_REVERT_ENABLED'));
-  for (const file of ['app/api/war/route.ts', 'app/api/news/route.ts', 'app/api/citizen/route.ts']) assert.match(read(file), /peaceRevertEnabled/);
+  for (const file of ['app/api/war/route.ts', 'lib/national-news.ts', 'app/api/citizen/route.ts']) assert.match(read(file), /peaceRevertEnabled/);
+  assert.match(read('lib/national-news.ts'), /peaceRevert: peaceRevertEnabled\(raw\)/);
   assert.match(read('lib/world-simulation.ts'), /peaceRevert: options\.peaceRevert === true/);
   assert.match(read('tests/helpers/local-runtime.mjs'), /lib\/war-peace-revert\.ts/);
   assert.equal(existsSync('db/postgres/0114_war_peace_reverts.sql'), true);

@@ -177,7 +177,7 @@ test('a shadow-muted author is hidden from other readers and visible to themselv
 test('signed-out POST is 401 and wiring stays behind the existing opening pack flag',()=>{
   const route=readFileSync('app/api/news/route.ts','utf8');
   const news=readFileSync('lib/national-news.ts','utf8');
-  assert.match(route,/\.\.\.\(flagOn\(env,KINDLE_NEWSPAPERS_FLAG\)\?\{kindleNewspapers:true,readerId:userId/);
+  assert.match(news,/\.\.\.\(flagOn\(raw, KINDLE_NEWSPAPERS_FLAG\) \? \{ kindleNewspapers: true, readerId: userId/);
   assert.match(route,/if\(!flagOn\(env,KINDLE_NEWSPAPERS_FLAG\)\)return privateJson\(\{error:kindleNewspaperFlagOffError\},404\)/);
   assert.match(news,/nationId==='kindle'&&options\.kindleNewspapers&&options\.readerId/);
   assert.match(news,/source:'system'\|'deterministic'\|'model'\|'player'/);
