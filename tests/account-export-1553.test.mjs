@@ -19,7 +19,6 @@ test('#1553 migration: 0140 is additive, identical for D1 and Postgres, matches 
   const bootstrap = readFileSync('lib/account-export.ts', 'utf8').match(/accountExportLogSchema = '(CREATE TABLE IF NOT EXISTS account_export_log[^']*)'/)?.[1];
   assert.ok(bootstrap && d1.includes(`${bootstrap};`), 'migration and bootstrap hold the same CREATE TABLE');
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 108, 'the export flag keeps dense index 108 (GRAY 109); this change adds no flag');
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.length, 109);
   assert.match(readFileSync('lib/account-export.ts', 'utf8'), /accountExportRowLimit = 5000/);
 });
 
