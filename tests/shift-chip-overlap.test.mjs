@@ -26,7 +26,7 @@ async function load(rel) {
   const js = ts.transpileModule(src, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText;
   const deps = {};
   for (const [, name] of js.matchAll(/require\("([^"]+)"\)/g)) {
-    if (name.startsWith('./') && !name.endsWith('.css') && !['./game-viewport', './game-timer', './square-chat'].includes(name)) deps[name] = await load(name.slice(2));
+    if (name.startsWith('./') && !name.endsWith('.css') && !['./game-viewport', './game-timer', './square-chat', './wellbeing-reminder'].includes(name)) deps[name] = await load(name.slice(2));
   }
   const exports = {}; const mod = { exports };
   new Function('exports', 'require', 'module', js)(exports, name => {
@@ -35,6 +35,7 @@ async function load(rel) {
     if (name === './game-viewport') return { __esModule: true, default: () => null };
     if (name === './game-timer') return { GameTimer: () => null };
     if (name === './square-chat') return { SquareChat: () => null };
+    if (name === './wellbeing-reminder') return { WellbeingReminder: () => null, WellbeingSettings: () => null }; // #1584: flag-gated card; pinned in wellbeing-reminders-1584
     if (name === '@phosphor-icons/react') return new Proxy({}, { get: () => () => null });
     if (name === '@clerk/nextjs') return { useClerk: () => ({ mountUserButton() {}, unmountUserButton() {} }) };
     if (name === '@/lib/land-copy') return landCopy;
