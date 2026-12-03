@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { nationMark } from '../lib/nation-themes';
-import type { OwnershipMap } from '../lib/map-ownership';
+import { ownershipStatusLegend, ownershipStatusMarks, type OwnershipMap } from '../lib/map-ownership';
 import { bandMark, NO_DATA, unpublishedLabel, type UnrestMap } from '../lib/map-unrest';
 import { resourceIcon, resourceName, type ResourceMap } from '../lib/map-resources';
 import type { ArmyPosition } from '../lib/army-map';
@@ -88,7 +88,7 @@ export function MapOverlays({ lowGraphics = false, mapLayer = true, armies = fal
           {id === 'unrest' && unrest ? <ul className="map-ownership-key">{unrest.nations.map(({ nationId, unrest: score, band }) => <li key={nationId}><span aria-hidden="true">{bandMark(band).symbol}</span> {nationMark(nationId)?.name ?? nationId}: {band} ({score})</li>)}
             {unrest.unpublished.map(id => <li key={id}>{unpublishedLabel(nationMark(id)?.name ?? id)}</li>)}<li>{NO_DATA}</li></ul> : null}
           {id === 'resources' && resources ? <ul className="map-ownership-key">{resources.totals.map(({ resource, squares }) => <li key={resource}><span aria-hidden="true" className={rareMarker && resourceIcon(resource).rare ? 'map-rare-key' : undefined}>{resourceIcon(resource).symbol}</span> {resourceName(resource)}{resourceIcon(resource).rare ? ' (rare)' : ''}: {squares} {squares === 1 ? 'square' : 'squares'}</li>)}</ul>
-            : id === 'ownership' && ownership ? <ul className="map-ownership-key">{ownership.totals.map(({ nationId, squares }) => { const mark = nationMark(nationId); return <li key={nationId}><span aria-hidden="true" style={{ color: mark?.accent }}>{mark?.symbol ?? '■'}</span> {mark?.name ?? nationId}: {squares} {squares === 1 ? 'square' : 'squares'}</li>; })}</ul>
+            : id === 'ownership' && ownership ? <ul className="map-ownership-key">{ownership.totals.map(({ nationId, squares }) => { const mark = nationMark(nationId); return <li key={nationId}><span aria-hidden="true" style={{ color: mark?.accent }}>{mark?.symbol ?? '■'}</span> {mark?.name ?? nationId}: {squares} {squares === 1 ? 'square' : 'squares'}</li>; })}{ownershipStatusLegend(ownership.contested, ownership.occupied).map(key => <li key={key.status}><span aria-hidden="true">{key.mark}</span> {key.label}</li>)}</ul>
             : id === 'armies' && units ? null : <span>{id === 'armies' ? 'Loading army positions.' : id === 'ownership' ? 'Loading owners.' : id === 'resources' ? 'Loading resources.' : id === 'unrest' && !unrest ? 'Loading unrest.' : LEGEND_TEXT[id]}</span>}
         </section>)}
       </div>}
@@ -109,11 +109,13 @@ export function MapOverlays({ lowGraphics = false, mapLayer = true, armies = fal
   </div>;
 }
 
-/** Owned squares, each its nation's symbol (not color alone), tinted unless graphics are low. GameViewport places every cell on its globe square each frame
- *  (projectOwnershipCells); until then they stay hidden. Decorative; the legend carries the text. */
+/** Owned squares, each its nation's symbol (not color alone), tinted unless graphics are low. #1597: contested and occupied
+ *  squares from the same payload show their glyph and word (no extra tint, including low graphics). GameViewport places every
+ *  cell (projectOwnershipCells); until then they stay hidden. The legend repeats the words. */
 function OwnershipLayer({ map, lowGraphics }: { map: OwnershipMap; lowGraphics: boolean }) {
   return <div className="map-ownership" data-low-graphics={lowGraphics ? 'true' : undefined} data-width={map.width} data-height={map.height} aria-hidden="true">
     {map.cells.map(([x, y, nationId]) => { const mark = nationMark(nationId); return <span key={`${x},${y}`} hidden data-nation={nationId} data-x={x} data-y={y} style={{ color: mark?.accent, ...(lowGraphics ? {} : { backgroundColor: `${mark?.accent ?? '#888888'}55` }) }}>{mark?.symbol ?? '■'}</span>; })}
+    {ownershipStatusMarks(map.contested, map.occupied).map(m => <span key={`s${m.x},${m.y}`} hidden data-status={m.status} data-x={m.x} data-y={m.y}>{m.text}</span>)}
   </div>;
 }
 
