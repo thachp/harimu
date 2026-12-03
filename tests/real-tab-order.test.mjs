@@ -59,7 +59,7 @@ test('real Account, Work, Market and dock controls are tabbable in order and eac
     assert.deepEqual([...order].sort((a, b) => a - b), order, `tab order ${JSON.stringify(names)}`);
     for (const i of order) {
       const el = tabbable[i]; el.focus();
-      assert.equal(d.activeElement, el); assert.equal(el.matches(':focus-visible'), true, label(el));
+      assert.ok(d.activeElement === el); assert.equal(el.matches(':focus-visible'), true, label(el));
       assert.equal(window.getComputedStyle(el).outlineStyle, 'solid', label(el));
     }
   } finally { window.close(); }
