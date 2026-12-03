@@ -53,9 +53,26 @@ export const accountSuspendedUntil = (map: ReadonlyMap<string, readonly Suspensi
   (map.get(userId) ?? []).find(w => now >= w.from && now < w.to)?.to ?? null;
 
 export const suspensionGatedMethods: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
-/** True for a request the gate may refuse: a mutating method under /api/, except /api/auth/* and /api/world-id/*. */
-export const suspensionGates = (method: string, pathname: string): boolean =>
-  suspensionGatedMethods.has(method.toUpperCase()) && pathname.startsWith('/api/') && !/^\/api\/(auth|world-id)(\/|$)/.test(pathname);
+/** The path vinext routes on (QA1 on #1582): each segment percent-decoded on its own, / # ? and backslash re-escaped so they stay inside a segment, then dot segments
+ *  and empty segments resolved. null for a malformed escape (vinext answers 400; the gate treats it as gated). */
+export function routePathname(pathname: string): string | null {
+  const out: string[] = [];
+  for (const raw of pathname.split('/')) {
+    let segment: string;
+    try { segment = decodeURIComponent(raw).replace(/[/#?\\]/g, ch => encodeURIComponent(ch)); } catch { return null; }
+    if (segment === '' || segment === '.') continue;
+    if (segment === '..') out.pop(); else out.push(segment);
+  }
+  return `/${out.join('/')}`;
+}
+/** True for a request the gate may refuse: a mutating method whose raw OR decoded route path is under /api/ (a malformed escape counts as gated), except raw
+ *  /api/auth/* and /api/world-id/*. The exemption stays on the raw path: it is what the Better Auth and World ID branches in worker/entry.ts see. */
+export const suspensionGates = (method: string, pathname: string): boolean => {
+  if (!suspensionGatedMethods.has(method.toUpperCase())) return false;
+  if (/^\/api\/(auth|world-id)(\/|$)/.test(pathname)) return false;
+  const routed = routePathname(pathname);
+  return pathname.startsWith('/api/') || routed === null || routed.startsWith('/api/');
+};
 /** Parses the var once per request. null when it lists nobody (unset, "", blank, or malformed): the caller then makes no auth call. */
 export const activeSuspensions = (raw: unknown, warn?: (message: string) => void): ReadonlyMap<string, readonly SuspensionWindow[]> | null => {
   if (raw === undefined || raw === null || raw === '') return null;
