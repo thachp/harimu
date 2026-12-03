@@ -15,7 +15,7 @@ import {UnreadBadge} from './unread-badge'; // #682: 99+ cap
 import {NationalNewsControl} from './national-news';
 import {SquareChat} from './square-chat';
 import {DiplomaticHall} from './diplomatic-hall'; // #599
-import {hallOpenTo} from '../lib/diplomatic-hall';
+import {hallVisibleTo} from '../lib/diplomatic-hall';
 import {hallChrome} from '../lib/diplomatic-hall-copy';
 
 export function CivicInboxView({items,onNavigate,onRead}:{items:readonly InboxItem[];onNavigate:(view:SceneView)=>void;onRead:()=>void}){
@@ -24,7 +24,7 @@ export function CivicInboxView({items,onNavigate,onRead}:{items:readonly InboxIt
   {!items.length?<p>No recorded work, civic or ration-counter item needs your attention.</p>:<><button type="button" onClick={onRead}>Mark inbox read for this session</button><ul className="civic-inbox-items">{items.map(item=><li key={item.id}><h2>{item.title}</h2><p>{item.text}</p>{item.atLabel&&<span>{item.atLabel}: </span>}<time dateTime={new Date(item.at).toISOString()}>{formatTime(item.at)}</time><button type="button" onClick={()=>onNavigate(item.view)}>{item.view==='workplace'?'Open Work to check':item.view==='market'?'Open ration counter':'Read in Civic'}</button></li>)}</ul></>}
  </section>;
 }
-export function CitizenDock({diplomaticHall=false,kindleNewspapers=false,aurelleBroadsheets=false,nationId,cityId,cityVisible,session,configured,shifts,government,collectivePetitions,election,korund,onNavigate}:{diplomaticHall?:boolean;kindleNewspapers?:boolean;aurelleBroadsheets?:boolean;nationId:string|null;cityId?:string;cityVisible:boolean;session:'anonymous'|'loading'|'ready'|'error';configured:boolean;shifts:readonly WorkShift[];government:GovernmentSnapshot|null;collectivePetitions?:CollectivePetitions|null;election?:ElectionSnapshot|null;korund?:KorundPlan|null;onNavigate:(view:SceneView)=>void}){
+export function CitizenDock({diplomaticHall=false,kindleNewspapers=false,aurelleBroadsheets=false,nationId,cityId,cityVisible,session,configured,shifts,government,collectivePetitions,election,korund,radioTuned=false,onNavigate}:{diplomaticHall?:boolean;kindleNewspapers?:boolean;aurelleBroadsheets?:boolean;nationId:string|null;cityId?:string;cityVisible:boolean;session:'anonymous'|'loading'|'ready'|'error';configured:boolean;shifts:readonly WorkShift[];government:GovernmentSnapshot|null;collectivePetitions?:CollectivePetitions|null;election?:ElectionSnapshot|null;korund?:KorundPlan|null;radioTuned?:boolean;onNavigate:(view:SceneView)=>void}){
  const [tab,setTab]=useState<'chat'|'hall'|'inbox'|null>(null),[now,setNow]=useState(0),[readIds,setReadIds]=useState<string[]>([]),[header,setHeader]=useState<HTMLElement|null>(null);
  const launcher=useRef<HTMLElement|null>(null),topBar=topBarEmblemEnabled();
  useEffect(()=>{const frame=requestAnimationFrame(()=>setHeader(document.getElementById('game-notification-slot')));const tick=()=>setNow(Date.now());tick();const timer=setInterval(tick,1000);return()=>{cancelAnimationFrame(frame);clearInterval(timer);};},[]);
@@ -33,7 +33,7 @@ export function CitizenDock({diplomaticHall=false,kindleNewspapers=false,aurelle
  const read=()=>setReadIds(current=>markInboxRead(items,current));
  const open=(next:'chat'|'hall'|'inbox',element:HTMLElement)=>{launcher.current=element;if(next==='inbox')read();setTab(next);};
  const close=()=>{setTab(null);if(launcher.current?.isConnected)launcher.current.focus();};
- const hallTab=diplomaticHall&&enabled&&hallOpenTo(nationId); // #599: only while the flag is on, signed in and enrolled, and in a nation the hall is open to (never Korund)
+ const hallTab=diplomaticHall&&enabled&&hallVisibleTo(nationId,radioTuned); // #599: Kindle/Aurelle; #1598: Korund only while radio-tuned
  const blocked=!configured?'Local samples have no shared civic inbox. Use the connected preview with citizenship.':session==='loading'?'Loading your citizen before opening the civic inbox…':session==='error'?'Your citizen could not be loaded. Retry loading your citizen.':!enabled?'Sign in and choose citizenship to open your civic inbox.':null;
  return <>
   {header&&createPortal(<><button className={`game-notifications${topBar?' game-notifications-topbar':''}${topBar&&unread>0?' has-unread':''}`} type="button" aria-label={`Notifications, ${unread} unread`} aria-haspopup="dialog" aria-expanded={tab==='inbox'} title={`Open civic inbox · ${unread} unread this session`} onClick={event=>open('inbox',event.currentTarget)}><Bell size={16} aria-hidden="true"/>{(!topBar||unread>0)&&<UnreadBadge unread={unread}/>}</button>{topBar&&<span className="game-notifications-live" role="status">{unread>0?`${unread} unread ${unread===1?'notification':'notifications'}`:''}</span>}</>,header)}

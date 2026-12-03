@@ -8,6 +8,7 @@ import { harmonyEnabled, harmonyLine, readHarmonySignals, religiousHarmony, type
 import { festivalStance, holidayNationsOn } from '@/lib/festivals';
 import { acceptMission, answerMission, requestMission, setMissionaryMute } from '@/lib/missionary-actions'; // #225
 import { flagOn } from '@/lib/flag-pack.mjs'; // #988
+import { hiddenRadioEnabled } from '@/lib/korund-hidden-radio.ts'; // #1598
 
 export const dynamic = 'force-dynamic';
 const privateJson = (data: unknown, status = 200) => Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -23,7 +24,7 @@ export async function GET(request: Request) {
   const userId = await authenticatedUserId(request);
   if (!userId) return privateJson({ error: 'Sign in required.' }, 401);
   const db = await getDatabase(), now = Math.floor(Date.now() / 1000);
-  const faith = await readFaith(db, userId, now, faithEnabled(), favorDecayAt(now), { graySuspicion: graySuspicionOn() });
+  const faith = await readFaith(db, userId, now, faithEnabled(), favorDecayAt(now), { graySuspicion: graySuspicionOn(), radioListens: hiddenRadioEnabled(env) });
   // #842: the nation's Religious Harmony line (Korund: band only). Flag off: no extra reads and no harmony key.
   const nation = faith.nationId as HarmonyNation | null;
   if (!harmonyEnabled(env) || !nation || !['kindle', 'korund', 'aurelle'].includes(nation)) return privateJson(faith);

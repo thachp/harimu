@@ -19,12 +19,13 @@ export function HallPostRow({ post, onRemove, formatTime, disabled }: { post: Ha
 
 export function DiplomaticHall() {
   const formatTime = useDisplayTimestamp();
-  const [posts, setPosts] = useState<HallPost[] | null>(null), [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false);
+  const [posts, setPosts] = useState<HallPost[] | null>(null), [text, setText] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [compose, setCompose] = useState(true);
   const intent = useRef<{ id: string; text: string } | null>(null), busyRef = useRef(false);
   const call = useCallback(async (init?: RequestInit) => {
     const response = await fetch('/api/diplomatic-hall', { cache: 'no-store', ...init });
-    const data = await response.json() as { messages?: HallPost[]; error?: string; reason?: string };
+    const data = await response.json() as { messages?: HallPost[]; compose?: boolean; error?: string; reason?: string };
     if (!response.ok) throw new Error(hallRefusalFor(data.reason as HallRefusalKey)?.line.text.replace('{max}', '280') ?? data.error ?? 'The Diplomatic Hall could not be loaded.');
+    setCompose(data.compose !== false);
     return data.messages ?? [];
   }, []);
   useEffect(() => {
@@ -43,10 +44,10 @@ export function DiplomaticHall() {
   return <section className="square-chat" aria-labelledby="diplomatic-hall-title"><h3 id="diplomatic-hall-title">{hallChrome.headerTitle}</h3><p>{hallExplainer.line.text} {hallExplainer.nationNote.text}</p>
     <ol aria-label="Recent Diplomatic Hall posts">{posts?.map(post => <HallPostRow key={post.id} post={post} formatTime={formatTime} disabled={busy} onRemove={id => void send({ action: 'delete', id })} />)}</ol>
     {posts && !posts.length && <p>{hallChrome.emptyState.text}</p>}
-    <form onSubmit={e => { e.preventDefault(); if (canSend) submit(); }}>
+    {compose ? <form onSubmit={e => { e.preventDefault(); if (canSend) submit(); }}>
       <label>{hallComposer.placeholder}<textarea value={text} maxLength={280} onChange={e => setText(e.target.value)} placeholder={hallComposer.placeholder} /></label>
       <button type="submit" disabled={!canSend}>{busy ? 'Posting…' : hallComposer.sendButton}</button>
-    </form>
+    </form> : null}
     {error && <p role="alert">{error}</p>}
   </section>;
 }

@@ -6,6 +6,8 @@ import type { GameDatabase } from './database-contract';
 /** The nations whose citizens may read and post. Korund citizens cannot see the global channel (docs §18.1); the hidden radio item and trade-delegate exceptions are out of scope. */
 export const hallNations = ['kindle', 'aurelle'] as const;
 export const hallOpenTo = (nationId: string | null | undefined): boolean => typeof nationId === 'string' && (hallNations as readonly string[]).includes(nationId);
+/** #1598: Korund may see the hall tab after a hidden-radio listen. hallOpenTo stays the write gate. Pure and client-safe. */
+export const hallVisibleTo = (nationId: string | null | undefined, radioTuned = false): boolean => hallOpenTo(nationId) || (nationId === 'korund' && radioTuned === true);
 export const hallExpirySeconds = 604800;
 export const hallMessageMax = 280;
 export const hallRead = 50;
