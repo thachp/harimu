@@ -17,13 +17,13 @@ test('every nation has a kit, the ten are distinct, and an unknown id is Kindle'
   const close = stepWalk(0, 0, 0, 1, 0, [{ x: 0, z: 0 }]), far = stepWalk(0, 0, 0, 1, 0, [{ x: 0, z: 0 }], 2.5); assert.ok(Math.hypot(far.x, far.z) > Math.hypot(close.x, close.z));
   assert.ok(housePlot({ x: 2, z: 4 }, placeKit('ilmar')).sphere); assert.equal(housePlot({ x: 8, z: 0 }, placeKit('veldwood')).x, 8 * placeKit('veldwood').spacing);
 });
-test('flag is index 77, pack length 79, and on only for the exact string "true"', async () => {
+test('flag is index 77, pack length 80, and on only for the exact string "true"', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(placeKitsEnabled(value), false, String(value));
   assert.equal(placeKitsEnabled('true'), true);
   const previous = process.env[key];
   try { delete process.env[key]; assert.equal(placeKitsEnabled(), false); process.env[key] = 'true'; assert.equal(placeKitsEnabled(), true); process.env[key] = 'TRUE'; assert.equal(placeKitsEnabled(), false); }
   finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(77), key, 'index 77'); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(76), 'NEXT_PUBLIC_HARIMU_NATION_CITIES_3D');
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 80); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(77), key, 'index 77'); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(76), 'NEXT_PUBLIC_HARIMU_NATION_CITIES_3D');
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_BETTER_AUTH_ENABLED'), 81); assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_WORLD_ID_ENABLED'), 82);
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-1), 'HARIMU_WAR_EVACUATION_ENABLED'); assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-2), 'HARIMU_VARKAND_NATIONAL_SERVICE_ENABLED');
   const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));

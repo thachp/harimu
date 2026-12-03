@@ -5,7 +5,7 @@ import { kitSignature, placeNationIds } from '../lib/place-kits.ts';
 import { CITY_KITS_FLAG, cityDriveKit, cityFootprintScale, cityKitsEnabled, cityNearPose, driveStep } from '../lib/city-drive.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), key = CITY_KITS_FLAG;
 const block = { w: 1.2, d: 1.2, h: 2 }, old = { wall: { sx: 1.2, sy: 2, sz: 1.2, y: 1 }, roof: { sx: 1.2 * 1.12, sy: 0.36, sz: 1.2 * 1.12, y: 2.2 }, sphere: false, cap: null };
-test('flag is index 78 via indexOf, pack length 79, and on only for the exact string "true"', async () => {
+test('flag is index 78 via indexOf, pack length 80, and on only for the exact string "true"', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(cityKitsEnabled(value), false, String(value));
   assert.equal(cityKitsEnabled('true'), true);
   const previous = process.env[key];
@@ -23,7 +23,7 @@ test('flag is index 78 via indexOf, pack length 79, and on only for the exact st
     assert.ok(cityNearPose(block, cityDriveKit('varkand')).wall.sx < block.w * cityDriveKit('varkand').width); assert.ok(cityNearPose(block, cityDriveKit('meridian')).wall.sx < block.w * cityDriveKit('meridian').width);
     process.env[key] = 'TRUE'; assert.equal(cityDriveKit('kindle'), null); assert.deepEqual(cityNearPose(block, null), old);
   } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 78); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_PLACE_KITS'), 77);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 78); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 80); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_PLACE_KITS'), 77);
   const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));
   assert.equal(preview.vars[key], undefined); assert.equal(prod.vars[key], undefined); assert.equal(preview.vars.HARIMU_UI_PACK[key], 'true'); assert.equal(prod.vars.HARIMU_UI_PACK[key], 'false');
   assert.match(await read('lib/city-drive.ts'), /try \{ return process\.env\.NEXT_PUBLIC_HARIMU_CITY_KITS/); assert.match(await read('lib/city-drive.ts'), /cityKitsEnabled\(\) \? placeKit/);
