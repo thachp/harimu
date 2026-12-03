@@ -5,6 +5,7 @@ import { claimant, claimants, pledgeThreshold, risingConfig, risingReady, rising
 import { greatLord } from './aurelle-coup-rules';
 import { pledgeToasts, risingStage, type RisingStage } from './claimant-copy';
 export * from './aurelle-rising-rules';
+import { aurelleVoidedPledgeIds, aurelleVoidPledgeRefusal, aurelleVoidPledgeError, pledgeCountsSqlWithout } from './aurelle-void-pledges'; // #1601
 
 /** Fill Content #269 placeholders ({claimant}, {house}, {motto}) from the claimant persona. */
 export const fillClaimantCopy = (text: string, c: { name: string; house: string; motto: string }) =>
@@ -45,7 +46,7 @@ export const aurelleRisingSchemas = [aurellePledgeSchema, aurelleRisingSchema, .
 
 const weeklySql = `SELECT COUNT(*) AS n FROM civic_human_activity a JOIN citizens c ON c.clerk_user_id = a.clerk_user_id
   WHERE c.nation_id = 'aurelle' AND a.policy = 'tier1-human-v1' AND a.last_seen >= ? AND a.last_seen <= ?`;
-const pledgeCountsSql = `SELECT p.claimant_id, COUNT(*) AS n FROM aurelle_pledges p JOIN citizens c ON c.clerk_user_id = p.clerk_user_id
+export const pledgeCountsSql = `SELECT p.claimant_id, COUNT(*) AS n FROM aurelle_pledges p JOIN citizens c ON c.clerk_user_id = p.clerk_user_id
   WHERE c.nation_id = 'aurelle' AND p.policy = 'tier1-human-v1' GROUP BY p.claimant_id`;
 
 export type Crown = { claimantId: string; name: string; house: string; motto: string; color: string; crownedAt: number; how: 'rising' | 'coup' } | null;
@@ -68,8 +69,9 @@ export async function aurelleScores(db: GameDatabase) {
     .all<{ scheduled_at: number; unrest: number; stability: number }>().catch(tolerate(isMissingRelation, { results: [] as { scheduled_at: number; unrest: number; stability: number }[] }));
   return rows.results.map(r => ({ scheduledAt: Number(r.scheduled_at), unrest: Number(r.unrest), stability: Number(r.stability) }));
 }
-async function counts(db: GameDatabase) {
-  const rows = (await db.prepare(pledgeCountsSql).all<{ claimant_id: ClaimantId; n: number }>()).results;
+async function counts(db: GameDatabase, voided: readonly string[] = []) { // #1601: listed ids are left out; none listed = today's query
+  const statement = db.prepare(pledgeCountsSqlWithout(pledgeCountsSql, voided));
+  const rows = (await (voided.length ? statement.bind(...voided) : statement).all<{ claimant_id: ClaimantId; n: number }>()).results;
   return new Map(rows.map(r => [r.claimant_id, Number(r.n)]));
 }
 export const weeklyAurelleHumans = async (db: GameDatabase, now: number) =>
@@ -97,11 +99,12 @@ const risingView = (r: { id: string; claimant_id: ClaimantId; opened_at: number;
 };
 
 /** Read-only (GETs). `eligibility` is the caller's server-side Tier-1 check; nation is read from the citizen row. */
-export async function readAurelleRising(db: GameDatabase, userId: string | null, now: number, eligibility: { tier1: boolean; reason: string }, enabled: boolean): Promise<AurelleRisingState> {
+export async function readAurelleRising(db: GameDatabase, userId: string | null, now: number, eligibility: { tier1: boolean; reason: string }, enabled: boolean, voidRaw?: unknown): Promise<AurelleRisingState> {
+  const voided = aurelleVoidedPledgeIds(voidRaw);
   const [citizen, mine, byClaimant, weekly, scores, crown, latest] = await Promise.all([
     userId ? db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id = ?').bind(userId).first<{ nation_id: string }>() : null,
     userId ? db.prepare('SELECT claimant_id, pledged_at FROM aurelle_pledges WHERE clerk_user_id = ?').bind(userId).first<{ claimant_id: ClaimantId; pledged_at: number }>() : null,
-    counts(db), weeklyAurelleHumans(db, now), aurelleScores(db), readCrown(db),
+    counts(db, voided), weeklyAurelleHumans(db, now), aurelleScores(db), readCrown(db),
     db.prepare('SELECT id, claimant_id, opened_at, closes_at, resolved_at, outcome FROM aurelle_risings ORDER BY opened_at DESC, id DESC LIMIT 1')
       .first<{ id: string; claimant_id: ClaimantId; opened_at: number; closes_at: number; resolved_at: number | null; outcome: 'succeeded' | 'failed' | null }>(),
   ]);
@@ -110,6 +113,7 @@ export async function readAurelleRising(db: GameDatabase, userId: string | null,
     : !userId ? 'Sign in as an Aurelle citizen to pledge.'
     : citizen?.nation_id !== 'aurelle' ? 'Only citizens of Aurelle can pledge to an Aurelle claimant.'
     : !eligibility.tier1 ? `Only Tier-1 verified citizens can pledge. ${eligibility.reason}`
+    : voided.includes(userId) ? aurelleVoidPledgeError
     : mine && now < changeableAt ? pledgeToasts.cooldown.text
     : null;
   return {
@@ -130,9 +134,11 @@ export const pledgeSql = `INSERT INTO aurelle_pledges (clerk_user_id, claimant_i
   WHERE aurelle_pledges.claimant_id != excluded.claimant_id AND aurelle_pledges.pledged_at <= excluded.pledged_at - ${risingConfig.pledgeChangeSeconds}`;
 
 /** Caller has already verified Tier 1 with fresh trusted evidence (never from request data). */
-export async function pledge(db: GameDatabase, userId: string, command: { requestId: string; claimantId: ClaimantId }, now: number): Promise<{ status: number; error?: string; replayed?: boolean }> {
+export async function pledge(db: GameDatabase, userId: string, command: { requestId: string; claimantId: ClaimantId }, now: number, voidRaw?: unknown): Promise<{ status: number; error?: string; reason?: string; replayed?: boolean }> {
   const prior = await db.prepare('SELECT clerk_user_id, claimant_id FROM aurelle_pledges WHERE request_id = ?').bind(command.requestId).first<{ clerk_user_id: string; claimant_id: string }>();
   if (prior) return prior.clerk_user_id === userId && prior.claimant_id === command.claimantId ? { status: 200, replayed: true } : { status: 409, error: 'Request identifier already used for another intent.' };
+  const voidedPledge = aurelleVoidPledgeRefusal(voidRaw, userId); // #1601: after the replay check, before any write
+  if (voidedPledge) return { status: 403, ...voidedPledge };
   const citizen = await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id = ?').bind(userId).first<{ nation_id: string }>();
   if (citizen?.nation_id !== 'aurelle') return { status: 403, error: 'Only citizens of Aurelle can pledge to an Aurelle claimant.' };
   const crown = await readCrown(db);
@@ -156,14 +162,15 @@ const gazette = (headline: string, detail: string) => `INSERT INTO world_events 
  * claimant's Tier-1 pledges reach 15% of weekly-active Tier-1 Aurelle humans and Unrest has stayed ≥ 60 for 48 real hours.
  * Each step is one batch whose row write and Court Gazette entry share a guard, so a retry or a racing request adds nothing.
  */
-export async function runAurelleRising(db: GameDatabase, now: number) {
+export async function runAurelleRising(db: GameDatabase, now: number, voidRaw?: unknown) {
+  const voided = aurelleVoidedPledgeIds(voidRaw); // #1601
   // #679: every read below is read-only and independent of the others, so they start together (one round trip instead of about six in a row).
   // A read whose branch is not taken is never awaited, so its rejection is parked (no unhandled rejection); a branch that uses it still rethrows as before.
   // While a Rising is open, only the open row, scores, counts and weekly reads are used: up to 3 reads (coup window, last resolution, crown) run unused.
   // That is the cost of one round trip instead of about six; they are read-only.
   const openRead = db.prepare('SELECT id, claimant_id, closes_at FROM aurelle_risings WHERE resolved_at IS NULL ORDER BY opened_at LIMIT 1')
     .first<{ id: string; claimant_id: ClaimantId; closes_at: number }>();
-  const scoresRead = parked(aurelleScores(db)), countsRead = parked(counts(db)), weeklyRead = parked(weeklyAurelleHumans(db, now));
+  const scoresRead = parked(aurelleScores(db)), countsRead = parked(counts(db, voided)), weeklyRead = parked(weeklyAurelleHumans(db, now));
   const coupRead = parked(db.prepare(coupWindowOpenSql).first().catch(tolerate(isMissingRelation, null)));
   const lastRead = parked(db.prepare('SELECT MAX(resolved_at) AS t FROM aurelle_risings').first<{ t: number | null }>()), crownRead = parked(readCrown(db));
   const open = await openRead;
