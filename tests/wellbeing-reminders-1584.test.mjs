@@ -61,7 +61,12 @@ test('copy is reused as is: placeholders filled, bodies rotate', () => {
 const require = createRequire(import.meta.url), { renderToStaticMarkup } = require('react-dom/server');
 const component = async () => { const exports = {}; const mods = { '../lib/wellbeing-break-copy': copy, '../lib/wellbeing-reminders': rules };
   new Function('exports', 'require', ts.transpileModule(await read('app/wellbeing-reminder.tsx'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, esModuleInterop: true } }).outputText)(exports, name => mods[name] ?? require(name)); return exports; };
-const withFlag = (value, fn) => { const before = process.env[key]; if (value === undefined) delete process.env[key]; else process.env[key] = value; try { return fn(); } finally { if (before === undefined) delete process.env[key]; else process.env[key] = before; } };
+const withFlag = (value, fn) => {
+  const before = process.env[key]; if (value === undefined) delete process.env[key]; else process.env[key] = value;
+  const restore = () => { if (before === undefined) delete process.env[key]; else process.env[key] = before; };
+  try { const result = fn(); return result && typeof result.then === 'function' ? Promise.resolve(result).finally(restore) : (restore(), result); }
+  catch (err) { restore(); throw err; }
+};
 
 test('flag off renders nothing; flag on adds two optional selects defaulting to Off', async () => {
   const { WellbeingReminder, WellbeingSettings } = await component(), react = require('react');
@@ -83,4 +88,54 @@ test('wiring: one mount beside the settings control (outside the dialog), settin
   assert.match(card, /document\.visibilityState==='visible'/); assert.match(card, /localStorage\.setItem\(WELLBEING_KEY/); assert.match(card, /role="status"/);
   assert.doesNotMatch(card + await read('lib/wellbeing-reminders.ts'), /fetch\(|sendBeacon|XMLHttpRequest|\/api\//);
   assert.doesNotMatch(card, /streak|don't miss|hurry|last chance/i);
+});
+
+
+test('Keep playing dismisses the card; Take a break shows the reassurance and then dismisses', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval', 'Date'] });
+  const { Window } = await import('happy-dom');
+  const React = require('react'), { createRoot } = require('react-dom/client'), { act } = require('react');
+  const noon = new Date(2026, 11, 2, 12, 0, 0).getTime();
+  t.mock.timers.setTime(noon);
+  const record = JSON.stringify({ reminderMinutes: 30, limitMinutes: null, day: day(noon), todaySeconds: 0, sinceReminderSeconds: 30 * 60 - 15, limitShownDay: null });
+  const mount = async () => {
+    const w = new Window(); globalThis.window = w; globalThis.document = w.document; globalThis.localStorage = w.localStorage; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+    w.localStorage.setItem(rules.WELLBEING_KEY, record);
+    const { WellbeingReminder } = await component();
+    const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+    await act(async () => root.render(React.createElement(WellbeingReminder)));
+    return { el, root };
+  };
+  const click = async (el, label) => { const btn = [...el.querySelectorAll('button')].find(b => b.textContent === label); assert.ok(btn, label); await act(async () => btn.click()); };
+  await withFlag('true', async () => {
+    const a = await mount(); t.mock.timers.tick(15000); await act(async () => {});
+    assert.match(a.el.textContent, /Time for a break\?/); assert.match(a.el.textContent, /Keep playing/); assert.match(a.el.textContent, /Take a break/);
+    await click(a.el, 'Keep playing'); assert.equal(a.el.querySelector('.wellbeing-reminder'), null, 'Keep playing dismisses');
+    await act(async () => a.root.unmount());
+    const b = await mount(); t.mock.timers.tick(15000); await act(async () => {});
+    await click(b.el, 'Take a break');
+    assert.match(b.el.textContent, /without losing your identity/); assert.match(b.el.textContent, /does not punish you for being away/); assert.match(b.el.textContent, /Offline players are protected/);
+    await click(b.el, 'Keep playing'); assert.equal(b.el.querySelector('.wellbeing-reminder'), null, 'reassurance dismisses');
+    await act(async () => b.root.unmount());
+  });
+});
+
+test('throwing localStorage getItem and setItem falls back to Off and does not crash', async () => {
+  const { Window } = await import('happy-dom');
+  const React = require('react'), { createRoot } = require('react-dom/client'), { act } = require('react');
+  const w = new Window(); globalThis.window = w; globalThis.document = w.document; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+  const bag = new Map(); let getBoom = true, setBoom = true;
+  const storage = { getItem(name) { if (getBoom) throw new Error('get denied'); return bag.get(name) ?? null; }, setItem(name, value) { if (setBoom) throw new Error('set denied'); bag.set(name, String(value)); }, removeItem(name) { bag.delete(name); }, clear() { bag.clear(); } };
+  globalThis.localStorage = storage; Object.defineProperty(w, 'localStorage', { configurable: true, value: storage });
+  const { WellbeingSettings } = await component();
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  await withFlag('true', async () => {
+    await act(async () => root.render(React.createElement(WellbeingSettings)));
+    const selects = el.querySelectorAll('select'); assert.equal(selects.length, 2); assert.equal(selects[0].value, 'off'); assert.equal(selects[1].value, 'off');
+    getBoom = false;
+    await act(async () => { selects[0].value = '30'; selects[0].dispatchEvent(new w.Event('change', { bubbles: true })); });
+    assert.equal(el.querySelectorAll('select')[0].value, '30', 'the change applies in memory for this visit');
+    assert.equal(bag.size, 0, 'a throwing setItem stores nothing');
+  });
+  await act(async () => root.unmount());
 });

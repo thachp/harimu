@@ -1,7 +1,7 @@
 /** #1584: optional break reminder and personal daily time limit (docs Wellbeing "Time and wellbeing tools"; Decision 73). Opt-in, both Off by
  *  default. Browser-only: the record lives in localStorage under WELLBEING_KEY; nothing is sent to the server and no usage is collected. Only
  *  visible-tab time counts. The limit is soft: one notice per local day, never a block. Wording is the #537 copy module as is.
- *  NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS is a HARIMU_UI_PACK flag (UI_PACK slot 80, after #1583; dense index 79 until it lands). Only "true" enables it. */
+ *  NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS is a HARIMU_UI_PACK flag (dense index 79, pin by indexOf; becomes 80 after #1583 lands). Only "true" enables it. */
 export const WELLBEING_REMINDERS_FLAG = 'NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS';
 export function wellbeingRemindersFlag(): string | undefined { try { return process.env.NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS; } catch { return undefined; } }
 export function wellbeingRemindersEnabled(value: string | undefined = wellbeingRemindersFlag()): boolean { return value === 'true'; }
