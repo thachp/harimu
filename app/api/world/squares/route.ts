@@ -1,5 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { getDatabase } from '@/lib/db';
+import { battleTerrainEnabled, stagingDefenseAt } from '@/lib/army-battle'; // #1566
 import { foggedSquares } from '@/lib/korund-map-fog';
 import { readWorldSquares, mapWidth, mapHeight, acquisitionRules, zoneLabels } from '@/lib/map-zones';
 
@@ -11,6 +12,10 @@ export async function GET(request: Request) {
   const db = await getDatabase();
   const { squares, source } = await readWorldSquares(db);
   const view = await foggedSquares(request, squares, env, db);
-  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, squares: view.squares },
+  // #1566: when battle terrain (and army battles) are on, attach the same fortification + terrain points resolveBattle uses. Off: payload is byte-identical.
+  const payload = battleTerrainEnabled(env)
+    ? view.squares.map(s => { const d = stagingDefenseAt(s); return { ...s, terrainBonusPct: d.terrainBonusPct, fortificationBonusPct: d.fortificationBonusPct, defenseBonusPct: d.defenseBonusPct }; })
+    : view.squares;
+  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, squares: payload },
     { headers: { 'Cache-Control': view.private ? 'private, no-store' : publicCache } });
 }
