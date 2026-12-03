@@ -2,7 +2,7 @@ import type { GameDatabase } from './database-contract';
 import { isMissingRelation, tolerate } from './db-errors';
 import { kindleTreasuryBalanceSql } from './economy';
 import { parked } from './async-limits'; // #679
-import { charterMonthCap, charterYearCap, gameMonth, gameYearOfMonth, issuanceAmount, issuanceBpOk, priceIndex, reserveBoardPick, routeCapBp, sparkConfig, sparkRequestIdOk, type IssuanceRoute, type WeekSample } from './spark-supply-rules';
+import { charterMonthCap, charterYearCap, gameMonth, gameYearOfMonth, issuanceAmount, issuanceBpOk, priceIndex, reserveBoardPick, routeCapBp, sparkConfidence, sparkConfig, sparkRequestIdOk, type IssuanceRoute, type WeekSample } from './spark-supply-rules';
 export * from './spark-supply-rules';
 
 /** #431: Kindle Spark money supply and Price Index PoC behind HARIMU_SPARK_SUPPLY_ENABLED (default "false"). Canon and numbers: lib/spark-supply-rules.ts.
@@ -43,7 +43,7 @@ const publicIssuance = (row: Row): SparkIssuance => ({ id: row.id, gameMonth: Nu
 const fail = (status: 400 | 403 | 409, reason: string, error: string) => ({ ok: false as const, status, reason, error });
 
 /** What Kindle publishes (docs 12.6): read-only, derived. `lastIssuance` is the latest issuance row (the seed is not an issuance). */
-export type ReserveBoard = { moneySupplyMinor: number; lastIssuance: { gameMonth: number; route: IssuanceRoute; amountMinor: number; issuedAt: number } | null; priceIndex: number };
+export type ReserveBoard = { moneySupplyMinor: number; lastIssuance: { gameMonth: number; route: IssuanceRoute; amountMinor: number; issuedAt: number } | null; priceIndex: number; confidence?: number };
 
 async function worldEpoch(db: GameDatabase): Promise<number> {
   const clock = await db.prepare("SELECT epoch_seconds FROM world_clock WHERE id='main'").first<{ epoch_seconds: number }>().catch(tolerate(isMissingRelation, null));
@@ -69,7 +69,15 @@ async function ensureSeed(db: GameDatabase, month: number, now: number): Promise
 }
 
 /** Read-only. Flag off: the caller does not call this. A database without migration 0043, or before the first scheduled run, shows the live supply and the base index. */
-export async function readReserveBoard(db: GameDatabase, now: number): Promise<ReserveBoard> {
+export async function readReserveBoard(db: GameDatabase, now: number, options: { confidence?: boolean } = {}): Promise<ReserveBoard> {
+  return withSparkConfidence(await readBoard(db, now), !!options.confidence);
+}
+/** #1565: derived, only while HARIMU_SPARK_CONFIDENCE_ENABLED is on; no reading (a NaN or missing Price Index) adds no `confidence` key, so no row is shown. */
+export function withSparkConfidence(board: ReserveBoard, enabled: boolean): ReserveBoard {
+  const confidence = enabled ? sparkConfidence(board.priceIndex) : null;
+  return confidence === null ? board : { ...board, confidence };
+}
+async function readBoard(db: GameDatabase, now: number): Promise<ReserveBoard> {
   // #679: the reads that only matter once the seed exists start alongside the seed read (parked, so a database without the seed or migration 0043 leaves no
   // unhandled rejection; they are awaited only when the seed exists). Seeded: one round trip instead of two.
   const reads = parked(Promise.all([latestRow(db),
