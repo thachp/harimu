@@ -284,7 +284,9 @@
       // #1577: a Kindle buyer whose citizens.created_at is under 48 real hours old may spend at most 200.00 SPK per rolling 24 h on fixed-lot listing buys (docs §12.10 "Newcomer farming", §20 "Economy guards"); over the cap the buy is 409 newcomer_daily_cap. Off: fillListingSql and the player market read are unchanged and created_at is not read. GRAY 112.
       "HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED": "true",
       // #1565: Kindle Spark Currency Confidence (0-100), derived on read from the Price Index and shown as one extra Reserve Board line (docs 12.4; the curve and the bands are [ASSUMPTION], ARC ruling on #1565). Needs HARIMU_SPARK_SUPPLY_ENABLED. Off: the Reserve Board payload and card are unchanged. Read-only; the Stability feed is a separate follow-up.
-      "HARIMU_SPARK_CONFIDENCE_ENABLED": "true"
+      "HARIMU_SPARK_CONFIDENCE_ENABLED": "true",
+      // #1592: closed counted Assembly midterm publishes verified-human turnout on read (docs §9.5). Off: closed snapshots stay byte-identical and citizens are not scanned. GRAY 114; dense index is the next free slot at squash (112 on dev 83af2041). #1590 takes GRAY 113 first if it merges first. indexOf only.
+      "HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",
