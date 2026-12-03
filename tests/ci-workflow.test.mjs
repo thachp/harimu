@@ -26,11 +26,11 @@ test('required check rejects failed, cancelled, skipped and absent prerequisite 
   }
 });
 
-test('CI retains all validations and uses both native Node shards without fail-fast', () => {
+test('CI retains all validations and uses three native Node shards without fail-fast', () => {
   assert.match(workflow, /fail-fast: false/);
-  assert.match(workflow, /max-parallel: 2/);
-  assert.match(workflow, /shard: \[1, 2\]/);
-  assert.match(workflow, /node --experimental-strip-types --test --test-shard=\$\{\{ matrix\.shard \}\}\/2 tests\/\*\.test\.mjs/);
+  assert.match(workflow, /max-parallel: 3/);
+  assert.match(workflow, /shard: \[1, 2, 3\]/);
+  assert.match(workflow, /node --experimental-strip-types --test --test-shard=\$\{\{ matrix\.shard \}\}\/3 tests\/\*\.test\.mjs/);
   // #949: caps sit above the slow shards. 20/30 min was cancelling suites that were passing.
   // #1061: 45 min cancelled Postgres shards that were still passing (run 40962877232).
   // 60 min cancelled Postgres 3/4 on cac08ade (run 46894589309 attempt 1) and 27b8ba53.
