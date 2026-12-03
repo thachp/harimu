@@ -55,6 +55,7 @@ export function KorundPlanPanel({ plan, scene, capacity, pending, uncertain, loc
       {plan.quota && <QuotaBar quota={plan.quota} medals={plan.medals} standing={plan.planStanding} />}
       {plan.productionDrive ? <section className="korund-production-drive" aria-label={plan.productionDrive.title}><p>{plan.productionDrive.title}</p><p>{plan.productionDrive.text}</p></section> : null}
       {plan.planDay ? <section className="korund-plan-day" aria-label={plan.planDay.title}><p>{plan.planDay.title}</p><p>{plan.planDay.text}</p></section> : null}
+      {plan.peoplesCongress ? <section className="korund-peoples-congress" aria-label={plan.peoplesCongress.title}><p>{plan.peoplesCongress.title}</p><p>{plan.peoplesCongress.text}</p></section> : null}
       {plan.shortfall && <section className="korund-shortfall" aria-label="Plan inspection"><p role="status">{korundShortfallCopy.notice(plan.shortfall.workUnit, plan.shortfall.percent)}</p><p>{korundShortfallCopy.ledger}</p><p><small>City feed: {plan.shortfall.press}</small></p></section>}
       {plan.bureau ? <LaborBureau bureau={plan.bureau} pending={pending} uncertain={uncertain} formatTime={formatTime} onCommand={onCommand} /> : null}
       <p>One assigned shift at a time.{plan.bureau ? ' Bureau placement is recorded; shift pay is unchanged.' : plan.productionDrive ? '' : ' Job preferences, reassignment and production-drive progression are planned.'}</p>
