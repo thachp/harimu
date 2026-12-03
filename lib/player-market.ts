@@ -2,13 +2,14 @@ import type {GameDatabase} from './database-contract';
 import { recordPlayerFill } from './spark-origin.ts'; // #465
 import { flagOn } from './flag-pack.mjs';
 import { orderBookCityId } from './order-book-rules.ts'; // #1428 uses the #1404 venue rule
+import { newcomerCapBinds, newcomerCapClause, newcomerCapCopy, newcomerCapFlagOn, newcomerCapReason, newcomerRemaining, newcomerRemainingSql, windowStart } from './newcomer-transfer-cap.ts'; // #1577
 export type PlayerCommand = {
   action: 'create-listing' | 'buy-listing' | 'cancel-listing'; requestId: string;
   item?: string; quantity?: number; unitMinor?: number; listingId?: string;
 };
 export type PlayerLot = { id: string; item: string; quantity: number; unitMinor: number;
   mine: boolean; status: 'open' | 'sold' | 'cancelled'; createdAt: string };
-export type PlayerMarketState = { available: boolean; listings: PlayerLot[] };
+export type PlayerMarketState = { available: boolean; listings: PlayerLot[]; newcomerCap?: { remainingMinor: number } }; // #1577: young buyer, flag on only
 export const listingSchema = `CREATE TABLE IF NOT EXISTS player_listings (
   id TEXT PRIMARY KEY, seller_id TEXT NOT NULL REFERENCES citizens(clerk_user_id),
   item TEXT NOT NULL CHECK(item IN ('food','materials','knowledge')),
@@ -93,7 +94,9 @@ export async function executePlayerCommand(db: GameDatabase, userId: string, com
     await db.prepare(createListingSql).bind(command.requestId, command.item, command.quantity, command.unitMinor, now, venue,
       userId, command.item, command.quantity, command.requestId).run();
   } else if (command.action === 'buy-listing') {
-    const fill = db.prepare(fillListingSql).bind(command.requestId, now, userId, command.listingId, venue, command.requestId);
+    // #1577: with the newcomer cap on, one extra AND on the same guarded INSERT (no read-then-write). Off: the SQL and binds are unchanged.
+    const capped = newcomerCapFlagOn(options.env), binds = [command.requestId, now, userId, command.listingId, venue, command.requestId];
+    const fill = capped ? db.prepare(fillListingSql + newcomerCapClause).bind(...binds, ...newcomerCapBinds(now)) : db.prepare(fillListingSql).bind(...binds);
     // #844 follow-up: with the sales tax on, the route passes lib/kindle-sales-tax playerFillSalesTaxSql (kept out of this file so it has no runtime import);
     // the guarded tax INSERT rides in the same batch (no row unless the fill landed). Off: the single run, unchanged.
     if (options.salesTaxSql) await db.batch([fill, db.prepare(options.salesTaxSql).bind(command.requestId)]); else await fill.run();
@@ -101,6 +104,10 @@ export async function executePlayerCommand(db: GameDatabase, userId: string, com
     await db.prepare(cancelListingSql).bind(command.requestId, now, command.listingId, userId, command.requestId).run();
   }
   const done = await find();
+  // #1577: name the cap only when the same fill without it would have landed (the SELECT half of fillListingSql, same binds).
+  if (!matches(done) && command.action === 'buy-listing' && newcomerCapFlagOn(options.env)
+    && await db.prepare(fillListingSql.slice(fillListingSql.indexOf('SELECT'))).bind(command.requestId, now, userId, command.listingId, venue, command.requestId).first())
+    return { status: 409, reason: newcomerCapReason, error: newcomerCapCopy.text };
   if (!matches(done)) return { status: 409, error: command.action === 'create-listing'
     ? 'Listing refused: check available goods, quantity, price, Kindle citizenship and the five-listing limit.'
     : 'Listing unavailable, already closed, insufficient funds, or ownership/citizenship does not permit this action.' };
@@ -125,5 +132,10 @@ export async function readPlayerMarket(db: GameDatabase, userId: string, env?: u
   const serialize = (r: Row, owned: boolean): PlayerLot => ({ id: r.id, item: r.item, quantity: r.quantity,
     unitMinor: r.unit_minor, createdAt: new Date(r.created_at * 1000).toISOString(), status: r.status, mine: owned });
   const available=citizen?.nation_id === 'kindle';
-  return { available, listings: [...mine.results.map((r) => serialize(r, true)), ...(available ? others.results.map((r) => serialize(r, false)) : [])] };
+  let newcomerCap: { remainingMinor: number } | null = null; // #1577: read only with the flag on
+  if (available && newcomerCapFlagOn(env)) {
+    const now = Math.floor(Date.now() / 1000), remaining = newcomerRemaining(await db.prepare(newcomerRemainingSql).bind(windowStart(now), userId).first<{ created_at: string | null; spent: number }>(), now);
+    if (remaining !== null) newcomerCap = { remainingMinor: remaining };
+  }
+  return { available, ...(newcomerCap ? { newcomerCap } : {}), listings: [...mine.results.map((r) => serialize(r, true)), ...(available ? others.results.map((r) => serialize(r, false)) : [])] };
 }
