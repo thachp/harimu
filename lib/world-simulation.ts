@@ -141,7 +141,7 @@ export async function runWorldChains(chains: WorldRunner[][]): Promise<void> {
 }
 
 /** Request-driven bounded catch-up, not an always-on scheduler. Transactions own transfers. */
-export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()/1000), options: { atlasEnv?: unknown; armyBattles?: boolean; battleTerrain?: boolean; battleFrontierCapture?: boolean; winterMarch?: boolean; religiousHarmony?: boolean; reserve?: boolean; npcSupply?: boolean; aurelleRising?: boolean; aurelleCoup?: boolean; favorDecay?: boolean; kindleAssembly?: AssemblyTickConfig | null; voteBuyingWatch?: boolean; riskScoring?: boolean; dormancy?: boolean; primaries?: { scope: PrimaryScope; openAt: number | null } | null; korundPresidium?: boolean; faithFestivals?: boolean; diplomacy?: boolean; napReputationGate?: boolean; embargo?: boolean; targetedSanctions?: boolean; war?: boolean; warAssembly?: boolean; warEndings?: boolean; peaceRevert?: boolean; warLimits?: boolean; warWeariness?: boolean; warWearinessLosses?: boolean; foundingPeriod?: boolean } = {}): Promise<SimulationState> {
+export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()/1000), options: { atlasEnv?: unknown; armyBattles?: boolean; battleTerrain?: boolean; battleFrontierCapture?: boolean; winterMarch?: boolean; religiousHarmony?: boolean; reserve?: boolean; reserveConfidence?: boolean; npcSupply?: boolean; aurelleRising?: boolean; aurelleCoup?: boolean; favorDecay?: boolean; kindleAssembly?: AssemblyTickConfig | null; voteBuyingWatch?: boolean; riskScoring?: boolean; dormancy?: boolean; primaries?: { scope: PrimaryScope; openAt: number | null } | null; korundPresidium?: boolean; faithFestivals?: boolean; diplomacy?: boolean; napReputationGate?: boolean; embargo?: boolean; targetedSanctions?: boolean; war?: boolean; warAssembly?: boolean; warEndings?: boolean; peaceRevert?: boolean; warLimits?: boolean; warWeariness?: boolean; warWearinessLosses?: boolean; foundingPeriod?: boolean } = {}): Promise<SimulationState> {
   if (!Number.isSafeInteger(now) || now<0) throw new Error('Invalid authoritative world time.');
   // #221: due preview elections close and record their count on the tick, so GET /api/election never writes.
   await Promise.all([db, accountElectionDatabase(db)].map(electionDb => finalizeDueElection(electionDb, now).catch(error => { console.warn('[world] due election finalize failed', error instanceof Error ? error.name : 'unknown'); }))); // #668: the two ballots are separate rows, so they close concurrently
@@ -224,14 +224,14 @@ export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()
   // preview flags on waited for all of them in a row (about 80 round trips, ~30 s on preview). Runners that touch separate state run as concurrent chains (see
   // worldRunnerChains); inside a chain the old order is kept. Every runner is idempotent per tick or time as before.
   await runWorldChains(worldRunnerChains(db, now, options));
-  return readWorldSimulation(db, now, { war: options.war, warAssembly: options.warAssembly, warEndings: options.warEndings, warWeariness: options.warWeariness, warWearinessLosses: options.warWearinessLosses, diplomacy: options.diplomacy, napReputationGate: options.napReputationGate, embargo: options.embargo, reserve: options.reserve, atlasEnv: options.atlasEnv });
+  return readWorldSimulation(db, now, { war: options.war, warAssembly: options.warAssembly, warEndings: options.warEndings, warWeariness: options.warWeariness, warWearinessLosses: options.warWearinessLosses, diplomacy: options.diplomacy, napReputationGate: options.napReputationGate, embargo: options.embargo, reserve: options.reserve, reserveConfidence: options.reserveConfidence, atlasEnv: options.atlasEnv });
 
 }
 
 /** #205: the same snapshot advanceWorld returns, computed without any write. Due-but-unprocessed ticks show as
  *  pendingTicks; the next write path (or GET /api/world) processes them. */
 /** #309: `war` (HARIMU_WAR_ENABLED) adds the derived war state; with it off nothing is queried or returned. */
-export async function readWorldSimulation(db: GameDatabase, now = Math.floor(Date.now()/1000), options: { atlasEnv?: unknown; war?: boolean; warAssembly?: boolean; warEndings?: boolean; warWeariness?: boolean; warWearinessLosses?: boolean; diplomacy?: boolean; napReputationGate?: boolean; embargo?: boolean; reserve?: boolean } = {}): Promise<SimulationState> {
+export async function readWorldSimulation(db: GameDatabase, now = Math.floor(Date.now()/1000), options: { atlasEnv?: unknown; war?: boolean; warAssembly?: boolean; warEndings?: boolean; warWeariness?: boolean; warWearinessLosses?: boolean; diplomacy?: boolean; napReputationGate?: boolean; embargo?: boolean; reserve?: boolean; reserveConfidence?: boolean } = {}): Promise<SimulationState> {
   if (!Number.isSafeInteger(now) || now<0) throw new Error('Invalid authoritative world time.');
   // #668: every read here is independent, so they share one round of round trips instead of queueing (the flag-gated war, treaty, embargo and reserve reads included).
   const none = Promise.resolve(undefined);
@@ -254,7 +254,7 @@ export async function readWorldSimulation(db: GameDatabase, now = Math.floor(Dat
     options.diplomacy ? readWorldReputation(db, now, { debasement: flagOn(options.atlasEnv, 'HARIMU_REPUTATION_DEBASEMENT_ENABLED') }) : none, // #1477/#1480/#1496: uncapped count and record, not the LIMIT 20 list
     options.diplomacy && options.napReputationGate ? readNapReputationRefusals(db) : none, // #1495: rejected NAPs with low_reputation; flag off omits the key
     options.embargo ? readEmbargoes(db) : none,
-    options.reserve ? readReserveBoard(db,now) : none,
+    options.reserve ? readReserveBoard(db,now,{confidence:options.reserveConfidence}) : none,
     options.war && options.warAssembly ? readWarProposals(db) : none, // #427: the Assembly's pending and recent votes, read-only
     options.war && options.warEndings ? readWarEndings(db) : none, // #427 slice 2: pending and recent endings, read-only
     atlasCancelsOn ? readVarkandAlert(db) : none, // #1239

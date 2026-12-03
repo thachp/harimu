@@ -13,7 +13,7 @@ import { expandFlagPacks, flagPackProblems, isFlagPackName } from '../lib/flag-p
 const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
 const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = readProductionConfigRaw();
 // Vars present in preview and deliberately absent in production.
-const previewOnlyVars = ['NEXT_PUBLIC_HARIMU_DEVELOPMENT_PREVIEW', 'HARIMU_POSTGRES_TEMPORARY_ADMIN_APPROVED', 'HARIMU_QA_TEST_CITIZENS', 'HARIMU_POSTGRES_JOURNAL_RETENTION_APPROVED', 'HARIMU_KINDLE_CYCLE_START_AT', 'HARIMU_CHAT_BAN', 'HARIMU_KINDLE_VOID_VOTES']; // #501c; #878: the cycle start is preview-only (unset in production: calendars held): no journal in production; #1517: chat bans are preview-only until ARC/Patrick add them to production (unset: bans nobody); #1532: vote voiding is preview-only (unset in production: voids nobody; the code default is empty)
+const previewOnlyVars = ['NEXT_PUBLIC_HARIMU_DEVELOPMENT_PREVIEW', 'HARIMU_POSTGRES_TEMPORARY_ADMIN_APPROVED', 'HARIMU_QA_TEST_CITIZENS', 'HARIMU_POSTGRES_JOURNAL_RETENTION_APPROVED', 'HARIMU_KINDLE_CYCLE_START_AT', 'HARIMU_CHAT_BAN', 'HARIMU_KINDLE_VOID_VOTES', 'HARIMU_ACCOUNT_SUSPENSION']; // #501c; #878: the cycle start is preview-only (unset in production: calendars held): no journal in production; #1517: chat bans are preview-only until ARC/Patrick add them to production (unset: bans nobody); #1532: vote voiding is preview-only (unset in production: voids nobody; the code default is empty); #1578: account suspension is preview-only too (unset in production: suspends nobody)
 // Top-level keys present in preview and deliberately absent in production (preview-only observability, Patrick approved via PM).
 const previewOnlyTopLevelKeys = ['d1_databases', 'observability'];
 // Vars production adds, with their required values.
@@ -196,6 +196,7 @@ const previewOnFlags = [
   'HARIMU_ACCOUNT_EXPORT_ENABLED', // #1538 packed in HARIMU_GRAY_PACK (GRAY 109 at index 108, after #1544). indexOf only; pack length is not pinned.
   'HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED', // #1577 packed in HARIMU_GRAY_PACK (GRAY 112, dense index assigned at squash). indexOf only.
   'HARIMU_KINDLE_VOTER_TENURE_ENABLED', // #1564 packed in HARIMU_GRAY_PACK (GRAY 110 at index 109, after #1538). indexOf only; pack length is not pinned.
+  'HARIMU_SPARK_CONFIDENCE_ENABLED', // #1565 packed in HARIMU_GRAY_PACK (GRAY 111 at dense index 111, after #1577). indexOf only; pack length is not pinned.
   'HARIMU_HOARVALE_AUTO_ASSENT_ENABLED', // #1134 packed in HARIMU_GRAY_PACK
   'HARIMU_KORUND_STATE_MEDIA_WRITERS_ENABLED', // #1469 packed in HARIMU_GRAY_PACK (index 94, GRAY 95)
   'HARIMU_DIPLOMACY_ENABLED',
