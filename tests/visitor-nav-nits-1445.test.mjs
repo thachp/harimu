@@ -127,7 +127,8 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
   const slice = countryCss.slice(countryCss.indexOf('#1445 slice 7'));
   assert.match(slice, /@media\(min-width:761px\)/);
   assert.match(slice, /--pin-edge:min\(calc\(56px \* var\(--text-scale, 1\)\), 15%\)/);
-  assert.match(slice, /min-height:0/);
+  assert.match(slice, /min-height:calc\(120px \* var\(--text-scale, 1\)\)/);
+  assert.doesNotMatch(slice, /min-height:0/);
   assert.match(slice, /--nation-clock-clear:calc\(14px \+ 8px \+ max\(32px, 14px \+ 1\.2 \* 12px \* var\(--text-scale, 1\)\)\)/);
   assert.match(slice, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
   assert.doesNotMatch(slice, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
@@ -145,8 +146,9 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
   const style = `*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,ui-sans-serif,system-ui,sans-serif}${shell}${concept}${zoom}${cities}${unwrap(countryCss)}${zones}`;
   const pins = [{ x: 50, y: 32, name: 'Forgehaven', status: 'Capital · Current · Home', capital: true }, { x: 26, y: 76, name: 'Tarrek Foundry', status: '' }, { x: 76, y: 76, name: 'Kolt Savanna', status: '' }];
   const pinHtml = pins.map(pin => `<button type="button" class="pin" style="left:clamp(calc(var(--pin-max) / 2), ${pin.x}%, calc(100% - var(--pin-max) / 2));top:clamp(var(--pin-edge, 0px), ${pin.y}%, calc(100% - var(--pin-edge, 0px)))">${pin.capital ? '<span class="capitalMarker"></span>' : ''}<span>${pin.name}</span><small>${pin.status}</small></button>`).join('');
-  const pillHtml = `<div class="nation-cities-live"><div class="nation-cities-pills">${pins.map(pin => `<button type="button" class="nation-city-pill" style="left:${pin.x}%;top:${pin.y}%"><span>${pin.name}</span></button>`).join('')}</div></div>`;
-  const pageHtml = (scale, { place = true, zonesOn = true, pills = false } = {}) => `<!doctype html><html style="--text-scale:${scale}"><head><style>${style}</style></head><body><main class="harimu-game game-mode-city has-inspector game-rail-on game-zoom-on game-zoom-country game-concept-chrome${place ? ' game-place-nav' : ''}${pills ? ' game-nation-cities-3d' : ''}" style="--text-scale:${scale}"><div class="game-stage game-country-stage"><div class="game-country-header"><nav class="game-zoom-path" aria-label="Zoom path"><a href="?view=world">World</a><span class="game-zoom-path-sep">&gt;</span><span aria-current="page">Kindle Republic</span></nav></div><section class="country bleed nation-map-bleed"><h2>Nation map</h2><p>Sample visit · no citizen changes. Free, instant travel within this nation · home city unchanged.</p><p>Current city: <strong>Forgehaven</strong> · Home city: <strong>Forgehaven</strong></p><div class="map nation-cities-map">${pills ? pillHtml : ''}<svg viewBox="0 0 100 100"></svg>${pinHtml}</div><small class="presence">Presence shows in your own nation</small><small class="lore">Static lore and illustrative geography · jobs and markets are shared. Presence is opt-in (90-second expiry, refreshed every 15 seconds, may include you).</small></section>${zonesOn ? '<section class="zones" aria-label="World map zones"><label class="toggle"><input type="checkbox" /> Zone overlay</label></section>' : ''}</div><div class="concept-clock"><button type="button" class="concept-clock-trigger">World preview</button></div></main></body></html>`;
+  const pillHtml = `<div class="nation-cities-live"><div class="nation-cities-view"><canvas class="nation-cities-canvas"></canvas></div><div class="nation-cities-pills">${pins.map(pin => `<button type="button" class="nation-city-pill" style="left:${pin.x}%;top:${pin.y}%"><span>${pin.name}</span></button>`).join('')}</div></div>`;
+  const destination = `<section class="destination" aria-label="Travel destination"><h3>Tarrek Foundry</h3><p>An industrial city of brick foundries near the eastern lava fields.</p><p>Travel confirmation: 0 cost · instant arrival · home city unchanged.</p><button type="button">Travel to Tarrek Foundry</button><button type="button">Cancel</button></section>`;
+  const pageHtml = (scale, { place = true, zonesOn = true, pills = false, open = false } = {}) => `<!doctype html><html style="--text-scale:${scale}"><head><style>${style}</style></head><body><main class="harimu-game game-mode-city has-inspector game-rail-on game-zoom-on game-zoom-country game-concept-chrome${place ? ' game-place-nav' : ''}${pills ? ' game-nation-cities-3d' : ''}" style="--text-scale:${scale}"><div class="game-stage game-country-stage"><div class="game-country-header"><nav class="game-zoom-path" aria-label="Zoom path"><a href="?view=world">World</a><span class="game-zoom-path-sep">&gt;</span><span aria-current="page">Kindle Republic</span></nav></div><section class="country bleed nation-map-bleed"><h2>Nation map</h2><p>Sample visit · no citizen changes. Free, instant travel within this nation · home city unchanged.</p><p>Current city: <strong>Forgehaven</strong> · Home city: <strong>Forgehaven</strong></p><div class="map nation-cities-map">${pills ? pillHtml : ''}<svg viewBox="0 0 100 100"></svg>${pinHtml}</div><small class="presence">Presence shows in your own nation</small><small class="lore">Static lore and illustrative geography · jobs and markets are shared. Presence is opt-in (90-second expiry, refreshed every 15 seconds, may include you).</small>${open ? destination : ''}</section>${zonesOn ? '<section class="zones" aria-label="World map zones"><label class="toggle"><input type="checkbox" /> Zone overlay</label></section>' : ''}</div><div class="concept-clock"><button type="button" class="concept-clock-trigger">World preview</button></div></main></body></html>`;
   const measure = () => {
     const box = el => { const b = el.getBoundingClientRect(); return { t: b.top, b: b.bottom, l: b.left, r: b.right, h: b.height, w: b.width }; };
     const stage = document.querySelector('.game-country-stage'), map = document.querySelector('.map'), stageBox = box(stage), mapBox = box(map);
@@ -154,7 +156,8 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
     const lore = box(document.querySelector('.lore')), clock = box(document.querySelector('.concept-clock-trigger'));
     return {
       stage: stageBox, map: { ...mapBox, minH: getComputedStyle(map).minHeight, edge: getComputedStyle(map).getPropertyValue('--pin-edge').trim() },
-      scrollTop: stage.scrollTop,
+      scrollTop: stage.scrollTop, scrollH: stage.scrollHeight, clientH: stage.clientHeight,
+      canvas: document.querySelector('canvas')?.getBoundingClientRect().height ?? 0,
       presence: box(document.querySelector('.presence')), lore, clock,
       gap: clock.t - lore.b,
       overlap: !(lore.r <= clock.l || clock.r <= lore.l || lore.b <= clock.t || clock.b <= lore.t),
@@ -164,7 +167,14 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
   };
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
-    for (const scale of [1, 1.5]) {
+    const floorOf = scale => 120 * scale;
+    const reachable = () => page.evaluate(() => [...document.querySelectorAll('.map > button.pin')].every(pin => {
+      const stage = document.querySelector('.game-country-stage'), s0 = stage.getBoundingClientRect(), before = pin.getBoundingClientRect();
+      stage.scrollTop += before.top - s0.top - 4;
+      const s = stage.getBoundingClientRect(), p = pin.getBoundingClientRect();
+      return p.height > 20 && p.top >= s.top - 1 && p.bottom <= s.bottom + 1;
+    }));
+    for (const scale of [1, 1.25, 1.5]) {
       for (const zonesOn of [true, false]) {
         await page.setContent(pageHtml(scale, { zonesOn }), { waitUntil: 'load' });
         const fit = await page.evaluate(measure);
@@ -186,6 +196,25 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
       assert.deepEqual(pills.pills.map(pill => [pill.name, pill.inStage]), [['Forgehaven', true], ['Tarrek Foundry', true], ['Kolt Savanna', true]], JSON.stringify({ scale, pills: pills.pills }));
       for (const node of [pills.presence, pills.lore]) assert.ok(node.b <= pills.stage.b + 1 && node.t >= pills.stage.t - 1, JSON.stringify({ scale, node, stage: pills.stage }));
     }
+    for (const scale of [1, 1.5]) {
+      await page.setContent(pageHtml(scale, { open: true }), { waitUntil: 'load' });
+      const opened = await page.evaluate(measure);
+      assert.ok(opened.map.h + 0.5 >= floorOf(scale), JSON.stringify({ scale, map: opened.map.h, floor: floorOf(scale) }));
+      assert.ok(opened.pins.length === 3 && opened.pins.every(pin => pin.inMap && pin.name), JSON.stringify(opened.pins));
+      if (scale === 1.5) assert.ok(opened.scrollH > opened.clientH, JSON.stringify({ scrollH: opened.scrollH, clientH: opened.clientH }));
+      await page.setContent(pageHtml(scale, { open: true, pills: true }), { waitUntil: 'load' });
+      const canvas = await page.evaluate(measure);
+      assert.ok(canvas.canvas > 0 && canvas.map.h + 0.5 >= floorOf(scale), JSON.stringify({ scale, canvas: canvas.canvas, map: canvas.map.h }));
+    }
+    for (const viewport of [{ width: 1366, height: 650 }, { width: 1024, height: 700 }]) {
+      await page.setViewportSize(viewport);
+      await page.setContent(pageHtml(1.5), { waitUntil: 'load' });
+      const short = await page.evaluate(measure);
+      assert.ok(short.map.h + 0.5 >= floorOf(1.5), JSON.stringify({ viewport, map: short.map.h }));
+      assert.ok(short.scrollH > short.clientH, JSON.stringify({ viewport, scrollH: short.scrollH, clientH: short.clientH }));
+      assert.ok(await reachable(), JSON.stringify({ viewport, pins: short.pins }));
+    }
+    await page.setViewportSize({ width: 1280, height: 800 });
     await page.setContent(pageHtml(1.5, { place: false, zonesOn: false }), { waitUntil: 'load' });
     const off = await page.evaluate(measure);
     assert.equal(off.map.minH, '240px', 'place nav off keeps the bleed map floor');
