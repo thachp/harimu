@@ -46,7 +46,7 @@ test('#889: faith-panel buttons render and post pilgrimage and charity; the outc
   for (const b of el.querySelectorAll('button')) { // QA1 on #902: every button names its helper line, which comes first in its group
     const help = el.querySelector(`[id="${b.getAttribute('aria-describedby')}"]`); assert.ok(help, b.textContent);
     assert.equal(help.textContent, b.textContent === C.charity ? C.helper.charity : C.helper.pilgrimage, b.textContent);
-    assert.equal(help.parentElement, b.parentElement); assert.equal(b.parentElement.firstElementChild, help);
+    assert.ok(help.parentElement === b.parentElement); assert.ok(b.parentElement.firstElementChild === help);
   }
   const click = async label => act(async () => { [...el.querySelectorAll('button')].find(b => b.textContent === label).dispatchEvent(new w.MouseEvent('click', { bubbles: true })); await new Promise(r => setTimeout(r, 0)); });
   await click(C.pilgrimage['high-retreat']); assert.ok(el.textContent.includes(C.outcome.denied));

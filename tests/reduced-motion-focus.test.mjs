@@ -72,7 +72,7 @@ test('focus-visible CSS only (synthetic markup; real component tab order is in r
     assert.deepEqual(order, ['account', 'work', 'market', 'chat', 'news', 'inbox']);
     for (const id of order) {
       const el = d.getElementById(id); el.focus();
-      assert.equal(d.activeElement, el); assert.equal(el.matches(':focus-visible'), true, id);
+      assert.ok(d.activeElement === el); assert.equal(el.matches(':focus-visible'), true, id);
       const s = window.getComputedStyle(el); assert.equal(s.outlineStyle, 'solid', id); assert.match(s.outlineWidth, /^2px$/, id);
     }
   } finally { window.close(); }
