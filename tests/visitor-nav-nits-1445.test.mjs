@@ -130,10 +130,15 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
   assert.match(slice, /min-height:calc\(120px \* var\(--text-scale, 1\)\)/);
   assert.doesNotMatch(slice, /min-height:0/);
   assert.match(slice, /--nation-clock-clear:calc\(14px \+ 8px \+ max\(32px, 14px \+ 1\.2 \* 12px \* var\(--text-scale, 1\)\)\)/);
-  assert.match(slice, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
-  const desktop = slice.slice(slice.indexOf('@media(min-width:761px)'), slice.lastIndexOf('}'));
-  assert.match(desktop, /:global\(\.harimu-game\.game-concept-chrome\.game-place-nav\) \.bleed\{min-height:min-content\}/);
-  assert.match(desktop, /:global\(\.game-country-stage\):has\(\.destination\)::after\{content:"";flex:0 0 auto;height:var\(--nation-clock-clear\);pointer-events:none\}/);
+  assert.ok(slice.includes('@media(min-width:1001px)'), 'clock clearance starts at 1001px, where the badge overlaps the stage');
+  const narrow = slice.slice(slice.indexOf('@media(min-width:761px)'), slice.indexOf('@media(min-width:1001px)'));
+  assert.doesNotMatch(narrow, /padding-bottom:var\(--nation-clock-clear\)|margin-top:calc\(8px - var\(--nation-clock-clear\)\)|min-height:min-content/);
+  const wide = slice.slice(slice.indexOf('@media(min-width:1001px)'));
+  assert.match(wide, /padding-bottom:var\(--nation-clock-clear\)/);
+  assert.match(wide, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
+  assert.match(wide, /:global\(\.harimu-game\.game-concept-chrome\.game-place-nav\) \.bleed\{min-height:min-content\}/);
+  assert.doesNotMatch(countryCss, /:has\(\.destination\)::after/, 'a destination ::after spacer must not exist');
+  assert.doesNotMatch(countryCss, /:has\(\.destination\)::after\{[^}]*height:\s*(?!0px\b|0\b)[^};]+/, 'a destination spacer must not have a nonzero height');
   assert.doesNotMatch(slice, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
   assert.match(countryCss, /min-height:calc\(320px \* var\(--text-scale, 1\)\)/, 'phones keep the slice 4c floor');
   let chromium;
@@ -163,13 +168,15 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
     const onTravel = Boolean(travel && (travelPoint === travel || travel.contains(travelPoint)));
     const travelHit = !travel ? null : onTravel ? 'travel' : travelPoint?.closest('.concept-clock') ? 'badge' : 'other';
     const travelVisible = Boolean(travelBox && travelBox.b > stageBox.t + 1 && travelBox.t < stageBox.b - 1);
+    const after = getComputedStyle(stage, '::after');
+    const afterH = after.content === 'none' || after.content === 'normal' ? 0 : (parseFloat(after.height) || 0);
     return {
       stage: stageBox, map: { ...mapBox, minH: getComputedStyle(map).minHeight, edge: getComputedStyle(map).getPropertyValue('--pin-edge').trim() },
       scrollTop: stage.scrollTop, scrollH: stage.scrollHeight, clientH: stage.clientHeight,
       canvas: document.querySelector('canvas')?.getBoundingClientRect().height ?? 0,
       presence: box(document.querySelector('.presence')), lore, clock,
       gap: clock.t - lore.b,
-      travelGap: travelBox ? clock.t - travelBox.b : null, travelHit, travelVisible,
+      travelGap: travelBox ? clock.t - travelBox.b : null, travelHit, travelVisible, afterH,
       overlap: !(lore.r <= clock.l || clock.r <= lore.l || lore.b <= clock.t || clock.b <= lore.t),
       pins: [...document.querySelectorAll('.map > button.pin')].map(el => { const b = box(el); const mark = el.querySelector('.capitalMarker'); return { name: el.querySelector('span:not(.capitalMarker)').textContent, x: ((b.l + b.r) / 2 - mapBox.l) / mapBox.w, y: ((b.t + b.b) / 2 - mapBox.t) / mapBox.h, inStage: inside(b, stageBox), inMap: inside(b, mapBox), markerInMap: mark ? inside(box(mark), mapBox) : null }; }),
       pills: [...document.querySelectorAll('.nation-city-pill')].map(el => ({ name: el.textContent.trim(), inStage: inside(box(el), stageBox) })),
@@ -210,8 +217,10 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
     for (const scale of [1, 1.5]) {
       await page.setContent(pageHtml(scale, { open: true }), { waitUntil: 'load' });
       const opened = await page.evaluate(measure);
+      assert.ok(opened.afterH === 0, JSON.stringify({ scale, afterH: opened.afterH }));
       assert.ok(opened.map.h + 0.5 >= floorOf(scale), JSON.stringify({ scale, map: opened.map.h, floor: floorOf(scale) }));
       assert.ok(opened.pins.length === 3 && opened.pins.every(pin => pin.inMap && pin.name), JSON.stringify(opened.pins));
+      if (scale === 1) assert.ok(opened.scrollH <= opened.clientH, JSON.stringify({ scrollH: opened.scrollH, clientH: opened.clientH, map: opened.map.h }));
       if (scale === 1.5) assert.ok(opened.scrollH > opened.clientH, JSON.stringify({ scrollH: opened.scrollH, clientH: opened.clientH }));
       await page.setContent(pageHtml(scale, { open: true, pills: true }), { waitUntil: 'load' });
       const canvas = await page.evaluate(measure);
@@ -249,6 +258,10 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
         assert.ok(edge.travelHit === 'travel', JSON.stringify({ viewport, place, travelHit: edge.travelHit }));
       }
     }
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.setContent(pageHtml(1.5), { waitUntil: 'load' });
+    const mid = await page.evaluate(measure);
+    assert.ok(mid.scrollH <= mid.clientH, JSON.stringify({ scrollH: mid.scrollH, clientH: mid.clientH }));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.setContent(pageHtml(1.5, { place: false, zonesOn: false }), { waitUntil: 'load' });
     const off = await page.evaluate(measure);
