@@ -76,6 +76,7 @@ import { WalletPanel, type WalletRewards } from './wallet-panel';
 import { ShiftQualityStep } from './shift-quality-step';
 import { qualityWorkOrderId, harvestQuestions, type QualityInput, type QualityQuestion } from '@/lib/shift-quality';
 import { AccountMenu } from './account-menu';
+import { SupportPanel } from './support-panel'; // #1591
 import { DailyLoop } from './daily-loop';
 import { mobileTwoTapEnabled, twoTapCommand, type TwoTapId } from '@/lib/mobile-two-tap';
 import { AurellePlanPanel, type AurellePlanView, type AurelleCommand, type AurelleAction } from './aurelle-plan-panel';
@@ -498,6 +499,7 @@ function ClerkAccountControl({ accountExport = false }: { accountExport?: boolea
       </Show>
       <Show when="signed-in">
         <AccountMenu exportEnabled={accountExport} />
+        <SupportPanel />
       </Show>
     </div>
   );
