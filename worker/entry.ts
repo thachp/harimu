@@ -20,6 +20,7 @@ import { readVerification } from '../lib/verification';
 import { presenceSocketPath, presenceUpgrade, type PresenceEnv } from '../lib/city-presence';
 import { createAuth, isBetterAuthPath, type BetterAuthEnv } from '../lib/better-auth';
 import { handleWorldIdRequest, isWorldIdPath, type WorldIdEnv } from '../lib/world-id';
+import { accountSuspensionGate } from '../lib/account-suspension'; // #1578
 export { CityPresence } from './city-presence';
 
 const worker = {
@@ -35,6 +36,9 @@ const worker = {
     }
     // #469: /api/world-id/* is the inert World ID adapter. Flag or secret off is 404 and does not fetch.
     if (isWorldIdPath(url.pathname)) return handleWorldIdRequest(request, env as unknown as WorldIdEnv);
+    // #1578: a suspended account's POST/PUT/PATCH/DELETE to /api/* is a 403 before any route. Reads are never gated; with the var unset or empty this makes no auth call.
+    const suspended = await accountSuspensionGate(request, (env as unknown as { HARIMU_ACCOUNT_SUSPENSION?: string }).HARIMU_ACCOUNT_SUSPENSION, Math.floor(Date.now() / 1000), authenticatedUserId);
+    if (suspended) return suspended;
     return vinext.fetch(request, workerEnv as never, ctx as never);
   },
   // #247: Cron Trigger (wrangler.jsonc "triggers.crons"). AI Cabinet petition responses; a no-op unless enabled.
