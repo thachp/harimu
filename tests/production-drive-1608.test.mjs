@@ -141,7 +141,7 @@ test('mutants die: UTC-day window, close after the day, flag-off identity (mutan
     { file: 'lib/korund-production-drive.ts', find: 'return utcDayStartMs(last) + DAY_MS <= now ? last : null;', replace: 'return last <= now ? last : null;', pattern: 'Drive is the Rally UTC day' },
     { file: 'lib/korund.ts', find: 'options.productionDrive&&citizen?.nation_id===\'korund\'', replace: 'citizen?.nation_id===\'korund\'', pattern: 'flag off: Korund plan and news stay byte-identical' },
     { file: 'lib/national-news.ts', find: 'nationId===\'korund\'&&options.productionDrive', replace: 'nationId===\'korund\'', pattern: 'flag off: Korund plan and news stay byte-identical' },
-    { file: 'lib/national-news.ts', find: ", ...(flagOn(raw, 'HARIMU_KORUND_PLAN_CALENDAR_ENABLED') ? { productionDrive: true } : {})", replace: '', pattern: 'newsEditionOptions passes productionDrive when the calendar flag is on' },
+    { file: 'lib/national-news.ts', find: '{ productionDrive: true, planDay: true }', replace: '{ planDay: true }', pattern: 'newsEditionOptions passes productionDrive when the calendar flag is on' },
     { file: 'app/api/citizen/route.ts', find: ", productionDrive: flagOn(env, 'HARIMU_KORUND_PLAN_CALENDAR_ENABLED')", replace: '', pattern: 'calendar flag on attaches the Drive' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS;
