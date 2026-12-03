@@ -1,9 +1,11 @@
 'use client';
 /** #739 slice 1: the Welcome back briefing (docs §17.4), shown once when POST /api/citizen/heartbeat reports a return after Away or longer.
  *  Copy from lib/dormancy-copy.ts (#608). A nation without its own frame gets the neutral generic frame (ARC). The {headlineCount} news line stays hidden. */
+import { catchUpCopy, type CatchUpItem } from '@/lib/catch-up'; // #1587
+import { requestOpenNews } from '@/lib/morning-brief'; // #73 story link, the same event the Morning brief uses
 import { WELCOME_BACK_TITLE, welcomeBackFor, welcomeBackGeneric, dormancyStatusFor, jobReleasedFor, DORMANCY_NAME_MAX, type DormancyNation } from '@/lib/dormancy-copy';
 
-export type WelcomeBackData = { status: 'away' | 'dormant' | 'archived'; since: string; shield?: { creditMinor: number }; jobReleased?: boolean };
+export type WelcomeBackData = { status: 'away' | 'dormant' | 'archived'; since: string; shield?: { creditMinor: number }; jobReleased?: boolean; /** #1587: present only with HARIMU_CATCH_UP_ENABLED on and at least one change. */ catchUp?: CatchUpItem[] };
 /** #1066: one line, only when a job was actually released. MVP nations use their own line; anyone else is told to pick a new one from Work. */
 export const jobReleasedLine = (nationId: string | null | undefined) => jobReleasedFor(nationId as DormancyNation)?.line.text ?? 'Your job slot was released. Pick a new one from Work.';
 /** #824: the Savings Shield line, present only when a credit was paid. */
@@ -33,6 +35,8 @@ export function WelcomeBack({ nationId, data, now, onClose }: { nationId: string
     {status && statusLine && <span> {status.label}: {statusLine}</span>}{' '}
     {data.status !== 'dormant' && job && <span className="welcome-back-job">{job}</span>}{' '}
     {data.shield && data.shield.creditMinor > 0 && <span className="welcome-back-shield">{shieldLine(data.shield.creditMinor)}</span>}{' '}
+    {data.catchUp && data.catchUp.length > 0 && <div className="welcome-back-catch-up" role="group" aria-label={catchUpCopy.heading}><strong>{catchUpCopy.heading}</strong>
+      <ul>{data.catchUp.map(item => <li key={item.id}><button type="button" onClick={() => requestOpenNews(item.id)}>{item.title}</button></li>)}</ul></div>}{' '}
     <button type="button" onClick={onClose}>Dismiss</button>
   </section>;
 }
