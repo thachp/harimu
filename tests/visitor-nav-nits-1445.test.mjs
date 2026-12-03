@@ -131,6 +131,9 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
   assert.doesNotMatch(slice, /min-height:0/);
   assert.match(slice, /--nation-clock-clear:calc\(14px \+ 8px \+ max\(32px, 14px \+ 1\.2 \* 12px \* var\(--text-scale, 1\)\)\)/);
   assert.match(slice, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
+  const desktop = slice.slice(slice.indexOf('@media(min-width:761px)'), slice.lastIndexOf('}'));
+  assert.match(desktop, /:global\(\.harimu-game\.game-concept-chrome\.game-place-nav\) \.bleed\{min-height:min-content\}/);
+  assert.match(desktop, /:global\(\.game-country-stage\):has\(\.destination\)::after\{content:"";flex:0 0 auto;height:var\(--nation-clock-clear\);pointer-events:none\}/);
   assert.doesNotMatch(slice, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
   assert.match(countryCss, /min-height:calc\(320px \* var\(--text-scale, 1\)\)/, 'phones keep the slice 4c floor');
   let chromium;
@@ -154,12 +157,19 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
     const stage = document.querySelector('.game-country-stage'), map = document.querySelector('.map'), stageBox = box(stage), mapBox = box(map);
     const inside = (node, frame) => node.t >= frame.t - 1 && node.b <= frame.b + 1 && node.l >= frame.l - 1 && node.r <= frame.r + 1;
     const lore = box(document.querySelector('.lore')), clock = box(document.querySelector('.concept-clock-trigger'));
+    const travel = document.querySelector('.destination button');
+    const travelBox = travel ? box(travel) : null;
+    const travelPoint = travelBox ? document.elementFromPoint((travelBox.l + travelBox.r) / 2, (travelBox.t + travelBox.b) / 2) : null;
+    const onTravel = Boolean(travel && (travelPoint === travel || travel.contains(travelPoint)));
+    const travelHit = !travel ? null : onTravel ? 'travel' : travelPoint?.closest('.concept-clock') ? 'badge' : 'other';
+    const travelVisible = Boolean(travelBox && travelBox.b > stageBox.t + 1 && travelBox.t < stageBox.b - 1);
     return {
       stage: stageBox, map: { ...mapBox, minH: getComputedStyle(map).minHeight, edge: getComputedStyle(map).getPropertyValue('--pin-edge').trim() },
       scrollTop: stage.scrollTop, scrollH: stage.scrollHeight, clientH: stage.clientHeight,
       canvas: document.querySelector('canvas')?.getBoundingClientRect().height ?? 0,
       presence: box(document.querySelector('.presence')), lore, clock,
       gap: clock.t - lore.b,
+      travelGap: travelBox ? clock.t - travelBox.b : null, travelHit, travelVisible,
       overlap: !(lore.r <= clock.l || clock.r <= lore.l || lore.b <= clock.t || clock.b <= lore.t),
       pins: [...document.querySelectorAll('.map > button.pin')].map(el => { const b = box(el); const mark = el.querySelector('.capitalMarker'); return { name: el.querySelector('span:not(.capitalMarker)').textContent, x: ((b.l + b.r) / 2 - mapBox.l) / mapBox.w, y: ((b.t + b.b) / 2 - mapBox.t) / mapBox.h, inStage: inside(b, stageBox), inMap: inside(b, mapBox), markerInMap: mark ? inside(box(mark), mapBox) : null }; }),
       pills: [...document.querySelectorAll('.nation-city-pill')].map(el => ({ name: el.textContent.trim(), inStage: inside(box(el), stageBox) })),
@@ -179,6 +189,7 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
         await page.setContent(pageHtml(scale, { zonesOn }), { waitUntil: 'load' });
         const fit = await page.evaluate(measure);
         assert.equal(fit.scrollTop, 0, `${scale} zones ${zonesOn}`);
+        assert.ok(fit.scrollH <= fit.clientH, JSON.stringify({ scale, zonesOn, scrollH: fit.scrollH, clientH: fit.clientH, map: fit.map.h, gap: fit.gap }));
         assert.equal(fit.overlap, false, JSON.stringify({ scale, zonesOn, gap: fit.gap }));
         assert.ok(fit.gap >= 8, JSON.stringify({ scale, zonesOn, gap: fit.gap, lore: fit.lore, clock: fit.clock }));
         for (const node of [fit.presence, fit.lore]) assert.ok(node.t >= fit.stage.t - 1 && node.b <= fit.stage.b + 1, JSON.stringify({ scale, zonesOn, node, stage: fit.stage }));
@@ -213,6 +224,30 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
       assert.ok(short.map.h + 0.5 >= floorOf(1.5), JSON.stringify({ viewport, map: short.map.h }));
       assert.ok(short.scrollH > short.clientH, JSON.stringify({ viewport, scrollH: short.scrollH, clientH: short.clientH }));
       assert.ok(await reachable(), JSON.stringify({ viewport, pins: short.pins }));
+    }
+    const toBottom = async () => {
+      await page.evaluate(() => { const stage = document.querySelector('.game-country-stage'); stage.scrollTop = stage.scrollHeight; });
+      return page.evaluate(measure);
+    };
+    for (const viewport of [{ width: 1366, height: 768 }, { width: 1366, height: 650 }]) {
+      await page.setViewportSize(viewport);
+      await page.setContent(pageHtml(1.5), { waitUntil: 'load' });
+      const bottom = await toBottom();
+      assert.ok(bottom.gap >= 8, JSON.stringify({ viewport, loreGap: bottom.gap, overflow: bottom.scrollH - bottom.clientH }));
+    }
+    for (const viewport of [{ width: 1280, height: 800, scale: 1 }, { width: 1280, height: 800, scale: 1.5 }, { width: 1366, height: 768, scale: 1.5 }, { width: 1024, height: 700, scale: 1.5 }]) {
+      await page.setViewportSize(viewport);
+      await page.setContent(pageHtml(viewport.scale, { open: true }), { waitUntil: 'load' });
+      const top = await page.evaluate(measure);
+      const bottom = await toBottom();
+      if (viewport.width === 1280) {
+        assert.ok(top.gap >= 8 && bottom.gap >= 8, JSON.stringify({ viewport, top: top.gap, bottom: bottom.gap }));
+      }
+      for (const [place, edge] of [['top', top], ['bottom', bottom]]) {
+        if (place === 'top' && !edge.travelVisible) continue;
+        assert.ok(edge.travelGap >= 8, JSON.stringify({ viewport, place, travelGap: edge.travelGap, loreGap: edge.gap }));
+        assert.ok(edge.travelHit === 'travel', JSON.stringify({ viewport, place, travelHit: edge.travelHit }));
+      }
     }
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.setContent(pageHtml(1.5, { place: false, zonesOn: false }), { waitUntil: 'load' });
