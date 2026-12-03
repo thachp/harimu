@@ -280,7 +280,9 @@
       // #1538: GET /api/account/export downloads the signed-in player's own game records as JSON and the account menu shows "Export my data" (docs §22.2/§22.3; our half, not Clerk's). Off: the route is 404 and the menu has no link. GRAY 109 at index 108, after #1544 frontier capture (index 107).
       "HARIMU_ACCOUNT_EXPORT_ENABLED": "true",
       // #1564: with the flag on, casting a Kindle presidential, Assembly or primaries vote on the Tier-1 path also needs 14 real days since citizens.created_at (docs §9.2 "Citizen tenure"). Preview-citizen scope, the verification gate and QA test citizens (HARIMU_QA_TEST_CITIZENS) are unchanged. Off: no read, every vote route as before. GRAY 110 at index 109, after #1538 account export (index 108).
-      "HARIMU_KINDLE_VOTER_TENURE_ENABLED": "true"
+      "HARIMU_KINDLE_VOTER_TENURE_ENABLED": "true",
+      // #1577: a Kindle buyer whose citizens.created_at is under 48 real hours old may spend at most 200.00 SPK per rolling 24 h on fixed-lot listing buys (docs §12.10 "Newcomer farming", §20 "Economy guards"); over the cap the buy is 409 newcomer_daily_cap. Off: fillListingSql and the player market read are unchanged and created_at is not read. GRAY 112.
+      "HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",
