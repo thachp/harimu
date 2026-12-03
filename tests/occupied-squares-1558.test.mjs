@@ -7,6 +7,7 @@ import { localRuntime } from './helpers/local-runtime.mjs';
 const T = 1_700_000_000;
 const IN_A = [21, 4], IN_B = [15, 7], OUT = [2, 20], KEPT = [18, 4], BACK = [6, 4];
 const held = [OUT, IN_B, IN_A];
+const move = (x, y, fromNation, toNation, at, source, id) => ({ x, y, fromNation, toNation, at, source, id });
 
 test('occupiedSquares keeps a square the capturer still owns, once, sorted by x then y', () => {
   const squares = [
@@ -14,11 +15,37 @@ test('occupiedSquares keeps a square the capturer still owns, once, sorted by x 
     { x: 18, y: 4, owner: 'korund' }, { x: 6, y: 4, owner: 'kindle' },
   ];
   const transfers = [
-    { x: 21, y: 4, toNation: 'kindle' }, { x: 21, y: 4, toNation: 'aurelle' }, { x: 2, y: 20, toNation: 'kindle' },
-    { x: 15, y: 7, toNation: 'kindle' }, { x: 15, y: 7, toNation: 'aurelle' }, { x: 0, y: 0, toNation: 'kindle' },
-    { x: 18, y: 4, toNation: 'korund' }, { x: 6, y: 4, toNation: 'korund' },
+    move(21, 4, 'korund', 'kindle', 1, 'city_capture_squares', 'c-a'), move(21, 4, 'kindle', 'aurelle', 2, 'war_frontier_transfers', 'f-a'),
+    move(2, 20, 'aurelle', 'kindle', 1, 'war_frontier_transfers', 'f-b'),
+    move(15, 7, 'korund', 'kindle', 1, 'city_capture_squares', 'c-b'), move(15, 7, 'kindle', 'aurelle', 2, 'war_frontier_transfers', 'f-c'),
+    move(0, 0, 'korund', 'kindle', 1, 'city_capture_squares', 'c-missing'),
+    move(18, 4, 'kindle', 'korund', 1, 'city_capture_squares', 'c-d'), move(6, 4, 'aurelle', 'korund', 1, 'war_frontier_transfers', 'f-e'),
   ];
   assert.deepEqual(occupiedSquares(transfers, squares), [[2, 20], [15, 7], [18, 4], [21, 4]]);
+});
+
+test('occupiedSquares omits a retaken square, keeps a multi-hop, and breaks ties by table then y', () => {
+  const own = (x, y, owner) => ({ x, y, owner });
+  const retaken = [own(4, 4, 'korund')];
+  // Later city retake is listed first, so only a timestamp sort (not input order, not table order) treats korund as the pre-war owner.
+  assert.deepEqual(occupiedSquares([
+    move(4, 4, 'kindle', 'korund', 2, 'city_capture_squares', 'cap-back'),
+    move(4, 4, 'korund', 'kindle', 1, 'war_frontier_transfers', 'wft-away'),
+  ], retaken), []);
+  assert.deepEqual(occupiedSquares([
+    move(8, 4, 'korund', 'kindle', 1, 'city_capture_squares', 'cap-hop'),
+    move(8, 4, 'kindle', 'aurelle', 2, 'war_frontier_transfers', 'wft-hop'),
+  ], [own(8, 4, 'aurelle')]), [[8, 4]]);
+  // Equal timestamp and a frontier id that sorts first: city capture still wins, so the retake is omitted.
+  assert.deepEqual(occupiedSquares([
+    move(8, 8, 'kindle', 'korund', 5, 'war_frontier_transfers', 'a-wft'),
+    move(8, 8, 'korund', 'kindle', 5, 'city_capture_squares', 'z-cap'),
+  ], [own(8, 8, 'korund')]), []);
+  // Higher y is earlier, so a sort-by-x-only mutant keeps it ahead of the lower y.
+  assert.deepEqual(occupiedSquares([
+    move(12, 2, 'korund', 'kindle', 2, 'war_frontier_transfers', 'wft-lo'),
+    move(12, 9, 'korund', 'kindle', 1, 'city_capture_squares', 'cap-hi'),
+  ], [own(12, 9, 'kindle'), own(12, 2, 'kindle')]), [[12, 2], [12, 9]]);
 });
 
 for (const backend of ['sqlite', 'postgres']) test(`ownership occupied squares (${backend})`, async t => {
@@ -148,4 +175,37 @@ for (const backend of ['sqlite', 'postgres']) test(`ownership occupied squares (
   assert.deepEqual(await occupied(), [], 'squares the capturer still holds are not occupied once the war has ended');
   await own(IN_A[0], IN_A[1], null);
   assert.deepEqual(await occupied(), [], 'a peace-reverted square stays unoccupied');
+});
+
+for (const backend of ['sqlite', 'postgres']) test(`retaken squares are not occupied (${backend})`, async t => {
+  const r = await localRuntime({ backend }); t.after(() => r.close());
+  const run = (q, ...bind) => r.db.prepare(q).bind(...bind).run();
+  r.setMapOverlays(true); r.setFixtureEnv('HARIMU_WAR_ENABLED', 'true');
+  const occupied = async () => (await r.call('world/ownership')).data.occupied;
+  await run('INSERT INTO wars (id,request_id,pair_key,attacker_nation,defender_nation,declared_by,declared_at,mobilization_ends_at,ended_at,end_kind) VALUES (?,?,?,?,?,?,?,?,?,?)', 'w-1589', 'rq-w-1589', 'pair-1589', 'kindle', 'korund', 'test', T, T + 172800, null, null);
+  await run('INSERT INTO city_sieges (id,war_id,city_key,city_kind,center_x,center_y,attacker_nation,defender_nation,created_at,captured_at) VALUES (?,?,?,?,?,?,?,?,?,?)', 's-1589', 'w-1589', 'city:1589', 'founded', 4, 4, 'kindle', 'korund', T, T + 20);
+  const capture = (id, at) => run('INSERT INTO city_captures (id,siege_id,war_id,request_id,attacker_nation,defender_nation,squares_transferred,squares_kept_private,captured_at) VALUES (?,?,?,?,?,?,?,?,?)', id, 's-1589', 'w-1589', `rq-${id}`, 'kindle', 'korund', 1, 0, at);
+  const moved = (id, x, y, from, to) => run('INSERT INTO city_capture_squares (capture_id,x,y,from_nation,to_nation) VALUES (?,?,?,?,?)', id, x, y, from, to);
+  const battle = (id, x, y, from, to, at) => run('INSERT INTO war_frontier_transfers (id,war_id,battle_key,request_id,x,y,from_nation,to_nation,transferred_at) VALUES (?,?,?,?,?,?,?,?,?)', id, 'w-1589', `bk-${id}`, `rq-${id}`, x, y, from, to, at);
+  const own = (x, y, nation) => run('UPDATE world_squares SET owner=? WHERE x=? AND y=?', nation, x, y);
+
+  // (1) A→B is the earlier frontier row; B→A is a later city capture. Timestamp beats table order, so the pre-war owner is A and the retake is omitted.
+  await battle('wft-away', 4, 4, 'korund', 'kindle', T + 1);
+  await capture('z-back', T + 2); await moved('z-back', 4, 4, 'kindle', 'korund'); await own(4, 4, 'korund');
+  assert.deepEqual(await occupied(), [], 'a square lost and then retaken is omitted');
+
+  // (2) A→B→C stays occupied while C holds it.
+  await capture('cap-hop', T + 1); await moved('cap-hop', 8, 4, 'korund', 'kindle');
+  await battle('wft-hop', 8, 4, 'kindle', 'aurelle', T + 2); await own(8, 4, 'aurelle');
+  assert.deepEqual(await occupied(), [[8, 4]], 'a multi-hop square is occupied while the latest nation holds it');
+
+  // (3) Equal timestamp. Frontier id 'a-wft' sorts before capture id 'z-cap'; the city capture is still first, so the retake stays out.
+  await capture('z-cap', T + 5); await moved('z-cap', 8, 8, 'korund', 'kindle');
+  await battle('a-wft', 8, 8, 'kindle', 'korund', T + 5); await own(8, 8, 'korund');
+  assert.deepEqual(await occupied(), [[8, 4]], 'an equal-timestamp city capture stays ahead of a frontier transfer');
+
+  // (4) Same x. The higher y is an earlier city capture and the lower y a later frontier, so a sort-by-x-only mutant keeps the higher y first.
+  await capture('cap-hi', T + 1); await moved('cap-hi', 12, 9, 'korund', 'kindle'); await own(12, 9, 'kindle');
+  await battle('wft-lo', 12, 2, 'korund', 'kindle', T + 3); await own(12, 2, 'kindle');
+  assert.deepEqual(await occupied(), [[8, 4], [12, 2], [12, 9]]);
 });
