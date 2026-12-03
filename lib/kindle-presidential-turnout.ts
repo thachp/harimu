@@ -1,14 +1,14 @@
 /** #1576 (docs §9.5 "Results, verified-human turnout and per-district counts are published"): derived on read, never stored.
  *  Numerator is the published humanBallots count. Denominator is Kindle human citizens eligible for a counted presidential vote
- *  (the vote route's own Tier-1 / tenure gates; preview-citizen testers are out), excluding Dormant and Archived when dormancy is on (Away counts; §17.4 / #1065).
+ *  (the vote route's own Tier-1, tenure, and 14-day activity gates when those flags apply; preview-citizen testers are out), excluding Dormant and Archived when dormancy is on (Away who can still vote counts; §17.4 / #1065 / #1579).
  *  No new flag, no migration. A published figure can drift as citizens go dormant after close; the percent is capped at 100 via max(denominator, numerator). */
 import type { GameDatabase } from './database-contract';
 import { dormancyEnabled, dormancyStatus } from './dormancy-rules';
-import { voterTenure } from './kindle-eligibility';
-import { voterTenureApplies, type VoterTenureBindings } from './kindle-voter-tenure';
+import { voterActivity, voterTenure } from './kindle-eligibility';
+import { voterActivityApplies, voterTenureApplies, type VoterActivityBindings } from './kindle-voter-tenure';
 import { readVerification } from '@/lib/verification';
 
-export type TurnoutBindings = VoterTenureBindings & { HARIMU_DORMANCY_ENABLED?: string };
+export type TurnoutBindings = VoterActivityBindings;
 
 /** Integer percent, already carrying its unit, for the #609 `{turnout}` slot. A zero or unusable denominator is `0%`. Never exceeds 100: the share uses max(denominator, numerator). */
 export function turnoutShare(humanBallots: number, denominator: number): string {
@@ -32,6 +32,7 @@ export async function presidentialTurnoutDenominator(db: GameDatabase, env: Turn
   for (const row of rows.results) {
     if (!(await readVerification(row.clerk_user_id, undefined, nowMs)).countedActionsEligible) continue;
     if (voterTenureApplies(env, row.clerk_user_id) && !voterTenure(row.created_at, nowSeconds).eligible) continue;
+    if (voterActivityApplies(env, row.clerk_user_id) && !voterActivity(row.last_active_at, nowSeconds).eligible) continue;
     if (dormancyOn) {
       const status = dormancyStatus(activitySeconds(row.last_active_at), nowSeconds);
       if (status === 'dormant' || status === 'archived') continue;

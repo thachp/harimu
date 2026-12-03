@@ -40,7 +40,7 @@ test('#1576 share: integer percent, nearest whole, zero denominator is 0%, cappe
   assert.match(readFileSync('app/ranked-ballot.tsx', 'utf8'), /resultsCaption\.turnout\.replace\('\{turnout\}',snapshot\.result\.turnout\)/);
 });
 
-test('#1576 mutants: each of the nine is caught', () => {
+test('#1576 mutants: each of the eleven is caught', () => {
   const cases = [
     { file: 'lib/kindle-presidential-turnout.ts', find: "if (!Number.isSafeInteger(humanBallots) || humanBallots < 0 || !Number.isSafeInteger(denominator) || denominator <= 0) return '0%';", replace: "if (!Number.isSafeInteger(humanBallots) || humanBallots < 0 || !Number.isSafeInteger(denominator) || denominator < 0) return '0%';", pattern: 'zero denominator is 0%' },
     { file: 'lib/kindle-presidential-turnout.ts', find: 'return `${Math.round((100 * humanBallots) / Math.max(denominator, humanBallots))}%`;', replace: 'return `${Math.floor((100 * humanBallots) / Math.max(denominator, humanBallots))}%`;', pattern: 'nearest whole' },
@@ -51,8 +51,10 @@ test('#1576 mutants: each of the nine is caught', () => {
     { file: 'app/api/election/route.ts', find: 'if(!certified.result)return certified;', replace: 'if(true||!certified.result)return certified;', pattern: 'closed result publishes turnout' },
     { file: 'lib/kindle-presidential-turnout.ts', find: "SELECT clerk_user_id, created_at FROM citizens WHERE nation_id='kindle'", replace: 'SELECT clerk_user_id, created_at FROM citizens', pattern: 'other-nation citizens stay out' },
     { file: 'lib/kindle-presidential-turnout.ts', find: 'const dormancyOn = dormancyEnabled(env);', replace: 'const dormancyOn = true;', pattern: 'dormancy flag off' },
+    { file: 'lib/kindle-presidential-turnout.ts', find: 'if (voterActivityApplies(env, row.clerk_user_id) && !voterActivity(row.last_active_at, nowSeconds).eligible) continue;', replace: 'if (false && voterActivityApplies(env, row.clerk_user_id) && !voterActivity(row.last_active_at, nowSeconds).eligible) continue;', pattern: '14 days plus one second is out' },
+    { file: 'lib/kindle-presidential-turnout.ts', find: 'if (voterActivityApplies(env, row.clerk_user_id) && !voterActivity(row.last_active_at, nowSeconds).eligible) continue;', replace: 'if ((true || voterActivityApplies(env, row.clerk_user_id)) && !voterActivity(row.last_active_at, nowSeconds).eligible) continue;', pattern: 'activity gate off' },
   ];
-  assert.equal(cases.length, 9);
+  assert.equal(cases.length, 11);
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
   try {
@@ -135,6 +137,25 @@ for (const backend of backends) {
     assert.equal((await r.call('election', 'alice')).data.result.turnout, '50%', 'unverified and under-tenure stay out');
   });
 
+  test(`#1576 (${backend}) Dormant excluded when the activity gate is off`, async t => {
+    const r = await localRuntime({ backend }); t.after(() => r.close());
+    certify(r);
+    r.setFixtureEnv('HARIMU_KINDLE_VOTER_TENURE_ENABLED', 'false');
+    r.setFixtureEnv('HARIMU_DORMANCY_ENABLED', 'true');
+    await citizen(r, 'alice', { idleSeconds: 0 });
+    await citizen(r, 'bob', { idleSeconds: 0 });
+    await citizen(r, 'ian', { idleSeconds: DORMANCY_DAYS.dormant * DAY });
+    assert.equal((await vote(r, 'alice')).status, 200);
+    const open = await r.call('election', 'alice');
+    r.setNow(open.data.closesAt * 1000);
+    await citizen(r, 'alice', { idleSeconds: 0 });
+    await citizen(r, 'bob', { idleSeconds: 0 });
+    await citizen(r, 'ian', { idleSeconds: DORMANCY_DAYS.dormant * DAY });
+    const closed = await r.call('election', 'alice');
+    assert.equal(closed.data.result.humanBallots, 1);
+    assert.equal(closed.data.result.turnout, '50%', 'Dormant excluded'); // activity off (tenure off); 1/2, not 1/3
+  });
+
   test(`#1576 (${backend}) other-nation citizens stay out of the denominator`, async t => {
     const r = await localRuntime({ backend }); t.after(() => r.close());
     certify(r);
@@ -165,6 +186,50 @@ for (const backend of backends) {
     assert.equal(closed.data.result.turnout, '50%', 'dormancy flag off');
   });
 
+
+  test(`#1576 (${backend}) activity gate on: exactly 14 days still counts, 14 days plus one second is out`, async t => {
+    const r = await localRuntime({ backend }); t.after(() => r.close());
+    certify(r);
+    r.setFixtureEnv('HARIMU_KINDLE_VOTER_TENURE_ENABLED', 'true');
+    r.setFixtureEnv('HARIMU_DORMANCY_ENABLED', 'true');
+    await citizen(r, 'alice', { idleSeconds: 0 });
+    await citizen(r, 'bob', { idleSeconds: 0 });
+    await citizen(r, 'cara', { idleSeconds: 0 });
+    assert.equal((await vote(r, 'alice')).status, 200);
+    const open = await r.call('election', 'alice');
+    r.setNow(open.data.closesAt * 1000);
+    await citizen(r, 'alice', { idleSeconds: 14 * DAY });
+    await citizen(r, 'bob', { idleSeconds: 14 * DAY });
+    await citizen(r, 'cara', { idleSeconds: 14 * DAY });
+    const atBoundary = await r.call('election', 'alice');
+    assert.equal(atBoundary.data.result.humanBallots, 1);
+    assert.equal(atBoundary.data.result.turnout, '33%', 'exactly 14 days still counts'); // 1/3
+    await citizen(r, 'cara', { idleSeconds: 14 * DAY + 1 }); // still Away, but can no longer vote
+    const closed = await r.call('election', 'alice');
+    assert.equal(closed.data.result.humanBallots, 1);
+    assert.equal(closed.data.result.turnout, '50%', '14 days plus one second is out'); // 1/2
+  });
+
+  test(`#1576 (${backend}) activity gate off: idle past 14 days still counts when either flag is off`, async t => {
+    const r = await localRuntime({ backend }); t.after(() => r.close());
+    certify(r);
+    r.setFixtureEnv('HARIMU_KINDLE_VOTER_TENURE_ENABLED', 'true');
+    r.setFixtureEnv('HARIMU_DORMANCY_ENABLED', 'false');
+    await citizen(r, 'alice', { idleSeconds: 0 });
+    await citizen(r, 'bob', { idleSeconds: 0 });
+    assert.equal((await vote(r, 'alice')).status, 200);
+    const open = await r.call('election', 'alice');
+    r.setNow(open.data.closesAt * 1000);
+    await citizen(r, 'alice', { idleSeconds: 0 });
+    await citizen(r, 'bob', { idleSeconds: 14 * DAY + 1 });
+    const tenureOnly = await r.call('election', 'alice');
+    assert.equal(tenureOnly.data.result.humanBallots, 1);
+    assert.equal(tenureOnly.data.result.turnout, '50%', 'activity gate off'); // tenure on, dormancy off
+    r.setFixtureEnv('HARIMU_KINDLE_VOTER_TENURE_ENABLED', 'false');
+    r.setFixtureEnv('HARIMU_DORMANCY_ENABLED', 'true');
+    const dormancyOnly = await r.call('election', 'alice');
+    assert.equal(dormancyOnly.data.result.turnout, '50%', 'activity gate off'); // dormancy on, tenure off: bob is still Away
+  });
   test(`#1576 (${backend}) turnout is capped at 100% when the denominator shrinks below humanBallots`, async t => {
     const r = await localRuntime({ backend }); t.after(() => r.close());
     certify(r);
