@@ -36,8 +36,10 @@ test('Plan Day is the Plan clock UTC day, not a mid-plan Quota Rally', () => {
 });
 
 test('after the Plan Day UTC day the ceremony is closed', () => {
+  assert.equal(korundPlanDayAt(DAY_START - 1), null, 'the UTC day before Plan Day is not the ceremony');
   assert.equal(korundPlanDayAt(DAY_START + DAY), null);
   assert.equal(korundPlanDayAt(NEXT_MORNING), null);
+  assert.deepEqual(planDayNewsItems(DAY_START - 1), []);
   assert.deepEqual(planDayNewsItems(NEXT_MORNING), []);
   assert.equal(readPlanDay(NEXT_MORNING), null);
 });
@@ -78,7 +80,7 @@ for (const backend of backends) {
     assert.equal(JSON.stringify(newsAgain.data.items), JSON.stringify(newsOff.data.items));
   });
 
-  test(`calendar flag on attaches Plan Day, weekly quota, medals, and the State Media template (${backend})`, async (t) => {
+  test(`calendar flag on attaches Plan Day, weekly quota, medals, and the State Media template; non-Korund plan has no planDay key (${backend})`, async (t) => {
     const r = await seed(t, backend);
     const on = await r.call('citizen', 'alice');
     assert.equal(on.status, 200);
@@ -98,6 +100,10 @@ for (const backend of backends) {
     assert.deepEqual(closed.data.korundPlan.medals, medals);
     assert.deepEqual(closed.data.korundPlan.planStanding, standing);
     assert.deepEqual(planDayItems((await r.call('news', 'alice')).data), []);
+    r.setNow(MORNING);
+    const other = await r.call('citizen', 'bob');
+    assert.equal('planDay' in (other.data.korundPlan ?? {}), false, 'non-Korund plan has no planDay key');
+    assert.deepEqual(planDayItems((await r.call('news', 'bob')).data), []);
   });
 }
 
@@ -116,6 +122,8 @@ test('mutants die: UTC-day Plan clock, not a Rally day, flag-off identity (mutan
   const cases = [
     { file: 'lib/korund-plan-day.ts', find: 'korundCurrentPlanStartedAt, korundNextPlanDayAt', replace: 'korundNextQuotaRallyAt as korundNextPlanDayAt, korundNextQuotaRallyAt as korundCurrentPlanStartedAt', pattern: 'Plan Day is the Plan clock UTC day, not a mid-plan Quota Rally' },
     { file: 'lib/korund-plan-day.ts', find: 'if (utcDayStartMs(last) === day) return last;', replace: 'if (last <= now) return last;', pattern: 'after the Plan Day UTC day the ceremony is closed' },
+    { file: 'lib/korund-plan-day.ts', find: 'if (utcDayStartMs(next) === day) return next;', replace: 'if (utcDayStartMs(next - 1) === day) return next;', pattern: 'after the Plan Day UTC day the ceremony is closed' },
+    { file: 'lib/korund.ts', find: 'options.planDay&&citizen?.nation_id===\'korund\'', replace: 'options.planDay', pattern: 'non-Korund plan has no planDay key' },
     { file: 'lib/korund.ts', find: 'options.planDay&&citizen?.nation_id===\'korund\'', replace: 'citizen?.nation_id===\'korund\'', pattern: 'flag off: Korund plan and news stay byte-identical' },
     { file: 'lib/national-news.ts', find: 'nationId===\'korund\'&&options.planDay', replace: 'nationId===\'korund\'', pattern: 'flag off: Korund plan and news stay byte-identical' },
     { file: 'lib/national-news.ts', find: '{ productionDrive: true, planDay: true }', replace: '{ productionDrive: true }', pattern: 'newsEditionOptions passes planDay when the calendar flag is on' },
