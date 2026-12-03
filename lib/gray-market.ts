@@ -52,7 +52,7 @@ const grayVolumeSql = (user: string): string => `(COALESCE((SELECT SUM(amount_mi
 const grayVolumeBinds = (userId: string, now: number): (string | number)[] => [userId, grayDayStart(now), userId, grayDayStart(now)];
 const volume = async (db: GameDatabase, userId: string, now: number) => Number((await db.prepare(`SELECT ${grayVolumeSql('?')} AS n`).bind(...grayVolumeBinds(userId, now)).first<{ n: number }>())?.n ?? 0);
 const capError = (remaining: number): GrayResult => ({ status: 409, reason: 'daily_cap', error: `Today's limit: ${(remaining / 100).toFixed(2)} LN left.` });
-export type GrayOptions = { dailyCap?: boolean; suspicion?: boolean; seizure?: boolean; seizureRng?: (offerId: string) => number };
+export type GrayOptions = { dailyCap?: boolean; suspicion?: boolean; seizure?: boolean; seizureRng?: (offerId: string) => number; radioListens?: boolean };
 
 export type GrayOfferView = { id: string; amountMinor: number; askRate: number; cashMinor: number; createdAt: string; expiresAt: string };
 export type GrayView = {
@@ -89,7 +89,7 @@ export async function readGray(db: GameDatabase, userId: string, now: number, op
     db.prepare(`SELECT o.* FROM gray_offers o WHERE o.clerk_user_id<>? AND ${openOffer('o')} ORDER BY o.created_at DESC, o.id DESC LIMIT 20`).bind(userId, now).all<OfferRow>(),
     db.prepare('SELECT offer_id, ask_rate, traded_at FROM gray_trades WHERE traded_at>=? ORDER BY traded_at DESC, offer_id DESC LIMIT ?').bind(now - GRAY_RUMOR_WINDOW_SECONDS, GRAY_RUMOR_TRADES).all<{ offer_id: string; ask_rate: number; traded_at: number }>(),
     options.dailyCap ? volume(db, userId, now) : Promise.resolve(0),
-    options.suspicion ? readGraySuspicion(db, userId, now) : Promise.resolve(undefined),
+    options.suspicion ? readGraySuspicion(db, userId, now, { radioListens: options.radioListens }) : Promise.resolve(undefined),
     options.seizure ? latestSeizureNotice(db, userId, now) : Promise.resolve(null),
   ]);
   const myStatus = mine ? (Number(mine.traded) ? 'accepted' : Number(mine.expires_at) > now ? 'open' : 'expired') as 'open' | 'accepted' | 'expired' : null;

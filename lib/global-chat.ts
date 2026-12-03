@@ -22,8 +22,8 @@ export const globalChatRefusals = {
 } as const;
 export type GlobalChatRefusal = keyof typeof globalChatRefusals;
 /** Why this nation cannot use the channel now, or null. `alert` is Varkand's stored level (Green when HARIMU_VARKAND_ALERT_ENABLED is off). */
-export function globalChatClosedFor(nationId: string, alert: VarkandAlert = 'green'): GlobalChatRefusal | null {
-  if (nationId === 'korund') return 'nation_closed';
+export function globalChatClosedFor(nationId: string, alert: VarkandAlert = 'green', options: { radioListen?: boolean } = {}): GlobalChatRefusal | null {
+  if (nationId === 'korund') return options.radioListen ? null : 'nation_closed';
   if (nationId === 'varkand' && alert === 'red') return 'alert_closed';
   return null;
 }

@@ -6,6 +6,7 @@ import { uuidPattern, validSquareText } from '@/lib/square-chat-validation';
 import { isShadowMuted, logShadowMuted, parseShadowMute } from '@/lib/chat-shadow-mute';
 import { chatBanRefusal } from '@/lib/chat-ban';
 import { globalChatClosedFor, globalChatFlagOn, globalChatRefusals, postGlobalChatBinds, postGlobalChatSqlFor, readGlobalChat } from '@/lib/global-chat';
+import { hiddenRadioEnabled, radioTunedToday } from '@/lib/korund-hidden-radio.ts'; // #1598
 import { readVarkandAlert, varkandAlertEnabled } from '@/lib/varkand-alert'; // #1354
 
 // #881 part 2: global chat. Flag HARIMU_GLOBAL_CHAT_ENABLED off: 404 before auth or any DB access.
@@ -13,15 +14,17 @@ export const dynamic = 'force-dynamic';
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
 const vars = () => env as unknown as { HARIMU_CHAT_BAN?: string; HARIMU_CHAT_SHADOW_MUTE?: string; HARIMU_REPORTS_ENABLED?: string };
 const now = () => Math.floor(Date.now() / 1000);
-async function citizen(request: Request) {
+async function citizen(request: Request, listenOk = false) {
   const userId = await authenticatedUserId(request);
   if (!userId) return { error: json({ error: 'Sign in required.' }, 401) };
   const db = await getDatabase();
   const nationId = (await db.prepare('SELECT nation_id FROM citizens WHERE clerk_user_id=?').bind(userId).first<{ nation_id: string | null }>())?.nation_id;
   if (!nationId) return { error: json({ error: 'Enroll in a nation first.' }, 403) };
   // #1354 (docs §18.1): closed to Korund; closed to Varkand while its stored Alert Level is Red (flag off: Green, not read). Before any chat read or write.
+  // #1598: GET may admit a radio-tuned Korund citizen; POST stays closed (INSERT still refuses Korund).
   const alert = nationId === 'varkand' && varkandAlertEnabled(env) ? (await readVarkandAlert(db)).level : 'green';
-  const closed = globalChatClosedFor(nationId, alert);
+  const radioListen = listenOk && nationId === 'korund' && hiddenRadioEnabled(env) && await radioTunedToday(db, userId, now());
+  const closed = globalChatClosedFor(nationId, alert, { radioListen });
   if (closed) return { error: json({ error: globalChatRefusals[closed], reason: closed }, 403) };
   return { userId, db };
 }
@@ -30,7 +33,7 @@ const view = async (db: Awaited<ReturnType<typeof getDatabase>>, userId: string,
 
 export async function GET(request: Request) {
   if (!globalChatFlagOn(env)) return json({ error: 'Not found.', reason: 'not_found' }, 404);
-  const c = await citizen(request); if (c.error) return c.error;
+  const c = await citizen(request, true); if (c.error) return c.error;
   return view(c.db, c.userId, now());
 }
 export async function POST(request: Request) {

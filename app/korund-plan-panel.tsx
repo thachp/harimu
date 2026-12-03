@@ -16,9 +16,10 @@ import { korundStandingCopy } from '@/lib/korund-standing-rules'; // #994
 import { bureauText, outcomeNotice, reasonText, fillText } from '@/lib/labor-bureau-text';
 import { preferenceCount } from '@/lib/labor-bureau-rules';
 import { grayText, grayRefusal, ln, fc, rate, rumorLine, walletStreetRateLine, bureauTsrLine, noOffersLine, postedLine, acceptedLine, expiredLine } from '@/lib/gray-market-text';
+import { hiddenRadioCopy } from '@/lib/hidden-radio-copy.ts';
 
 export type KorundPlanView = KorundPlan;
-export type KorundAction = 'korund-start-work' | 'korund-claim-work' | 'korund-redeem-ration' | 'korund-household-meal' | 'korund-join-ration-queue' | 'korund-cancel-ration-queue' | 'korund-redeem-coupon' | 'korund-set-preferences' | 'korund-request-assignment' | 'korund-gray-post-offer' | 'korund-gray-accept-offer';
+export type KorundAction = 'korund-start-work' | 'korund-claim-work' | 'korund-redeem-ration' | 'korund-household-meal' | 'korund-join-ration-queue' | 'korund-cancel-ration-queue' | 'korund-redeem-coupon' | 'korund-set-preferences' | 'korund-request-assignment' | 'korund-gray-post-offer' | 'korund-gray-accept-offer' | 'korund-tune-radio';
 export type KorundCommand = { action: KorundAction; requestId: string; preferences?: string[]; shiftId?: string; queueId?:string; coupon?:'clothing'|'goods'; gameWeek?: number; amountMinor?: number; askRate?: number; offerId?: string };
 /** #43: what the gray-market card asks the page to send (the page adds the request id). */
 export type GrayCommand = { action: 'korund-gray-post-offer'; amountMinor: number; askRate: number } | { action: 'korund-gray-accept-offer'; offerId: string };
@@ -80,6 +81,7 @@ export function KorundPlanPanel({ plan, scene, capacity, pending, uncertain, loc
       <p>Daily loop: complete the assigned shift, collect Labor Notes, redeem game-week food coupons at the state counter, then prepare a household meal.</p>
       <button type="button" onClick={() => onNavigate(active ? 'workplace' : plan.foodQuantity < 2 && plan.couponFoodRemaining > 0 ? 'market' : 'workplace')}>{active ? 'Check assigned shift' : plan.foodQuantity < 2 && plan.couponFoodRemaining > 0 ? 'Redeem ration coupons' : 'Open assigned work'}</button>
     </>}
+    {plan.hiddenRadio ? <section aria-label={hiddenRadioCopy.tune}><p>{plan.hiddenRadio.tuned ? hiddenRadioCopy.tuned : hiddenRadioCopy.hint}</p>{plan.hiddenRadio.suspicion ? <p title={plan.hiddenRadio.suspicion.tooltip.join(' ')}>{plan.hiddenRadio.suspicion.line} <small>({plan.hiddenRadio.suspicion.privateTag})</small></p> : null}{plan.hiddenRadio.tuned ? null : <ActionButton type="button" reason={pendingActionReason(pending, uncertain)} onClick={() => onCommand('korund-tune-radio')}>{hiddenRadioCopy.tune}</ActionButton>}</section> : null}
     {plan.gray && onGray ? <GrayMarket gray={plan.gray} pending={pending} uncertain={uncertain} onGray={onGray} /> : null}
   </NationDocument>;
 }
