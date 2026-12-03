@@ -8,7 +8,7 @@ const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), s
 const geom = look => look.pieces.map(p => [p.shape, p.x, p.y, p.z, p.sx, p.sy, p.sz].join(':')).join('|');
 const brown = 0x6d5a45, cabin = 0xcbb98a;
 
-test('flag is index 79, pack length 80, on only for the exact string "true", and off returns null', async () => {
+test('flag is index 79, pack length 81, on only for the exact string "true", and off returns null', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(cityVehicleEnabled(value), false, String(value));
   assert.equal(cityVehicleEnabled('true'), true);
   const previous = process.env[key];
@@ -40,7 +40,7 @@ test('flag is index 79, pack length 80, on only for the exact string "true", and
     assert.equal(vehicleLook('no-such').id, 'kindle'); assert.equal(geom(vehicleLook('no-such')), geom(vehicleLook('kindle')));
     assert.deepEqual(driveStep(0, 0, 0, 1, 0.5, []), { x: Math.sin(-0.025) * 0.26, z: Math.cos(-0.025) * 0.26, yaw: -0.025 });
   } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 80); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_KITS'), 78);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 81); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_KITS'), 78);
   const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));
   assert.equal(preview.vars[key], undefined); assert.equal(prod.vars[key], undefined); assert.equal(preview.vars.HARIMU_UI_PACK[key], 'true'); assert.equal(prod.vars.HARIMU_UI_PACK[key], 'false');
   assert.match(await read('lib/city-vehicle.ts'), /try \{ return process\.env\.NEXT_PUBLIC_HARIMU_CITY_VEHICLE/);

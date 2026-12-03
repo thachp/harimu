@@ -59,9 +59,10 @@ test('one neutral system voice: no byline, no AI badge, no nation, leader or out
   for (const o of [S,R,N,A]) { assert.equal('aiBadge' in o,false); assert.equal('byline' in o,false); }
   for (const t of all()) { assert.doesNotMatch(t,/Kindle Press|State Media|Court Gazette|Be it known|Chairman|Crown|President|Kindle|Korund|Aurelle|AI-generated|AI character|Notable|@/,t); assert.doesNotMatch(t,/\b(Earth|America\w*|Europe\w*|England|France|Japan|China|Russia|Tessera|NFT|on-chain)\b/,t); }
 });
-test('unwired: nothing in app/, components/ or lib/ imports wellbeing-break-copy', () => {
+test('wired by #1584 only: nothing in app/, components/ or lib/ imports wellbeing-break-copy except the reminder component', () => {
   const walk=d=>{ try { return readdirSync(d).flatMap(f=>{const p=`${d}/${f}`; return statSync(p).isDirectory()?walk(p):[p];}); } catch { return []; } };
-  for (const f of [...walk('app'),...walk('components'),...walk('lib')]) if (/\.(t|j)sx?$/.test(f)&&!f.endsWith('wellbeing-break-copy.ts')) assert.doesNotMatch(readFileSync(f,'utf8'),/wellbeing-break-copy/, f);
+  for (const f of [...walk('app'),...walk('components'),...walk('lib')]) if (/\.(t|j)sx?$/.test(f)&&!f.endsWith('wellbeing-break-copy.ts')&&f!=='app/wellbeing-reminder.tsx') assert.doesNotMatch(readFileSync(f,'utf8'),/wellbeing-break-copy/, f);
+  assert.match(readFileSync('app/wellbeing-reminder.tsx','utf8'),/from '\.\.\/lib\/wellbeing-break-copy'/);
 });
 
 test('no continuity promise anywhere in the reminders: the citizen ages and may be succeeded by an heir, and the savings shield is partial, so no body or notice says the citizen, home or savings stay as they are', () => {
