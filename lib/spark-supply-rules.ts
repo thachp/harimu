@@ -17,6 +17,13 @@ export const sparkConfig = {
   outputRatioMinPermille: 500, outputRatioMaxPermille: 2000, // PLACEHOLDER: the output ratio is clamped to 0.5-2.0
 } as const;
 
+/** #1565 Currency Confidence, 0-100, derived on read from the Price Index (nothing stored). [ASSUMPTION] Docs 12.4 give no curve (Architect ruling on #1565):
+ *  100 at a Price Index of 100 or less, then one point lost per Price Index point above 100, whole points, never below 0. Same index, same score; a lower index never lowers it. */
+export const sparkConfidence = (priceIndex: number): number => Number.isNaN(priceIndex) ? 100 : Math.min(100, Math.max(0, Math.round(100 - Math.max(0, priceIndex - sparkConfig.priceBase))));
+/** [ASSUMPTION] Bands, as for the Crown (Architect ruling on #1565): Trusted 70 and up, Wavering 40-69, Shaken below 40. */
+export type SparkConfidenceBand = 'high' | 'middle' | 'low';
+export const sparkConfidenceBand = (confidence: number): SparkConfidenceBand => confidence >= 70 ? 'high' : confidence >= 40 ? 'middle' : 'low';
+
 /** The route a Spark issuance takes. `seed` is the one opening row (the Spark already in Kindle wallets plus the treasury). */
 export type IssuanceRoute = 'normal' | 'emergency';
 export const routeCapBp = (route: string): number | null => route === 'normal' ? sparkConfig.normalCapBp : route === 'emergency' ? sparkConfig.emergencyCapBp : null;

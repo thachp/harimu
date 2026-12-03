@@ -44,6 +44,7 @@ const flagOffPins = {
   HARIMU_CITY_EXPEDITION_TRAVEL_ENABLED: 'city-expedition-travel-1537.test.mjs', // #1537 flag off: founding SQL and 200 response are unchanged and city_expeditions is not read (index 106)
   HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED: 'battle-frontier-capture-1541.test.mjs', // #1541 flag off: a stored attacker win writes no transfer, refusal, or square change
   HARIMU_ACCOUNT_EXPORT_ENABLED: 'account-export-1538.test.mjs', // #1538 flag off: the export route is 404 before auth or any read, and /api/citizen flags has no accountExport (index 108)
+  HARIMU_SPARK_CONFIDENCE_ENABLED: 'spark-confidence-1565.test.mjs', // #1565 flag off: the Reserve Board payload has no confidence key and the card has no confidence row (index 110)
   HARIMU_KINDLE_VOTER_TENURE_ENABLED: 'kindle-voter-tenure-1564.test.mjs', // #1564 flag off: the three vote routes never read citizens.created_at and their payloads carry no tenure key (index 109)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
