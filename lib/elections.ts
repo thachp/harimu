@@ -22,7 +22,7 @@ export const electionSchemas=[
  `CREATE INDEX IF NOT EXISTS idx_anonymous_ballots_election ON civic_anonymous_ballots(election_id)`,
 ];
 export type {DistrictBallotCount};
-export type ElectionResult=RunoffResult&{districts?:DistrictBallotCount[]};
+export type ElectionResult=RunoffResult&{districts?:DistrictBallotCount[];turnout?:string};
 export type ElectionSnapshot={nationId:'kindle';id:string;candidates:readonly {id:string;name:string;platform:string}[];status:'waiting'|'open'|'closed';opensAt:number|null;closesAt:number|null;voted:boolean;result:ElectionResult|null;privacyReady:boolean;privacyReason:string};
 /** #1416 (migration 0130): a local database created before the column existed gets it once. Null is a pre-migration receipt. */
 export const receiptDistrictColumn='ALTER TABLE civic_voter_receipts ADD COLUMN district_id TEXT';
