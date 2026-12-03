@@ -12,10 +12,15 @@ export function cityKitsEnabled(value: string | undefined = cityKitsFlag()): boo
 export function cityDriveKit(nationId: string): PlaceKit | null { return cityKitsEnabled() ? placeKit(nationId) : null; }
 export type CityPiece = { sx: number; sy: number; sz: number; y: number };
 export type CityNear = { wall: CityPiece; roof: CityPiece; sphere: boolean; cap: CityPiece | null };
-/** No kit is today's near block: the same box and flat roof slab. The block's x and z stay put. */
+/** [ASSUMPTION] Neighbours sit on a 1.55 grid, so a kit footprint wider than 1.45 reads as one slab. No kit stays 1. */
+export function cityFootprintScale(block: { w: number }, kit: PlaceKit | null): number {
+  if (!kit || !(block.w > 0)) return 1;
+  return Math.min(kit.width, 1.45 / block.w);
+}
+/** No kit is today's near block: the same box and flat roof slab. The block's x and z stay put. Height and roof style stay the kit's. */
 export function cityNearPose(block: { w: number; d: number; h: number }, kit: PlaceKit | null, low = false): CityNear {
   if (!kit) return { wall: { sx: block.w, sy: block.h, sz: block.d, y: block.h / 2 }, roof: { sx: block.w * 1.12, sy: 0.36, sz: block.d * 1.12, y: block.h + 0.2 }, sphere: false, cap: null };
-  const w = block.w * kit.width, d = block.d * kit.width, h = block.h * kit.height, pose = roofPose(kit.roof, w, h, low);
+  const span = cityFootprintScale(block, kit), w = block.w * span, d = block.d * span, h = block.h * kit.height, pose = roofPose(kit.roof, w, h, low);
   return { wall: { sx: w, sy: h, sz: d, y: h / 2 }, roof: pose.piece, sphere: pose.sphere, cap: pose.cap };
 }
 export type Spot = { x: number; z: number };
@@ -35,11 +40,11 @@ export function cityBlocks(low = false, riverX = 8): Block[] {
   }
   if (blocks.length % 2) blocks.pop(); return low ? blocks.filter((_, i) => i % 2 === 0) : blocks;
 }
-export function driveStep(x: number, z: number, yaw: number, throttle: number, steer: number, blocks: readonly Block[]): { x: number; z: number; yaw: number } {
+export function driveStep(x: number, z: number, yaw: number, throttle: number, steer: number, blocks: readonly Block[], scale = 1): { x: number; z: number; yaw: number } {
   const nextYaw = yaw - Math.max(-1, Math.min(1, steer)) * 0.05;
   let nx = x + Math.sin(nextYaw) * throttle * 0.26, nz = z + Math.cos(nextYaw) * throttle * 0.26;
   for (const block of blocks) {
-    const dx = nx - block.x, dz = nz - block.z, min = block.w / 2 + 0.35, len = Math.hypot(dx, dz);
+    const dx = nx - block.x, dz = nz - block.z, min = (block.w * scale) / 2 + 0.35, len = Math.hypot(dx, dz);
     if (len < min) { nx = block.x + (len ? dx / len : 1) * min; nz = block.z + (len ? dz / len : 0) * min; }
   }
   return { x: Math.max(-17.5, Math.min(17.5, nx)), z: Math.max(-17.5, Math.min(17.5, nz)), yaw: nextYaw };
