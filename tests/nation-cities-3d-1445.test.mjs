@@ -2,6 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { expandFlagPacks, FLAG_PACKS, varsForProcessEnv } from '../lib/flag-pack.mjs'; import { citiesForNation } from '../lib/cities.ts';
 import { nationBounds, nationCamera, nationCities3dEnabled, NATION_CITIES_3D_FLAG, nationCityLayout, nationRoads, nearestCity, pillHit, pillInView } from '../lib/nation-cities-3d.ts';
+import { placeKitsEnabled } from '../lib/place-kits.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), key = NATION_CITIES_3D_FLAG;
 test('flag is index 76, exact "true", preview on and production off', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(nationCities3dEnabled(value), false, String(value)); assert.equal(nationCities3dEnabled('true'), true); const previous = process.env[key]; try { delete process.env[key]; assert.equal(nationCities3dEnabled(), false); process.env[key] = 'true'; assert.equal(nationCities3dEnabled(), true); } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
@@ -22,4 +23,15 @@ test('the scene is cities only, shares three, and falls back without the flag', 
   assert.doesNotMatch(`${scene}\n${country}\n${lib}`, /army-map|lib\/siege|lib\/military|Mirrorhall|Port Aris|Stonehaven|Hello traveler/); assert.match(country, /nationCities3dEnabled\(\) && desktopGateEnabled\(\)/); assert.match(await read('app/game-shell.tsx'), /nationCities3dEnabled\(\) \? ' game-nation-cities-3d'/);
   const rules = [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/(?:^|\})([^{}]+)\{/g)].map(match => match[1].trim()).filter(Boolean); for (const sel of rules) for (const part of sel.split(',')) assert.match(part.trim(), /^\.game-nation-cities-3d\b/, part);
   const lum = hex => { const n = Number.parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255].map(v => { const s = v / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }).reduce((t, c, i) => t + c * [0.2126, 0.7152, 0.0722][i], 0); }; assert.doesNotMatch(css, /overflow-wrap:\s*anywhere|word-break:\s*break-all/); assert.match(css, /:focus-visible/); assert.match(css, /:has\(\.nation-cities-live\) \.nation-cities-map>button\{[^}]*clip:rect/); assert.match(css, /nation-cities-map>button:focus-visible\{[^}]*clip:auto/); assert.doesNotMatch(css, /nation-cities-map>button\{[^}]*display:\s*none/); assert.doesNotMatch(css, /\.pin\{[^}]*z-index/); assert.match(css, /nation-cities-live\{[^}]*overflow:hidden/); assert.match(css, /aria-pressed=true\]\{background:#d0ad54;color:#0b2631/); const ratio = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); }; assert.ok(ratio('#f3ecd6', '#0b2631') >= 4.5); assert.ok(ratio('#0b2631', '#d0ad54') >= 4.5);
+});
+test('PLACE_KITS off keeps the original nation box geometry', async () => {
+  const kits = 'NEXT_PUBLIC_HARIMU_PLACE_KITS', previous = process.env[kits];
+  try { delete process.env[kits]; assert.equal(placeKitsEnabled(), false); }
+  finally { if (previous === undefined) delete process.env[kits]; else process.env[kits] = previous; }
+  const scene = await read('app/nation-cities-scene.tsx'), off = scene.slice(scene.indexOf('if (!kits)'), scene.indexOf('} else { const h = base * kits.height'));
+  assert.match(scene, /const kits = placeKitsEnabled\(\) \? placeKit\(nationId\) : null/); assert.match(scene, /new THREE\.BoxGeometry\(1, 1, 1\)/); assert.match(scene, /kits\?\.roof === 'dome' \? new THREE\.SphereGeometry/);
+  assert.match(off, /dummy\.scale\.set\(i \? 0\.72 : 1\.15, h, i \? 0\.72 : 1\.15\)/); assert.match(off, /dummy\.position\.set\(spot\.x \+ Math\.cos\(a\) \* \(i \? 1\.15 : 0\), h \/ 2, spot\.z \+ Math\.sin\(a\) \* \(i \? 1\.15 : 0\)\)/);
+  assert.match(off, /dummy\.position\.y = h \+ 0\.14/); assert.match(off, /dummy\.scale\.y = 0\.28/); assert.doesNotMatch(off, /roofPose|SphereGeometry|kits\.height|kits\.width/);
+  const base = i => (i === 0 ? 2.6 : 0.85) + (i % 3) * 0.3, wall = i => ({ w: i ? 0.72 : 1.15, y: base(i) / 2, h: base(i) }), roof = i => ({ y: base(i) + 0.14, sy: 0.28 });
+  assert.deepEqual(wall(0), { w: 1.15, y: 1.3, h: 2.6 }); assert.deepEqual(roof(0), { y: 2.74, sy: 0.28 }); assert.deepEqual(wall(1), { w: 0.72, y: 0.575, h: 1.15 }); assert.equal(roof(1).y, 1.29);
 });
