@@ -583,3 +583,5 @@ header.game-hud[data-nation-skin=aurelle]{--skin-ground:#0d1c2b;--skin-chip:#142
   .game-crest-strip>.game-context-heading>span{white-space:nowrap}
 }
 @media(max-width:760px){.game-crest-strip .game-context-items{grid-template-columns:repeat(auto-fill,minmax(min(100%,calc(120px * var(--text-scale, 1))),1fr));overflow:visible;min-width:0}.game-crest-strip .game-context-items>button{width:auto;max-width:100%;min-width:44px;min-height:44px}}
+/* #1584: break reminder card (flag NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS). Non-modal, never blocks play. */
+.wellbeing-reminder{position:fixed;z-index:20;left:14px;bottom:14px;width:min(340px,calc(100% - 28px));display:flex;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#123c43f5;border:1px solid #5d959c;color:#d7edee}.wellbeing-reminder strong,.wellbeing-reminder p{flex-basis:100%;margin:0}.wellbeing-reminder button{min-height:44px}
