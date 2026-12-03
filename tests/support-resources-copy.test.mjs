@@ -59,7 +59,13 @@ test('AI fallback lines: each says it is an AI, steps out of character or the st
 test('no detection or logging language, no urgency, no real-world references beyond "real-world help", no on-chain or Tessera topics', () => {
   for (const t of all()) { assert.doesNotMatch(t,/\b(detect\w*|flag\w*|log\w*|record\w*|monitor\w*|track\w*|profile\w*|notice\w*|we saw|we noticed|report\w*|alert\w*|escalat\w*)\b/i,t); assert.doesNotMatch(t,/!/,t); assert.doesNotMatch(t,/Tessera|NFT|on-chain|token\w*/i,t); }
 });
-test('unwired: nothing in app/, components/ or lib/ imports support-resources-copy', () => {
+test('wired only by the support panel (#1591): app/support-panel.tsx is the one importer, and aiDistressFallbacks is used by nothing', () => {
   const walk=d=>{ try { return readdirSync(d).flatMap(f=>{const p=`${d}/${f}`; return statSync(p).isDirectory()?walk(p):[p];}); } catch { return []; } };
-  for (const f of [...walk('app'),...walk('components'),...walk('lib')]) if (/\.(t|j)sx?$/.test(f)&&!f.endsWith('support-resources-copy.ts')) assert.doesNotMatch(readFileSync(f,'utf8'),/support-resources-copy/, f);
+  const importers=[];
+  for (const f of [...walk('app'),...walk('components'),...walk('lib')]) if (/\.(t|j)sx?$/.test(f)&&!f.endsWith('support-resources-copy.ts')) {
+    const text=readFileSync(f,'utf8');
+    if (/support-resources-copy/.test(text)) importers.push(f);
+    assert.doesNotMatch(text,/aiDistressFallbacks/, `${f}: the AI distress lines stay unwired (no distress detection)`);
+  }
+  assert.deepEqual(importers,['app/support-panel.tsx']);
 });
