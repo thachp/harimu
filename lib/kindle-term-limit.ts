@@ -42,14 +42,16 @@ export async function readPresidentialTerms(db: GameDatabase): Promise<President
   return consecutivePresidentialTerms(cycles);
 }
 
+/** The payload key: the derived terms plus the panel line (built here so the panel imports nothing new). proposal: true marks the new wording. */
+export type PresidentialTermsPayload = PresidentialTerms & { line: string; proposal: true };
+
 /** Flag off, or any nation but Kindle: unchanged and no read. No sitting winner: unchanged (no key). */
-export async function withPresidentialTerms<T extends { nationId: string }>(db: GameDatabase, snapshot: T | null, env: unknown): Promise<T | (T & { presidentialTerms: PresidentialTerms }) | null> {
+export async function withPresidentialTerms<T extends { nationId: string }>(db: GameDatabase, snapshot: T | null, env: unknown): Promise<T | (T & { presidentialTerms: PresidentialTermsPayload }) | null> {
   if (!snapshot || snapshot.nationId !== 'kindle' || !kindleTermLimitEnabled(env)) return snapshot;
-  const presidentialTerms = await readPresidentialTerms(db);
-  return presidentialTerms ? { ...snapshot, presidentialTerms } : snapshot;
+  const terms = await readPresidentialTerms(db);
+  return terms ? { ...snapshot, presidentialTerms: { ...terms, line: termLimitLine(terms), proposal: true as const } } : snapshot;
 }
 
-/** proposal: true (new wording). The only numbers are the limit and the derived count. The sit-out sentence appears only when mustSitOut. */
-export const termLimitLineProposal = true;
+/** proposal: true (new wording; the payload carries it). The only numbers are the limit and the derived count. The sit-out sentence appears only when mustSitOut. */
 export const termLimitLine = (t: PresidentialTerms) =>
   `A President may serve at most ${t.maxConsecutiveTerms} consecutive terms. ${t.incumbentName} is serving term ${t.terms} of ${t.maxConsecutiveTerms}.${t.mustSitOut ? ` ${t.incumbentName} must sit out the next race and may run again after one term out.` : ''}`;

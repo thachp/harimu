@@ -17,6 +17,7 @@ import { KINDLE_MAX_CONSECUTIVE_TERMS } from '../lib/kindle-election.ts';
 import { KINDLE_TERM_LIMIT_FLAG, consecutivePresidentialTerms, kindleTermLimitEnabled, termLimitLine } from '../lib/kindle-term-limit.ts';
 
 const win = (winnerId, winnerName = winnerId && `Name of ${winnerId}`) => ({ winnerId, winnerName });
+const payload = t => ({ ...t, line: termLimitLine(t), proposal: true });
 const A = win('ines-varro', 'Ines Varro'), B = win('tobin-achterberg', 'Tobin Achterberg');
 
 test('pure: streak of the latest winner over consecutive closed cycles, capped at the docs limit; a loss, a no-winner cycle or a missing result resets it', () => {
@@ -44,8 +45,7 @@ test('copy: proposal wording; the sit-out sentence only when mustSitOut; only th
   assert.equal(two, 'A President may serve at most 2 consecutive terms. Ines Varro is serving term 2 of 2. Ines Varro must sit out the next race and may run again after one term out.');
   assert.doesNotMatch(one, /sit out|run again/);
   for (const line of [one, two]) assert.deepEqual(line.match(/\d+/g).filter(n => !['1', '2'].includes(n)), []);
-  assert.match(readFileSync('lib/kindle-term-limit.ts', 'utf8'), /termLimitLineProposal = true/);
-});
+  });
 
 test('flag: exact "true" (direct or GRAY pack), GRAY 117 appended after #1600, preview on and production off', () => {
   assert.equal(KINDLE_TERM_LIMIT_FLAG, 'HARIMU_KINDLE_TERM_LIMIT_ENABLED');
@@ -79,14 +79,15 @@ for (const backend of backends) {
     r.setFixtureEnv('HARIMU_KINDLE_TERM_LIMIT_ENABLED', 'false'); assert.equal('presidentialTerms' in await gov(r), false);
     r.setFixtureEnv('HARIMU_KINDLE_TERM_LIMIT_ENABLED', 'true');
     const one = await spy(r, () => gov(r));
-    assert.deepEqual(one.result.presidentialTerms, { incumbentId: 'ines-varro', incumbentName: 'Ines Varro', terms: 1, maxConsecutiveTerms: 2, mustSitOut: false });
+    assert.deepEqual(one.result.presidentialTerms, { incumbentId: 'ines-varro', incumbentName: 'Ines Varro', terms: 1, maxConsecutiveTerms: 2, mustSitOut: false, line: 'A President may serve at most 2 consecutive terms. Ines Varro is serving term 1 of 2.', proposal: true });
     assert.ok(one.sql.every(q => !/^\s*(INSERT|UPDATE|DELETE)/i.test(q) || !/civic_elections/.test(q)), 'no write to civic_elections from the term read');
     await cycle(r, { winner: 'ines-varro' });
-    assert.deepEqual((await gov(r)).presidentialTerms, { incumbentId: 'ines-varro', incumbentName: 'Ines Varro', terms: 2, maxConsecutiveTerms: 2, mustSitOut: true });
+    assert.deepEqual((await gov(r)).presidentialTerms, payload(consecutivePresidentialTerms([A, A])));
+    assert.match((await gov(r)).presidentialTerms.line, /must sit out the next race/);
     await cycle(r, { winner: 'ines-varro' });
     assert.equal((await gov(r)).presidentialTerms.terms, 2, 'capped');
     await cycle(r, { winner: 'tobin-achterberg' });
-    assert.deepEqual((await gov(r)).presidentialTerms, { incumbentId: 'tobin-achterberg', incumbentName: 'Tobin Achterberg', terms: 1, maxConsecutiveTerms: 2, mustSitOut: false }, 'a different winner resets');
+    assert.deepEqual((await gov(r)).presidentialTerms, payload(consecutivePresidentialTerms([B])), 'a different winner resets');
     await cycle(r, { winner: 'tobin-achterberg', names: ['Ines Varro', 'Tobin Achterberg', 'Mara Quell'] });
     assert.equal((await gov(r)).presidentialTerms.terms, 2);
     await cycle(r, { winner: 'tobin-achterberg', names: ['Ines Varro', 'A New Nominee', 'Mara Quell'] });
@@ -124,11 +125,11 @@ test('flag off the rest of the payload is byte-identical (key absent); panel: th
   const html = props => renderToStaticMarkup(React.createElement(LeaderPanel, { snapshot: { ...snapshot, ...props } }));
   const none = html({});
   assert.doesNotMatch(none, /Term limit|consecutive terms/);
-  const one = html({ presidentialTerms: consecutivePresidentialTerms([A]) }), two = html({ presidentialTerms: consecutivePresidentialTerms([A, A]) });
+  const one = html({ presidentialTerms: payload(consecutivePresidentialTerms([A])) }), two = html({ presidentialTerms: payload(consecutivePresidentialTerms([A, A])) });
   assert.match(one, /aria-label="Term limit"[^>]*>A President may serve at most 2 consecutive terms\. Ines Varro is serving term 1 of 2\.</);
   assert.doesNotMatch(one, /must sit out/); assert.match(two, /serving term 2 of 2\. Ines Varro must sit out the next race and may run again after one term out\./);
   assert.equal(one.replace(/<p role="status" aria-label="Term limit">.*?<\/p>/, ''), none, 'the line is the only difference');
-  const korund = renderToStaticMarkup(React.createElement(LeaderPanel, { snapshot: { ...simulateGovernment({ nationId: 'korund', availableBudgetMinor: 0, foodSecurity: 35, petitionCounts: {} }), presidentialTerms: consecutivePresidentialTerms([A]) } }));
+  const korund = renderToStaticMarkup(React.createElement(LeaderPanel, { snapshot: { ...simulateGovernment({ nationId: 'korund', availableBudgetMinor: 0, foodSecurity: 35, petitionCounts: {} }), presidentialTerms: payload(consecutivePresidentialTerms([A])) } }));
   assert.doesNotMatch(korund, /consecutive terms/, 'Kindle only');
   const route = readFileSync('app/api/citizen/route.ts', 'utf8');
   assert.equal(route.match(/withPresidentialTerms\(database/g).length, 3, 'all three government responses');
@@ -147,8 +148,9 @@ test('mutants die: flag, nation, cap, streak, reset, persona, slate lookup, no-w
     { file: L, find: 'ORDER BY opens_at DESC, id DESC LIMIT ?', replace: 'ORDER BY opens_at ASC, id ASC LIMIT ?', pattern: G },
     { file: L, find: 'closed_at IS NOT NULL AND result_json IS NOT NULL', replace: 'closed_at IS NOT NULL', pattern: G },
     { file: L, find: 'slate.find(candidate => candidate.id === winner)?.name', replace: 'winner', pattern: G },
-    { file: L, find: 'return presidentialTerms ? { ...snapshot, presidentialTerms } : snapshot;', replace: 'return { ...snapshot, presidentialTerms: presidentialTerms as never };', pattern: G },
+    { file: L, find: ' } } : snapshot;', replace: ' } } : { ...snapshot, presidentialTerms: null as never };', pattern: G },
     { file: L, find: '${t.mustSitOut ?', replace: '${true ?', pattern: U },
+    { file: L, find: 'proposal: true as const', replace: 'proposal: false as never', pattern: G },
     { file: P, find: '{snapshot.presidentialTerms && snapshot.nationId===\'kindle\' &&', replace: '{snapshot.presidentialTerms &&', pattern: S },
     { file: R, find: "withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, governmentRead", replace: "withHoarvaleBills(database, await withPolicyLedger(database, governmentRead", pattern: S },
   ];
