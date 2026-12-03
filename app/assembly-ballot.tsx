@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { AssemblySnapshot } from '../lib/assembly';
 import { ballotExplainer, resultsCaption } from '../lib/assembly-copy';
+import { resultsCaption as turnoutCaption } from '../lib/kindle-certification-copy';
 import { NationDocument } from './nation-document';
 import { AiBadge } from './ai-disclosure';
 import { ActionButton } from './action-button';
@@ -40,6 +41,7 @@ export function AssemblyPanel({ snapshot, selected, onSelect, onVote, reason, er
     {error && <p role="alert">{error}</p>}
     {snapshot.status === 'closed' && result && <section aria-label="Published Assembly count">
       <p>{resultsCaption.humanVotesOnly.text} {resultsCaption.districtCounts.text}</p>
+      {result.turnout ? <p>{turnoutCaption.turnout.replace('{turnout}', result.turnout)}</p> : null}
       {result.districts.map(d => <div key={d.districtId}><h4>{d.name}</h4>
         <table><thead><tr><th>Party list</th><th>Human votes</th><th>Seats won</th><th>Seats now</th></tr></thead>
           <tbody>{snapshot.parties.map(p => <tr key={p.id}><td>{name(p.id)}</td><td>{d.human[p.id]}</td><td>{d.seatsWon[p.id]}</td><td>{d.seatsAfter[p.id]}</td></tr>)}</tbody></table>

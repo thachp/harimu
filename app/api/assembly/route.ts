@@ -8,6 +8,9 @@ import { isSameOriginCommand, readCommandObject } from '@/lib/command-request';
 import { validPetitionId } from '@/lib/collective-petitions';
 import { ballotPrivacyReason } from '@/lib/ballot-privacy';
 import { assemblyBallotSql, assemblyEnabled, assemblyMarkWrittenSql, assemblyElectionIdFor, assemblyReceiptSql, assemblyScope, assemblyTiming, citizenDistrict, ensureAssemblyElection, finalizeAssembly, isParty, readAssembly, type AssemblyBindings } from '@/lib/assembly';
+import { flagOn } from '@/lib/flag-pack.mjs';
+import { presidentialTurnoutDenominator, turnoutShare, type TurnoutBindings } from '@/lib/kindle-presidential-turnout';
+import type { GameDatabase } from '@/lib/database-contract';
 
 export const dynamic = 'force-dynamic';
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'private, no-store' } });
@@ -26,6 +29,16 @@ async function eligibility(scope: ReturnType<typeof assemblyScope>, userId: stri
   return kindleEligibility(await readVerification(userId), { on, reason: 'Signed-in Kindle citizens may vote once in this preview PoC.' }, on ? null : await readVoterTenure(db, flags, userId), on ? null : await readVoterActivity(db, flags, userId));
 }
 
+// #1592: flag off returns the snapshot unchanged (no turnout key, no citizen scan). Flag on: a closed counted midterm (kindle-assembly-midterm-*, tier1-human-v1) gains a derived turnout share on read; stored result_json is unchanged. The account-preview PoC never gets turnout.
+export const assemblyTurnoutEnabled = (value: unknown = env) => flagOn(value, 'HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED');
+async function published(db: GameDatabase, userId: string, now: number, scope: ReturnType<typeof assemblyScope>, timing: ReturnType<typeof assemblyTiming>) {
+  const snapshot = await readAssembly(db, userId, now, scope, timing);
+  if (!assemblyTurnoutEnabled(env)) return snapshot;
+  if (snapshot.status !== 'closed' || !snapshot.result || snapshot.scope !== 'tier1' || !snapshot.id.startsWith('kindle-assembly-midterm-')) return snapshot;
+  const turnout = turnoutShare(snapshot.result.humanBallots, await presidentialTurnoutDenominator(db, env as unknown as TurnoutBindings, now));
+  return { ...snapshot, result: { ...snapshot.result, turnout } };
+}
+
 export async function GET(request: Request) {
   if (!assemblyEnabled(bindings())) return json({ enabled: false }, 404);
   const userId = await authenticatedUserId(request);
@@ -33,7 +46,8 @@ export async function GET(request: Request) {
   const { db, kindle } = await kindleCitizen(userId);
   if (!kindle) return json({ error: 'The Assembly election is for Kindle citizens only.' }, 403);
   const scope = assemblyScope(bindings());
-  return json({ ...await readAssembly(db, userId, Math.floor(Date.now() / 1000), scope, assemblyTiming(bindings())), eligibility: await eligibility(scope, userId) });
+  const now = Math.floor(Date.now() / 1000);
+  return json({ ...await published(db, userId, now, scope, assemblyTiming(bindings())), eligibility: await eligibility(scope, userId) });
 }
 
 export async function POST(request: Request) {
@@ -53,7 +67,7 @@ export async function POST(request: Request) {
   if (body.action !== 'vote' || body.electionId !== assemblyElectionIdFor(scope, assemblyTiming(bindings()), Math.floor(Date.now() / 1000)) || !validPetitionId(body.requestId) || !isParty(body.partyId)) return json({ error: 'Pick exactly one party list and use a valid ballot receipt.' }, 400);
   const now = Math.floor(Date.now() / 1000), requestId = body.requestId, partyId = body.partyId, timing = assemblyTiming(bindings()), electionId = assemblyElectionIdFor(scope, timing, now);
   const receipt = () => db.prepare('SELECT election_id,clerk_user_id,ballot_written FROM assembly_voter_receipts WHERE request_id=?').bind(requestId).first<{ election_id: string; clerk_user_id: string; ballot_written: number }>();
-  const snapshot = async (extra: Record<string, unknown>) => json({ ...extra, ...await readAssembly(db, userId, now, scope, timing), eligibility: eligible });
+  const snapshot = async (extra: Record<string, unknown>) => json({ ...extra, ...await published(db, userId, now, scope, timing), eligibility: eligible });
   const prior = await receipt();
   if (prior) {
     if (prior.election_id !== electionId || prior.clerk_user_id !== userId || Number(prior.ballot_written) !== 1) return json({ error: 'Ballot receipt already used.' }, 409);
