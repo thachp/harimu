@@ -1,4 +1,4 @@
-/** #1565 (docs 12.4 "Currency Confidence (0-100)"): HARIMU_SPARK_CONFIDENCE_ENABLED (GRAY 111, index 110; needs HARIMU_SPARK_SUPPLY_ENABLED). A derived 0-100 score from the Price Index shown as one
+/** #1565 (docs 12.4 "Currency Confidence (0-100)"): HARIMU_SPARK_CONFIDENCE_ENABLED (GRAY 111, index 111; needs HARIMU_SPARK_SUPPLY_ENABLED). A derived 0-100 score from the Price Index shown as one
  *  extra Reserve Board line. The curve (100 at an index of 100 or less, minus one point per index point above it, floor 0) and the bands (Trusted 70+, Wavering 40-69, Shaken below 40) are
  *  [ASSUMPTION] (Architect ruling on #1565). Read-only; flag off: payload and card unchanged. SQLite + PGlite. Mutants run in mutantTree() copies only (never lib/). */
 import assert from 'node:assert/strict';
@@ -59,12 +59,12 @@ test('bands: no reading (NaN or a missing Price Index) omits the key and the row
   assert.equal(spark.withSparkConfidence({ ...board, priceIndex: 100 }, true).confidence, 100);
 });
 
-test('flag pack: GRAY 111 at dense index 110, preview true, production false, no migration', () => {
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 110);
+test('flag pack: GRAY 111 at dense index 111, preview true, production false, no migration', () => {
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 111);
   const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8'));
   assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true'); assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 110); assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 110);
+  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 111); assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 111);
 });
 
 const backends = process.env.HARIMU_MUTANT_BACKENDS ? process.env.HARIMU_MUTANT_BACKENDS.split(',') : ['sqlite', 'postgres'];

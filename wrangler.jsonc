@@ -281,6 +281,8 @@
       "HARIMU_ACCOUNT_EXPORT_ENABLED": "true",
       // #1564: with the flag on, casting a Kindle presidential, Assembly or primaries vote on the Tier-1 path also needs 14 real days since citizens.created_at (docs §9.2 "Citizen tenure"). Preview-citizen scope, the verification gate and QA test citizens (HARIMU_QA_TEST_CITIZENS) are unchanged. Off: no read, every vote route as before. GRAY 110 at index 109, after #1538 account export (index 108).
       "HARIMU_KINDLE_VOTER_TENURE_ENABLED": "true",
+      // #1577: a Kindle buyer whose citizens.created_at is under 48 real hours old may spend at most 200.00 SPK per rolling 24 h on fixed-lot listing buys (docs §12.10 "Newcomer farming", §20 "Economy guards"); over the cap the buy is 409 newcomer_daily_cap. Off: fillListingSql and the player market read are unchanged and created_at is not read. GRAY 112.
+      "HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED": "true",
       // #1565: Kindle Spark Currency Confidence (0-100), derived on read from the Price Index and shown as one extra Reserve Board line (docs 12.4; the curve and the bands are [ASSUMPTION], ARC ruling on #1565). Needs HARIMU_SPARK_SUPPLY_ENABLED. Off: the Reserve Board payload and card are unchanged. Read-only; the Stability feed is a separate follow-up.
       "HARIMU_SPARK_CONFIDENCE_ENABLED": "true"
     },
