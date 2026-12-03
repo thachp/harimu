@@ -5,7 +5,7 @@ import {authenticatedUserId} from '@/lib/auth';
 import {getDatabase} from '@/lib/db';
 import {readVerification} from '@/lib/verification';
 import {kindleEligibility} from '@/lib/kindle-eligibility';
-import {readVoterTenure,type VoterTenureBindings} from '@/lib/kindle-voter-tenure';
+import {readVoterActivity,readVoterTenure,type VoterActivityBindings} from '@/lib/kindle-voter-tenure';
 import {latchAfterWrite} from '@/lib/first-week-server';
 import {isSameOriginCommand,readCommandObject} from '@/lib/command-request';
 import {validPetitionId} from '@/lib/collective-petitions';
@@ -31,10 +31,11 @@ function published(snapshot:ElectionSnapshot,now:number){
  const certification=kindleCertification({status:snapshot.status,closesAt:snapshot.closesAt,now,confirmed:snapshot.result!==null,winnerName});
  return certification?{...snapshot,certification}:snapshot;
 }
-// #1564 (docs §9.2): flag off or the preview exception: exactly the old {eligible,scope,reason}. Flag on, Tier-1 path: also 14 real days of tenure (reason says how many days remain).
+// #1564 / #1574 (docs §9.2): flag off or the preview exception: exactly the old {eligible,scope,reason}. Tenure flag on, Tier-1 path: also 14 real days of tenure; dormancy also on: a login in the last 14 real days.
 async function voterEligibility(db:GameDatabase,userId:string,accountLevel:boolean,verification:Awaited<ReturnType<typeof readVerification>>){
- const e=kindleEligibility(verification,{on:accountLevel,reason:'Signed-in Kindle citizens may vote once in this preview PoC.'},accountLevel?null:await readVoterTenure(db,env as unknown as VoterTenureBindings,userId));
- return {ok:e.eligible,view:{eligible:e.eligible,scope:e.scope,reason:e.reason,...(e.tenure?{tenure:e.tenure}:{})}};
+ const bindings=env as unknown as VoterActivityBindings;
+ const e=kindleEligibility(verification,{on:accountLevel,reason:'Signed-in Kindle citizens may vote once in this preview PoC.'},accountLevel?null:await readVoterTenure(db,bindings,userId),accountLevel?null:await readVoterActivity(db,bindings,userId));
+ return {ok:e.eligible,view:{eligible:e.eligible,scope:e.scope,reason:e.reason,...(e.tenure?{tenure:e.tenure}:{}),...(e.activity?{activity:e.activity}:{})}};
 }
 export async function GET(request:Request){
  const userId=await authenticatedUserId(request);if(!userId)return json({error:'Sign in required.'},401);
