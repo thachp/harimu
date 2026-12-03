@@ -1,7 +1,8 @@
 /** #82 slice 2: the Ownership overlay. Pure helpers for the read-only GET /api/world/ownership.
  *  #1557: contested squares are the claim block of each open siege (docs §6.2). No writes.
  *  #1558: occupied squares were transferred in an open war and the capturer still owns them. No writes.
- *  #1589: that owner must differ from the square's pre-war owner, so a square lost and retaken is omitted. No writes. */
+ *  #1589: that owner must differ from the square's pre-war owner, so a square lost and retaken is omitted. No writes.
+ *  #1597: the overlay and the square inspector show those arrays (docs §6.2 owner/status, §23.1 ownership overlay, §23.2 a symbol plus a word). No writes. */
 import { claimSquares, type CityKind, type Point } from './siege.ts';
 
 export type OwnershipMap = { width: number; height: number; cells: [number, number, string][]; totals: { nationId: string; squares: number }[]; contested?: [number, number][]; occupied?: [number, number][] };
@@ -43,5 +44,56 @@ export function occupiedSquares(transfers: readonly OccupationTransfer[], square
     out.push([transfer.x, transfer.y]);
   }
   return out.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+}
+
+/** Text-presentation glyphs (U+FE0E), not emoji, so contested and occupied render the same everywhere. */
+export const CONTESTED_MARK = '\u2694\uFE0E';
+export const OCCUPIED_MARK = '\u2691\uFE0E';
+export const CONTESTED_LABEL = 'Contested';
+export const OCCUPIED_LABEL = 'Occupied';
+const pairs = (list: readonly [number, number][] | undefined): readonly [number, number][] => Array.isArray(list) ? list : [];
+
+/** Membership in an API list. The client does not fog or clip; the route already did (#1381). */
+export function squareListed(list: readonly [number, number][] | undefined, x: number, y: number): boolean {
+  return pairs(list).some(([px, py]) => px === x && py === y);
+}
+
+/** Status words with their glyphs, or null when the square is neither. Both: contested glyph, "Contested", occupied glyph, then "occupied". */
+export function ownershipStatusLabel(contested: boolean, occupied: boolean): string | null {
+  if (contested && occupied) return `${CONTESTED_MARK} ${CONTESTED_LABEL}, ${OCCUPIED_MARK} occupied`;
+  if (contested) return `${CONTESTED_MARK} ${CONTESTED_LABEL}`;
+  if (occupied) return `${OCCUPIED_MARK} ${OCCUPIED_LABEL}`;
+  return null;
+}
+
+export type StatusMark = { x: number; y: number; status: 'contested' | 'occupied' | 'contested occupied'; text: string };
+/** One mark per square the API listed, in that order. A square in both lists is drawn once, contested first. */
+export function ownershipStatusMarks(contested: readonly [number, number][] | undefined, occupied: readonly [number, number][] | undefined): StatusMark[] {
+  const occ = new Set(pairs(occupied).map(([x, y]) => `${x},${y}`)), seen = new Set<string>(), out: StatusMark[] = [];
+  for (const [x, y] of pairs(contested)) {
+    const key = `${x},${y}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const both = occ.has(key);
+    const text = ownershipStatusLabel(true, both);
+    if (text) out.push({ x, y, status: both ? 'contested occupied' : 'contested', text });
+  }
+  for (const [x, y] of pairs(occupied)) {
+    const key = `${x},${y}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const text = ownershipStatusLabel(false, true);
+    if (text) out.push({ x, y, status: 'occupied', text });
+  }
+  return out;
+}
+
+export type StatusKey = { status: 'contested' | 'occupied'; mark: string; label: string };
+/** Legend keys only when that array is non-empty. Contested first. */
+export function ownershipStatusLegend(contested: readonly [number, number][] | undefined, occupied: readonly [number, number][] | undefined): StatusKey[] {
+  const keys: StatusKey[] = [];
+  if (pairs(contested).length > 0) keys.push({ status: 'contested', mark: CONTESTED_MARK, label: CONTESTED_LABEL });
+  if (pairs(occupied).length > 0) keys.push({ status: 'occupied', mark: OCCUPIED_MARK, label: OCCUPIED_LABEL });
+  return keys;
 }
 

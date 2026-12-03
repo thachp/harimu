@@ -200,6 +200,7 @@ const previewOnFlags = [
   'HARIMU_CATCH_UP_ENABLED', // #1587 packed in HARIMU_GRAY_PACK (GRAY 113, appended last). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED', // #1592 packed in HARIMU_GRAY_PACK (GRAY 114 at dense index 113, after #1587/#1590 catch-up at index 112). indexOf only; pack length is not pinned.
   'HARIMU_KORUND_HIDDEN_RADIO_ENABLED', // #1598 packed in HARIMU_GRAY_PACK (GRAY 115 at dense index 114, after #1592 at index 113). indexOf only; pack length is not pinned.
+  'HARIMU_RANK_BRAG_ENABLED', // #1600 packed in HARIMU_GRAY_PACK (GRAY 116, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_HOARVALE_AUTO_ASSENT_ENABLED', // #1134 packed in HARIMU_GRAY_PACK
   'HARIMU_KORUND_STATE_MEDIA_WRITERS_ENABLED', // #1469 packed in HARIMU_GRAY_PACK (index 94, GRAY 95)
   'HARIMU_DIPLOMACY_ENABLED',
