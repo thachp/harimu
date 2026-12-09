@@ -39,6 +39,28 @@ function hash(x: number, y: number): number {
 }
 const cheb = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
+/** #1632: NEXT_PUBLIC client flag, HARIMU_UI_PACK index 83. The squares route reads it with flagOn. */
+export const CLIMATE_BIOME_FLAG = 'NEXT_PUBLIC_HARIMU_CLIMATE_BIOME';
+/** §6.2 Climate / biome phrases, parenthetical nation name removed, capitalization kept. Not the terrain `biome` mix, and not the industry boost. */
+export const climatePhrases = {
+  kindle: 'Volcanic savanna',
+  confluence: 'delta and coast',
+  meridian: 'geothermal coast',
+  korund: 'mountain plateau',
+  aurelle: 'cliffs and steppe',
+  ilmar: 'desert and salt flats',
+  hoarvale: 'glacier, fjord and tundra',
+  varkand: 'fog moor and marsh highland',
+  veldwood: 'old-growth forest',
+  fulmara: 'storm headland and archipelago',
+} as const;
+
+/** Phrase for a square already in a nation's heartland or frontier block. Same Chebyshev test and first-nation rule as `squareAt`. Null outside every block. */
+export function climatePhrase(x: number, y: number, nations: readonly MapNation[] = mappedNations): string | null {
+  const block = nations.find(n => cheb({ x, y }, n.capital) <= frontierRadius);
+  return block && Object.hasOwn(climatePhrases, block.id) ? climatePhrases[block.id as keyof typeof climatePhrases] : null;
+}
+
 function squareAt(x: number, y: number, nations: readonly MapNation[]): WorldSquare {
   const h = hash(x, y), p = { x, y };
   const nation = nations.find(n => cheb(p, n.capital) <= frontierRadius);

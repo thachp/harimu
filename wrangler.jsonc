@@ -551,7 +551,9 @@
       "NEXT_PUBLIC_HARIMU_WELLBEING_REMINDERS": "true",
       "NEXT_PUBLIC_HARIMU_SUPPORT_PANEL": "true",
       // #1617: square inspector population capacity (docs §6.2). Dense on a city square, Sparse on rural land. "true" in preview, "false" in production.
-      "NEXT_PUBLIC_HARIMU_POPULATION_CAPACITY": "true"
+      "NEXT_PUBLIC_HARIMU_POPULATION_CAPACITY": "true",
+      // #1632: square inspector climate / biome (docs §6.2). The nation's phrase on a heartland or frontier block square. "true" in preview, "false" in production.
+      "NEXT_PUBLIC_HARIMU_CLIMATE_BIOME": "true"
     },
     // #969: top-bar countdown to the nation's next scheduled event (docs §23.1). "true" in preview, "false" in production.
     "NEXT_PUBLIC_HARIMU_TOPBAR_COUNTDOWN": "true",

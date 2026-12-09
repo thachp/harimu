@@ -1,8 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { getDatabase } from '@/lib/db';
 import { battleTerrainEnabled, stagingDefenseAt } from '@/lib/army-battle'; // #1566
+import { flagOn } from '@/lib/flag-pack.mjs';
 import { foggedSquares } from '@/lib/korund-map-fog';
-import { readWorldSquares, mapWidth, mapHeight, acquisitionRules, zoneLabels } from '@/lib/map-zones';
+import { readWorldSquares, mapWidth, mapHeight, acquisitionRules, zoneLabels, climatePhrase, CLIMATE_BIOME_FLAG } from '@/lib/map-zones';
 
 const publicCache = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
 
@@ -16,8 +17,15 @@ export async function GET(request: Request) {
   const payload = battleTerrainEnabled(env)
     ? view.squares.map(s => { const d = stagingDefenseAt(s); return { ...s, terrainBonusPct: d.terrainBonusPct, fortificationBonusPct: d.fortificationBonusPct, defenseBonusPct: d.defenseBonusPct }; })
     : view.squares;
+  // #1632: docs §6.2 climate / biome on block squares only. Off: `payload` is returned unchanged, so the body stays byte-identical.
+  const labeled = flagOn(env, CLIMATE_BIOME_FLAG)
+    ? payload.map(s => {
+        const climate = climatePhrase(s.x, s.y);
+        return climate ? { ...s, climate } : s;
+      })
+    : payload;
   // #1628: fogged only when the Korund mask actually dropped squares. Other viewers, and the flag off, omit the key so the body stays byte-identical.
   const fogged = view.squares.length < squares.length;
-  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, ...(fogged ? { fogged: true } : {}), squares: payload },
+  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, ...(fogged ? { fogged: true } : {}), squares: labeled },
     { headers: { 'Cache-Control': view.private ? 'private, no-store' : publicCache } });
 }
