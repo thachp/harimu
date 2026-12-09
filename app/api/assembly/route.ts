@@ -9,6 +9,7 @@ import { validPetitionId } from '@/lib/collective-petitions';
 import { ballotPrivacyReason } from '@/lib/ballot-privacy';
 import { assemblyBallotSql, assemblyEnabled, assemblyMarkWrittenSql, assemblyElectionIdFor, assemblyReceiptSql, assemblyScope, assemblyTiming, citizenDistrict, ensureAssemblyElection, finalizeAssembly, isParty, readAssembly, type AssemblyBindings } from '@/lib/assembly';
 import { flagOn } from '@/lib/flag-pack.mjs';
+import { withAssemblyNextOpen } from '@/lib/kindle-assembly-next-open'; // #1644
 import { presidentialTurnoutDenominator, turnoutShare, type TurnoutBindings } from '@/lib/kindle-presidential-turnout';
 import type { GameDatabase } from '@/lib/database-contract';
 
@@ -32,7 +33,7 @@ async function eligibility(scope: ReturnType<typeof assemblyScope>, userId: stri
 // #1592: flag off returns the snapshot unchanged (no turnout key, no citizen scan). Flag on: a closed counted midterm (kindle-assembly-midterm-*, tier1-human-v1) gains a derived turnout share on read; stored result_json is unchanged. The account-preview PoC never gets turnout.
 export const assemblyTurnoutEnabled = (value: unknown = env) => flagOn(value, 'HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED');
 async function published(db: GameDatabase, userId: string, now: number, scope: ReturnType<typeof assemblyScope>, timing: ReturnType<typeof assemblyTiming>) {
-  const snapshot = await readAssembly(db, userId, now, scope, timing);
+  const snapshot = withAssemblyNextOpen(await readAssembly(db, userId, now, scope, timing), env); // #1644: flag off returns the same object
   if (!assemblyTurnoutEnabled(env)) return snapshot;
   if (snapshot.status !== 'closed' || !snapshot.result || snapshot.scope !== 'tier1' || !snapshot.id.startsWith('kindle-assembly-midterm-')) return snapshot;
   const turnout = turnoutShare(snapshot.result.humanBallots, await presidentialTurnoutDenominator(db, env as unknown as TurnoutBindings, now));
