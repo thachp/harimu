@@ -53,6 +53,7 @@ export function KorundPlanPanel({ plan, scene, capacity, pending, uncertain, loc
     {scene === 'workplace' ? <>
       <h4>{plan.assignment.name}</h4><p>{plan.assignment.capacityCost} WC · {formatDuration(plan.assignment.hours * 3600000)} real / {formatDuration(plan.assignment.hours * 3600000 * gameTimeCompression)} game · {(plan.assignment.wageMinor / 100).toFixed(2)} LN wages · {plan.assignment.foodOutput} food added to the state pool on collection.</p>
       {plan.quota && <QuotaBar quota={plan.quota} medals={plan.medals} standing={plan.planStanding} />}
+      {plan.chairmanBirthday ? <section className="korund-chairman-birthday" aria-label={plan.chairmanBirthday.title}><p>{plan.chairmanBirthday.title}</p></section> : null}
       {plan.productionDrive ? <section className="korund-production-drive" aria-label={plan.productionDrive.title}><p>{plan.productionDrive.title}</p><p>{plan.productionDrive.text}</p></section> : null}
       {plan.planDay ? <section className="korund-plan-day" aria-label={plan.planDay.title}><p>{plan.planDay.title}</p><p>{plan.planDay.text}</p></section> : null}
       {plan.shortfall && <section className="korund-shortfall" aria-label="Plan inspection"><p role="status">{korundShortfallCopy.notice(plan.shortfall.workUnit, plan.shortfall.percent)}</p><p>{korundShortfallCopy.ledger}</p><p><small>City feed: {plan.shortfall.press}</small></p></section>}
