@@ -5,7 +5,7 @@ import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {localRuntime} from './helpers/local-runtime.mjs';
 import {mutantTree} from './helpers/mutant-tree.mjs';
-import {FLAG_PACKS,flagOn} from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, flagOn, grayPackOf } from '../lib/flag-pack.mjs';
 import {korundStateMediaKit,korundStateMediaEntry,kitTextFits} from '../lib/korund-state-media-kit.ts';
 
 const FLAG='HARIMU_KORUND_STATE_MEDIA_WRITERS_ENABLED';
@@ -41,12 +41,12 @@ test('flag is preview true, production false, GRAY 95 at index 94',()=>{
   const prod=JSON.parse(readFileSync('wrangler.prod.jsonc','utf8').replace(/^\s*\/\/.*$/gm,''));
   assert.equal(preview.vars[FLAG],undefined);
   assert.equal(prod.vars[FLAG],undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG],'true');
-  assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG],'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG),94);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG),94);
-  assert.equal(flagOn({HARIMU_GRAY_PACK:preview.vars.HARIMU_GRAY_PACK},FLAG),true);
-  assert.equal(flagOn({HARIMU_GRAY_PACK:prod.vars.HARIMU_GRAY_PACK},FLAG),false);
+  assert.equal(grayPackOf(preview.vars)[FLAG],'true');
+  assert.equal(grayPackOf(prod.vars)[FLAG],'false');
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf(FLAG),94);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf(FLAG),94);
+  assert.equal(flagOn({HARIMU_GRAY_PACK:grayPackOf(preview.vars)},FLAG),true);
+  assert.equal(flagOn({HARIMU_GRAY_PACK:grayPackOf(prod.vars)},FLAG),false);
 });
 
 test('migration 0134 is additive and matches the test schema',()=>{
