@@ -130,13 +130,11 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
   assert.match(slice, /min-height:calc\(120px \* var\(--text-scale, 1\)\)/);
   assert.doesNotMatch(slice, /min-height:0/);
   assert.match(slice, /--nation-clock-clear:calc\(14px \+ 8px \+ max\(32px, 14px \+ 1\.2 \* 12px \* var\(--text-scale, 1\)\)\)/);
-  assert.ok(slice.includes('@media(min-width:1001px)'), 'clock clearance starts at 1001px, where the badge overlaps the stage');
-  const narrow = slice.slice(slice.indexOf('@media(min-width:761px)'), slice.indexOf('@media(min-width:1001px)'));
-  assert.doesNotMatch(narrow, /padding-bottom:var\(--nation-clock-clear\)|margin-top:calc\(8px - var\(--nation-clock-clear\)\)|min-height:min-content/);
-  const wide = slice.slice(slice.indexOf('@media(min-width:1001px)'));
-  assert.match(wide, /padding-bottom:var\(--nation-clock-clear\)/);
-  assert.match(wide, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
-  assert.match(wide, /:global\(\.harimu-game\.game-concept-chrome\.game-place-nav\) \.bleed\{min-height:min-content\}/);
+  assert.doesNotMatch(countryCss, /@media\(min-width:1001px\)/);
+  const desktop = slice.slice(slice.indexOf('@media(min-width:761px)'), slice.lastIndexOf('}'));
+  assert.match(desktop, /padding-bottom:var\(--nation-clock-clear\)/);
+  assert.match(desktop, /\.nation-map-bleed\)\+\*\{margin-top:calc\(8px - var\(--nation-clock-clear\)\)\}/);
+  assert.match(desktop, /:global\(\.harimu-game\.game-concept-chrome\.game-place-nav\) \.bleed\{min-height:min-content\}/);
   assert.doesNotMatch(countryCss, /:has\(\.destination\)::after/, 'a destination ::after spacer must not exist');
   assert.doesNotMatch(countryCss, /:has\(\.destination\)::after\{[^}]*height:\s*(?!0px\b|0\b)[^};]+/, 'a destination spacer must not have a nonzero height');
   assert.doesNotMatch(slice, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
@@ -260,8 +258,11 @@ test('nation pins and both footnotes fit the first paint, and World preview clea
     }
     await page.setViewportSize({ width: 1000, height: 800 });
     await page.setContent(pageHtml(1.5), { waitUntil: 'load' });
-    const mid = await page.evaluate(measure);
-    assert.ok(mid.scrollH <= mid.clientH, JSON.stringify({ scrollH: mid.scrollH, clientH: mid.clientH }));
+    const midClosed = await toBottom();
+    assert.ok(midClosed.gap >= 8, JSON.stringify({ loreGap: midClosed.gap, overflow: midClosed.scrollH - midClosed.clientH }));
+    await page.setContent(pageHtml(1.5, { open: true }), { waitUntil: 'load' });
+    const midOpen = await toBottom();
+    assert.ok(midOpen.gap >= 8 && midOpen.travelHit === 'travel', JSON.stringify({ loreGap: midOpen.gap, travelGap: midOpen.travelGap, travelHit: midOpen.travelHit }));
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.setContent(pageHtml(1.5, { place: false, zonesOn: false }), { waitUntil: 'load' });
     const off = await page.evaluate(measure);
