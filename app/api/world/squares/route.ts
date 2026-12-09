@@ -16,6 +16,8 @@ export async function GET(request: Request) {
   const payload = battleTerrainEnabled(env)
     ? view.squares.map(s => { const d = stagingDefenseAt(s); return { ...s, terrainBonusPct: d.terrainBonusPct, fortificationBonusPct: d.fortificationBonusPct, defenseBonusPct: d.defenseBonusPct }; })
     : view.squares;
-  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, squares: payload },
+  // #1628: fogged only when the Korund mask actually dropped squares. Other viewers, and the flag off, omit the key so the body stays byte-identical.
+  const fogged = view.squares.length < squares.length;
+  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, ...(fogged ? { fogged: true } : {}), squares: payload },
     { headers: { 'Cache-Control': view.private ? 'private, no-store' : publicCache } });
 }
