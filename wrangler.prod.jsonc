@@ -299,7 +299,9 @@
       // #1600: Kindle citizens can post one server-composed line naming their civic rank (never a number) to city chat from the civic rank card (docs Kindle gameplay hooks, 11.6). Needs HARIMU_CIVIC_RANK_ENABLED and HARIMU_CITY_CHAT_ENABLED. Off: no route, no card button, no payload key. GRAY 116 (115 reserved for #1598). Preview-on, production-off.
       "HARIMU_RANK_BRAG_ENABLED": "false",
       // #1612: the government read (Kindle) gains presidentialTerms: the sitting President's consecutive terms against the 2-term limit (docs politics/elections 9.2), derived on read from closed presidential results; the leader panel shows one line. Read-only; it does not change the ballot. Off: no key, no read, no line. GRAY 117. Preview-on, production-off.
-      "HARIMU_KINDLE_TERM_LIMIT_ENABLED": "false"
+      "HARIMU_KINDLE_TERM_LIMIT_ENABLED": "false",
+      // #1639: the Kindle government read gains cyclePhase: which phase of the 120-day election cycle it is (docs politics/elections 9.1), derived on read from the cycle start; the leader panel shows one line. A label only: it gates nothing. Off, or no cycle start: no key, no line. GRAY 119 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
+      "HARIMU_KINDLE_CYCLE_PHASE_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",
