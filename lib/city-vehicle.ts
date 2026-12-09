@@ -1,8 +1,10 @@
 /** #1445 slice 6c. NEXT_PUBLIC_HARIMU_CITY_VEHICLE is HARIMU_UI_PACK index 79. Only the exact string "true" enables it.
  *  The chassis footprint stays 0.9 by 1.7. lib/city-drive.ts physics is unchanged. The look follows placeKit: roof style, banner = nationCrest(id).mark.
  *  [ASSUMPTION] Every nation except Aurelle wears a canopy in that roof style. Aurelle is the horse cart from the Nov 18 city-drive mockup.
- *  [ASSUMPTION] Body colour is 30% of today's brown 0x6d5a45 and 70% of the banner. Canopy pieces stay today's cabin cream 0xcbb98a.
+ *  #1638: the body is 70% of nationCrest(id).field and 30% of brown 0x6d5a45. The pennant stays the mark. Canopy pieces stay cabin cream 0xcbb98a.
+ *  The crest is read from the id placeKit has already resolved, so an unknown id wears Kindle's field. No crest at all stays brown.
  *  sx, sy, sz are world sizes. The vehicle adds no motion of its own, so reduced motion stays the drive's existing camera bob. */
+import { nationCrest } from './nation-crests.ts';
 import { placeKit, type RoofStyle } from './place-kits.ts';
 
 export const CITY_VEHICLE_FLAG = 'NEXT_PUBLIC_HARIMU_CITY_VEHICLE';
@@ -14,8 +16,10 @@ export type VehicleShape = 'box' | 'sphere' | 'cylinder';
 export type VehiclePiece = { shape: VehicleShape; x: number; y: number; z: number; sx: number; sy: number; sz: number; color: number };
 export type VehicleLook = { id: string; roof: RoofStyle; cart: boolean; banner: string; body: number; pieces: VehiclePiece[] };
 
-export function vehicleBodyColor(banner: string): number {
-  const n = Number.parseInt(banner.slice(1), 16);
+/** 70% of the crest field and 30% BROWN per channel. A missing crest (no field) stays BROWN. */
+export function vehicleBodyColor(field: string | null | undefined): number {
+  if (field === undefined || field === null) return BROWN;
+  const n = Number.parseInt(field.slice(1), 16);
   const ch = (shift: number) => Math.round(((n >> shift) & 255) * CREST + ((BROWN >> shift) & 255) * (1 - CREST));
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
@@ -37,7 +41,7 @@ function pennant(parts: VehiclePiece[], mark: number): VehiclePiece[] {
 /** Flag off returns null, so the drive keeps today's brown box and cabin. Low graphics drops the peak and the upper tier, and keeps the pennant pole with its cloth. */
 export function vehicleLook(nationId: string, low = false): VehicleLook | null {
   if (!cityVehicleEnabled()) return null;
-  const kit = placeKit(nationId), body = vehicleBodyColor(kit.banner), mark = Number.parseInt(kit.banner.slice(1), 16);
+  const kit = placeKit(nationId), body = vehicleBodyColor(nationCrest(kit.id)?.field), mark = Number.parseInt(kit.banner.slice(1), 16);
   if (kit.id === 'aurelle') {
     const bed = box(0, 0.32, -0.2, 0.78, 0.18, 0.94, body), horse = box(0, 0.32, 0.52, 0.22, 0.16, 0.36, BROWN), head = box(0, 0.44, 0.74, 0.12, 0.12, 0.18, BROWN);
     const legs = [-1, 1].flatMap(side => [0.4, 0.62].map(z => box(side * 0.07, 0.12, z, 0.05, 0.24, 0.05, BROWN)));
