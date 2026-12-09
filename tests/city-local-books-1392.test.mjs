@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { FLAG_PACKS, flagOn } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, flagOn, grayPackOf } from '../lib/flag-pack.mjs';
 import { localRuntime } from './helpers/local-runtime.mjs';
 
 const FLAG = 'HARIMU_CITY_LOCAL_BOOKS_ENABLED';
@@ -14,10 +14,10 @@ test('the flag is last in HARIMU_GRAY_PACK at index 91, preview on and productio
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KORUND_MAP_FOG_ENABLED'), 90);
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 91);
   assert.equal(preview.vars[FLAG], undefined); assert.equal(prod.vars[FLAG], undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true'); assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK, [FLAG]: 'false' }, FLAG), false, 'a direct string wins');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 91);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 91);
+  assert.equal(grayPackOf(preview.vars)[FLAG], 'true'); assert.equal(grayPackOf(prod.vars)[FLAG], 'false');
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars), [FLAG]: 'false' }, FLAG), false, 'a direct string wins');
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf(FLAG), 91);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf(FLAG), 91);
 });
 
 async function book(t, backend) {

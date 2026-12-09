@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
 import { localRuntime } from './helpers/local-runtime.mjs';
-import { FLAG_PACKS, flagOn } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, flagOn, grayPackOf } from '../lib/flag-pack.mjs';
 import { unitMembership } from '../lib/army-copy.ts';
 
 const FLAG = 'HARIMU_BATTLE_TERRAIN_ENABLED';
@@ -57,17 +57,17 @@ test('the flag is preview true, production false, GRAY 98 at index 98, and liste
   const prod = JSON.parse(readFileSync('wrangler.prod.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   assert.equal(preview.vars[FLAG], undefined);
   assert.equal(prod.vars[FLAG], undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true');
-  assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_TRADE_RENEWAL_ENABLED'), 96);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_TRADE_RENEWAL_ENABLED'), 96);
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_NAP_REPUTATION_GATE_ENABLED'), 97);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf('HARIMU_NAP_REPUTATION_GATE_ENABLED'), 97);
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 98);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 98);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK }, FLAG), true);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: prod.vars.HARIMU_GRAY_PACK }, FLAG), false);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK, [FLAG]: 'false' }, FLAG), false);
+  assert.equal(grayPackOf(preview.vars)[FLAG], 'true');
+  assert.equal(grayPackOf(prod.vars)[FLAG], 'false');
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_TRADE_RENEWAL_ENABLED'), 96);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_TRADE_RENEWAL_ENABLED'), 96);
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_NAP_REPUTATION_GATE_ENABLED'), 97);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_NAP_REPUTATION_GATE_ENABLED'), 97);
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf(FLAG), 98);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf(FLAG), 98);
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars) }, FLAG), true);
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(prod.vars) }, FLAG), false);
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars), [FLAG]: 'false' }, FLAG), false);
   assert.match(readFileSync('tests/wrangler-prod-501b.test.mjs', 'utf8'), /'HARIMU_BATTLE_TERRAIN_ENABLED'/);
 });
 

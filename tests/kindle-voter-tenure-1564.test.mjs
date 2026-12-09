@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { localRuntime as fixtureRuntime } from './helpers/local-runtime.mjs';
 import { mutantTree } from './helpers/mutant-tree.mjs';
-import { FLAG_PACKS } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 
 // The lib modules use extensionless imports, so load them through the runtime's transpiled copies.
 const rt = await fixtureRuntime(); after(() => rt.close());
@@ -70,8 +70,8 @@ test('#1564 flag: exactly "true" turns it on; QA test citizens are exempt only t
 test('#1564 pack: GRAY label 110 sits at dense index 109 (indexOf by name), preview true, production false', () => {
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 109);
   const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
-  assert.equal(strip(readFileSync('wrangler.jsonc', 'utf8')).vars.HARIMU_GRAY_PACK[FLAG], 'true');
-  assert.equal(strip(readFileSync('wrangler.prod.jsonc', 'utf8')).vars.HARIMU_GRAY_PACK[FLAG], 'false');
+  assert.equal(grayPackOf(strip(readFileSync('wrangler.jsonc', 'utf8')).vars)[FLAG], 'true');
+  assert.equal(grayPackOf(strip(readFileSync('wrangler.prod.jsonc', 'utf8')).vars)[FLAG], 'false');
 });
 
 test('#1564 mutants: each of the nine is caught', () => {
