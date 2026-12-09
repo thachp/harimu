@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { FLAG_PACKS } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 import { localRuntime } from './helpers/local-runtime.mjs';
 
 const BOOKS = 'HARIMU_CITY_LOCAL_BOOKS_ENABLED';
@@ -16,8 +16,8 @@ test('no new flag binding; local books stays at GRAY indexOf 91', () => {
   const prod = JSON.parse(readFileSync('wrangler.prod.jsonc', 'utf8').replace(/^\s*\/\/.*$/gm, ''));
   assert.equal(preview.vars[BOOKS], undefined);
   assert.equal(prod.vars[BOOKS], undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[BOOKS], 'true');
-  assert.equal(prod.vars.HARIMU_GRAY_PACK[BOOKS], 'false');
+  assert.equal(grayPackOf(preview.vars)[BOOKS], 'true');
+  assert.equal(grayPackOf(prod.vars)[BOOKS], 'false');
 });
 
 test('migration 0131 backfills existing rows to kindle', async () => {

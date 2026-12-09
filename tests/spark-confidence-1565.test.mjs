@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { localRuntime } from './helpers/local-runtime.mjs';
 import { mutantTree } from './helpers/mutant-tree.mjs';
-import { FLAG_PACKS } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 import { sparkConfidence, sparkConfidenceBand, sparkConfig } from '../lib/spark-supply-rules.ts';
 
 const FLAG = 'HARIMU_SPARK_CONFIDENCE_ENABLED', SUPPLY = 'HARIMU_SPARK_SUPPLY_ENABLED';
@@ -63,8 +63,8 @@ test('flag pack: GRAY 111 at dense index 111, preview true, production false, no
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 111);
   const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '').replace(/,(\s*[}\]])/g, '$1'));
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8'));
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true'); assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 111); assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 111);
+  assert.equal(grayPackOf(preview.vars)[FLAG], 'true'); assert.equal(grayPackOf(prod.vars)[FLAG], 'false');
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf(FLAG), 111); assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf(FLAG), 111);
 });
 
 const backends = process.env.HARIMU_MUTANT_BACKENDS ? process.env.HARIMU_MUTANT_BACKENDS.split(',') : ['sqlite', 'postgres'];

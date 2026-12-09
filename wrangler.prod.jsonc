@@ -242,7 +242,10 @@
       // #1353: party channel (current party_members of one Kindle party; 280 chars, 10 s / 20 per hour, 7-day retention, shadow-mute aware; not gated by primaries). Off: the route is a 404 and nothing is read.
       "HARIMU_PARTY_CHAT_ENABLED": "false",
       // #1371: founding a city needs an expedition of at least 10 citizens of that nation (docs §15.1). Off: founding is unchanged and does not count citizens.
-      "HARIMU_CITY_EXPEDITION_ENABLED": "false",
+      "HARIMU_CITY_EXPEDITION_ENABLED": "false"
+    },
+    // #1634: GRAY 91 onward. Cloudflare caps one text binding at 5 KiB, so the pack ships as two bindings (lib/flag-pack.mjs FLAG_PACK_BINDINGS, split at GRAY_PACK_SPLIT = 90). Append a new GRAY flag at the end of HARIMU_GRAY_PACK_2.
+    "HARIMU_GRAY_PACK_2": {
       // #1381: a signed-in Korund viewer sees only Korund squares and the squares next to them (docs §11.5). Off: the map reads are unchanged.
       "HARIMU_KORUND_MAP_FOG_ENABLED": "false",
       // #1392: each city has its own order book (docs Cities: prices are local). Off: every order stays on the kindle venue.
@@ -296,7 +299,11 @@
       // #1600: Kindle citizens can post one server-composed line naming their civic rank (never a number) to city chat from the civic rank card (docs Kindle gameplay hooks, 11.6). Needs HARIMU_CIVIC_RANK_ENABLED and HARIMU_CITY_CHAT_ENABLED. Off: no route, no card button, no payload key. GRAY 116 (115 reserved for #1598). Preview-on, production-off.
       "HARIMU_RANK_BRAG_ENABLED": "false",
       // #1612: the government read (Kindle) gains presidentialTerms: the sitting President's consecutive terms against the 2-term limit (docs politics/elections 9.2), derived on read from closed presidential results; the leader panel shows one line. Read-only; it does not change the ballot. Off: no key, no read, no line. GRAY 117. Preview-on, production-off.
-      "HARIMU_KINDLE_TERM_LIMIT_ENABLED": "false"
+      "HARIMU_KINDLE_TERM_LIMIT_ENABLED": "false",
+      // #1613: Kindle citizens at least one election cycle (120 real days, citizens.created_at) get a Local honor line (docs Kindle gameplay hooks, assimilation; politics/elections 9.1). Honor only: no office, vote weight, price or speech bonus. Off: no kindleLocal key and no line. GRAY 118. Preview-on, production-off.
+      "HARIMU_KINDLE_LOCAL_ENABLED": "false",
+      // #1639: the Kindle government read gains cyclePhase: which phase of the 120-day election cycle it is (docs politics/elections 9.1), derived on read from the cycle start; the leader panel shows one line. A label only: it gates nothing. Off, or no cycle start: no key, no line. GRAY 119 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
+      "HARIMU_KINDLE_CYCLE_PHASE_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",

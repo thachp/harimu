@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { localRuntime as fixtureRuntime } from './helpers/local-runtime.mjs';
 import { mutantTree } from './helpers/mutant-tree.mjs';
-import { FLAG_PACKS } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 
 const rt = await fixtureRuntime(); after(() => rt.close());
 const { kindleEligibility, voterActivity, voterActivityCopy, voterTenureCopy, KINDLE_VOTER_ACTIVITY_DAYS } = await rt.importModule('lib/kindle-eligibility.ts');
@@ -85,7 +85,7 @@ test('#1574 pack: no new flag; production stays false for tenure and dormancy', 
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_VOTER_ACTIVITY_ENABLED'), -1);
   const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')).vars, prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8')).vars;
-  assert.equal(preview.HARIMU_GRAY_PACK[TENURE], 'true'); assert.equal(prod.HARIMU_GRAY_PACK[TENURE], 'false');
+  assert.equal(grayPackOf(preview)[TENURE], 'true'); assert.equal(grayPackOf(prod)[TENURE], 'false');
   assert.equal(preview.HARIMU_DORMANCY_ENABLED, 'true'); assert.equal(prod.HARIMU_DORMANCY_ENABLED, 'false');
 });
 
