@@ -50,6 +50,7 @@ const flagOffPins = {
   HARIMU_KINDLE_ASSEMBLY_TURNOUT_ENABLED: 'assembly-turnout-1592.test.mjs', // #1592 flag off: closed Assembly midterm has no turnout key and does not scan citizens (GRAY 114, index 113)
   HARIMU_KORUND_HIDDEN_RADIO_ENABLED: 'hidden-radio-1598.test.mjs', // #1598 flag off: Korund reads have no hiddenRadio key, stay byte-identical, and do not read korund_radio_listens (GRAY 115, index 114)
   HARIMU_RANK_BRAG_ENABLED: 'rank-brag-1600.test.mjs', // #1600 flag off (or civic rank or city chat off): POST /api/citizen/civic-rank is 404 before auth or any read, /api/citizen has no rankBrag key and the card has no button (GRAY 116)
+  HARIMU_KINDLE_LOCAL_ENABLED: 'kindle-local-1613.test.mjs', // #1613 flag off (or not Kindle): /api/citizen has no kindleLocal key, created_at is not parsed and the card has no Local line (GRAY 118)
   HARIMU_KINDLE_VOTER_TENURE_ENABLED: 'kindle-voter-tenure-1564.test.mjs', // #1564 flag off: the three vote routes never read citizens.created_at and their payloads carry no tenure key (index 109)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
