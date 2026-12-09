@@ -53,6 +53,7 @@ const flagOffPins = {
   HARIMU_KINDLE_TERM_LIMIT_ENABLED: 'term-limit-1612.test.mjs', // #1612 flag off: the Kindle government read has no presidentialTerms key, civic_elections is not read for it, and the leader panel has no term line (GRAY 117)
   HARIMU_KINDLE_LOCAL_ENABLED: 'kindle-local-1613.test.mjs', // #1613 flag off (or not Kindle): /api/citizen has no kindleLocal key, created_at is not parsed and the card has no Local line (GRAY 118)
   HARIMU_KINDLE_CYCLE_PHASE_ENABLED: 'cycle-phase-1639.test.mjs', // #1639 flag off: the Kindle government read has no cyclePhase key and the leader panel has no phase line (GRAY 119)
+  HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED: 'assembly-next-open-1644.test.mjs', // #1644 flag off: GET /api/assembly has no nextOpen key and the Assembly panel has no next-election line (GRAY 120)
   HARIMU_KINDLE_VOTER_TENURE_ENABLED: 'kindle-voter-tenure-1564.test.mjs', // #1564 flag off: the three vote routes never read citizens.created_at and their payloads carry no tenure key (index 109)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
