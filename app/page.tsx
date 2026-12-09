@@ -119,6 +119,7 @@ import { Newspaper } from '@phosphor-icons/react';
 import { briefDayKey, claimDailyBrief, morningBriefSections, type MorningBriefHeadline } from '@/lib/morning-brief';
 import { CityCoResidents } from './city-coresidents';
 import { CivicRankCard } from './civic-rank-card';
+import { KindleLocalLine } from './kindle-local-line'; // #1613
 import { AurelleRankCard } from './aurelle-rank-card';
 import { PollCard } from './poll-card'; // #740
 import { PlankVotes } from './plank-votes'; // #831
@@ -511,6 +512,7 @@ type CitizenSnapshot = {
   flags?: { accountExport?: boolean; market?: boolean; diplomaticHall?: boolean; mapOverlays?: boolean; armyMap?: boolean; civicRank?: boolean; kindleBudget?: boolean; enrollHomeCity?: boolean; brasswellPort?: boolean; dunmorrow?: boolean; corvelIsles?: boolean; vakkHarbor?: boolean; ruelWorks?: boolean; thessalyWells?: boolean; marrowMills?: boolean; daoWorks?: boolean; dunkarPass?: boolean; kindleNewspapers?: boolean; aurelleBroadsheets?: boolean; aurelleRanks?: boolean };
   civicRank?: CivicRank;
   rankBrag?: string; // #1600
+  kindleLocal?: true; // #1613
   aurelleRank?: AurelleRank;
   firstWeek?: { completed: string[] } | null;
   profile: {
@@ -712,6 +714,7 @@ export default function Home() {
   const [armyMapFlag, setArmyMapFlag] = useState(false); // #738 slice 4: flags.armyMap
   const [civicRank, setCivicRank] = useState<CivicRank | null>(null); // #741
   const [rankBrag, setRankBrag] = useState<string | null>(null); // #1600
+  const [kindleLocal, setKindleLocal] = useState(false); // #1613
   const [aurelleRank, setAurelleRank] = useState<AurelleRank | null>(null); // #1359
   const [budgetFlag, setBudgetFlag] = useState(false); // #811: HARIMU_KINDLE_BUDGET_VIEW_ENABLED, from the citizen snapshot
   const [kindleNewspapersFlag, setKindleNewspapersFlag] = useState(false); // #1465: HARIMU_KINDLE_NEWSPAPERS_ENABLED, from the citizen snapshot
@@ -1419,7 +1422,7 @@ export default function Home() {
     if ('collectivePetitions' in snapshot)setCollectivePetitions(snapshot.collectivePetitions??null);
     if ('government' in snapshot) setGovernment(snapshot.government ?? null);
     setAccountExportFlag(snapshot.flags?.accountExport === true); // #1538
-    if (snapshot.flags) { bindBrasswellPortEnv({ [BRASSWELL_PORT_FLAG]: snapshot.flags.brasswellPort === true ? 'true' : 'false' }); bindDunmorrowEnv({ [DUNMORROW_FLAG]: snapshot.flags.dunmorrow === true ? 'true' : 'false' }); bindCorvelIslesEnv({ [CORVEL_ISLES_FLAG]: snapshot.flags.corvelIsles === true ? 'true' : 'false' }); bindVakkHarborEnv({ [VAKK_HARBOR_FLAG]: snapshot.flags.vakkHarbor === true ? 'true' : 'false' }); bindRuelWorksEnv({ [RUEL_WORKS_FLAG]: snapshot.flags.ruelWorks === true ? 'true' : 'false' }); bindThessalyWellsEnv({ [THESSALY_WELLS_FLAG]: snapshot.flags.thessalyWells === true ? 'true' : 'false' }); bindMarrowMillsEnv({ [MARROW_MILLS_FLAG]: snapshot.flags.marrowMills === true ? 'true' : 'false' }); bindDaoWorksEnv({ [DAO_WORKS_FLAG]: snapshot.flags.daoWorks === true ? 'true' : 'false' }); bindDunkarPassEnv({ [DUNKAR_PASS_FLAG]: snapshot.flags.dunkarPass === true ? 'true' : 'false' }); setBudgetFlag(snapshot.flags.kindleBudget === true); setMarketFlag(snapshot.flags.market === true); setHallFlag(snapshot.flags.diplomaticHall === true); setOverlaysFlag(snapshot.flags.mapOverlays === true); setArmyMapFlag(snapshot.flags.armyMap === true); setEnrollHomeCity(snapshot.flags.enrollHomeCity === true); setKindleNewspapersFlag(snapshot.flags.kindleNewspapers === true); setAurelleBroadsheetsFlag(snapshot.flags.aurelleBroadsheets === true); setCivicRank(snapshot.civicRank ?? null); setRankBrag(snapshot.rankBrag ?? null); setAurelleRank(snapshot.aurelleRank ?? null); } // #741: civicRank rides with the full GET; absent with the flag off or outside Kindle. #1241, #1242, #1259, #1261, #1270, #1271, #1275, #1279, and #1282: each resident list follows its own flag; absent while off
+    if (snapshot.flags) { bindBrasswellPortEnv({ [BRASSWELL_PORT_FLAG]: snapshot.flags.brasswellPort === true ? 'true' : 'false' }); bindDunmorrowEnv({ [DUNMORROW_FLAG]: snapshot.flags.dunmorrow === true ? 'true' : 'false' }); bindCorvelIslesEnv({ [CORVEL_ISLES_FLAG]: snapshot.flags.corvelIsles === true ? 'true' : 'false' }); bindVakkHarborEnv({ [VAKK_HARBOR_FLAG]: snapshot.flags.vakkHarbor === true ? 'true' : 'false' }); bindRuelWorksEnv({ [RUEL_WORKS_FLAG]: snapshot.flags.ruelWorks === true ? 'true' : 'false' }); bindThessalyWellsEnv({ [THESSALY_WELLS_FLAG]: snapshot.flags.thessalyWells === true ? 'true' : 'false' }); bindMarrowMillsEnv({ [MARROW_MILLS_FLAG]: snapshot.flags.marrowMills === true ? 'true' : 'false' }); bindDaoWorksEnv({ [DAO_WORKS_FLAG]: snapshot.flags.daoWorks === true ? 'true' : 'false' }); bindDunkarPassEnv({ [DUNKAR_PASS_FLAG]: snapshot.flags.dunkarPass === true ? 'true' : 'false' }); setBudgetFlag(snapshot.flags.kindleBudget === true); setMarketFlag(snapshot.flags.market === true); setHallFlag(snapshot.flags.diplomaticHall === true); setOverlaysFlag(snapshot.flags.mapOverlays === true); setArmyMapFlag(snapshot.flags.armyMap === true); setEnrollHomeCity(snapshot.flags.enrollHomeCity === true); setKindleNewspapersFlag(snapshot.flags.kindleNewspapers === true); setAurelleBroadsheetsFlag(snapshot.flags.aurelleBroadsheets === true); setCivicRank(snapshot.civicRank ?? null); setRankBrag(snapshot.rankBrag ?? null); setKindleLocal(snapshot.kindleLocal === true); setAurelleRank(snapshot.aurelleRank ?? null); } // #741: civicRank rides with the full GET; absent with the flag off or outside Kindle. #1241, #1242, #1259, #1261, #1270, #1271, #1275, #1279, and #1282: each resident list follows its own flag; absent while off
     if ('firstWeek' in snapshot) setServerWeekIds(snapshot.firstWeek?.completed ?? null);
     if (snapshot.demoGovernment) setDemoGovernment(snapshot.demoGovernment);
     setDemoReceipts(snapshot.demoReceipts ?? []);
@@ -1885,6 +1888,7 @@ export default function Home() {
     <p>{selected.id === 'kindle' ? 'Work · Trade · Household meals' : selected.id === 'korund' ? 'Assigned work · Rations · Household meals' : selected.id === 'aurelle' ? 'Chartered service · Crowns · Favor' : 'Unfinished nation · Chat available; work, markets and government previews are not built yet'}</p>
     <details><summary>Rules and limits</summary><p>Each nation keeps its own rules. Computer-controlled leaders (AI/SI) follow fixed game rules: the same situation produces the same decision. No live AI model is connected. Petitions require a verified phone number to count, but phone verification has not been set up yet, so petition submission is unavailable. Territory ownership and foreign trade are not built yet.</p></details>
     {citizenNation ? <><p>Your citizen: {citizenNation.name}. {citizenshipRuleLabel(citizenshipStatus,formatTime)}</p>
+      {citizenNation.id==='kindle' && !guestActive && <KindleLocalLine local={kindleLocal} />}
       {citizenGameAgeEnabled() && !guestActive && <CitizenGameAgeLine clock={simulation?.clock} enrolledAt={citizenshipStatus?.enrolledAt} />}
       {citizenNation.id!==selected.id && citizenshipStatus?.canChange && <button type="button" onClick={()=>beginEnrollment(selected.id)}>Change citizenship to {selected.shortName}</button>}</> : <ActionButton type="button" reason={firstActionReason([clerkConfigured && citizenSessionStatus === 'loading', 'Your citizen account is loading. Please wait before choosing citizenship.'], [clerkConfigured && citizenSessionStatus === 'error', 'Your citizen account could not load. Retry loading it before choosing citizenship.'])} onClick={()=>{if (!clerkConfigured || !['loading','error'].includes(citizenSessionStatus)) beginEnrollment(selected.id);}}>Choose citizenship · {selected.shortName}</ActionButton>}
     <WorldInstitutionsButton onView={changeView} />

@@ -2,11 +2,17 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises';
 import { FLAG_PACKS } from '../lib/flag-pack.mjs';
 import { placeKit, placeNationIds } from '../lib/place-kits.ts';
+import { nationCrest } from '../lib/nation-crests.ts';
 import { driveStep } from '../lib/city-drive.ts';
 import { CITY_VEHICLE_FLAG, cityVehicleEnabled, vehicleBodyColor, vehicleLook } from '../lib/city-vehicle.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), key = CITY_VEHICLE_FLAG;
 const geom = look => look.pieces.map(p => [p.shape, p.x, p.y, p.z, p.sx, p.sy, p.sz].join(':')).join('|');
 const brown = 0x6d5a45, cabin = 0xcbb98a, poleOf = look => look.pieces.filter(p => p.color === brown && p.sx === 0.04 && p.sy === 0.4 && p.sz === 0.04);
+const hex = n => `#${n.toString(16).padStart(6, '0')}`;
+const lum = h => { const c = h.slice(1).match(/../g).map(v => parseInt(v, 16) / 255).map(v => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4); return c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722; };
+const contrast = (a, b) => { const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x); return (hi + 0.05) / (lo + 0.05); };
+const blend = field => { const n = Number.parseInt(field.slice(1), 16); const ch = shift => Math.round(((n >> shift) & 255) * 0.7 + ((brown >> shift) & 255) * 0.3); return (ch(16) << 16) | (ch(8) << 8) | ch(0); };
+const withVehicle = fn => { const previous = process.env[key]; process.env[key] = 'true'; try { return fn(); } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; } };
 const seatOf = (look, pole) => look.pieces.filter(p => p !== pole).reduce((top, part) => {
   if (part.shape === 'sphere') { const rx = part.sx / 2, ry = part.sy / 2, rz = part.sz / 2, nx = (pole.x - part.x) / rx, nz = (pole.z - part.z) / rz, h2 = 1 - nx * nx - nz * nz; return h2 >= 0 ? Math.max(top, part.y + ry * Math.sqrt(h2)) : top; }
   return Math.abs(pole.x - part.x) <= part.sx / 2 && Math.abs(pole.z - part.z) <= part.sz / 2 ? Math.max(top, part.y + part.sy / 2) : top;
@@ -24,15 +30,17 @@ test('flag is index 79, pack length 81, on only for the exact string "true", and
     process.env[key] = 'true';
     assert.equal(placeNationIds.length, 10);
     for (const id of placeNationIds) {
-      const full = vehicleLook(id, false), low = vehicleLook(id, true), mark = Number.parseInt(placeKit(id).banner.slice(1), 16);
-      assert.equal(full.id, id); assert.equal(full.roof, placeKit(id).roof); assert.equal(full.banner, placeKit(id).banner); assert.equal(full.body, vehicleBodyColor(full.banner));
+      const full = vehicleLook(id, false), low = vehicleLook(id, true), mark = Number.parseInt(placeKit(id).banner.slice(1), 16), field = nationCrest(id).field;
+      const pennantRatio = contrast(hex(full.body), full.banner), canopyRatio = contrast(hex(full.body), hex(cabin));
+      assert.equal(full.id, id); assert.equal(full.roof, placeKit(id).roof); assert.equal(full.banner, placeKit(id).banner); assert.equal(full.banner, nationCrest(id).mark, id); assert.equal(full.body, blend(field), id); assert.equal(full.body, vehicleBodyColor(field), id);
+      assert.ok(pennantRatio >= 5, `${id} body vs pennant ${pennantRatio.toFixed(2)}`); assert.ok(canopyRatio >= 2.7, `${id} body vs canopy ${canopyRatio.toFixed(2)}`);
       const drops = id !== 'aurelle' && (placeKit(id).roof === 'gable' || placeKit(id).roof === 'stepped');
       assert.equal(low.pieces.length < full.pieces.length, drops, id); assert.equal(full.pieces.filter(p => p.color === mark).length, 1, id); assert.equal(low.pieces.filter(p => p.color === mark).length, 1, id);
       for (const look of [full, low]) { const poles = poleOf(look), cloth = look.pieces.find(p => p.color === mark); assert.equal(poles.length, 1, `${id} pole`); assert.ok(Math.abs(poles[0].y - poles[0].sy / 2 - seatOf(look, poles[0])) < 1e-9, `${id} seat`); assert.equal(cloth.z, poles[0].z); assert.ok(cloth.y + cloth.sy / 2 <= poles[0].y + poles[0].sy / 2 + 1e-9); }
       for (const part of [...full.pieces, ...low.pieces]) { assert.ok(Math.abs(part.x) + part.sx / 2 <= 0.45 + 1e-9, `${id} x ${part.x} ${part.sx}`); assert.ok(Math.abs(part.z) + part.sz / 2 <= 0.85 + 1e-9, `${id} z ${part.z} ${part.sz}`); }
     }
-    const n = Number.parseInt(placeKit('aurelle').banner.slice(1), 16), red = Math.round(((n >> 16) & 255) * 0.7 + ((brown >> 16) & 255) * 0.3);
-    assert.equal((vehicleLook('aurelle').body >> 16) & 255, red); assert.notEqual(vehicleLook('aurelle').body, brown); assert.notEqual(vehicleLook('aurelle').body, vehicleLook('kindle').body); assert.equal(vehicleLook('kindle').body, vehicleLook('confluence').body);
+    assert.equal(new Set(placeNationIds.map(id => vehicleLook(id).body)).size, placeNationIds.length);
+    assert.notEqual(vehicleLook('aurelle').body, brown); assert.notEqual(vehicleLook('aurelle').body, vehicleLook('kindle').body);
     for (const roof of ['gable', 'flat', 'stepped', 'dome']) assert.equal(new Set(placeNationIds.filter(id => placeKit(id).roof === roof && id !== 'aurelle').map(id => geom(vehicleLook(id)))).size, 1, roof);
     assert.equal(new Set(['kindle', 'confluence', 'korund', 'ilmar'].map(id => geom(vehicleLook(id)))).size, 4);
     const gable = vehicleLook('confluence').pieces.filter(p => p.color === cabin), stepped = vehicleLook('korund').pieces.filter(p => p.color === cabin), flat = vehicleLook('kindle').pieces.find(p => p.color === cabin);
@@ -41,8 +49,8 @@ test('flag is index 79, pack length 81, on only for the exact string "true", and
     assert.ok(flat.sy <= 0.1 && flat.sx > 0.6); assert.equal(vehicleLook('ilmar').pieces.filter(p => p.shape === 'sphere').length, 1);
     for (const id of placeNationIds) if (id !== 'aurelle') { const body = vehicleLook(id).pieces[0]; assert.deepEqual([body.x, body.y, body.z, body.sx, body.sy, body.sz, body.color], [0, 0.42, 0, 0.9, 0.36, 1.7, vehicleLook(id).body]); assert.equal(vehicleLook(id).cart, false); }
     const cart = vehicleLook('aurelle'), horse = cart.pieces.find(p => p.shape === 'box' && p.z > 0), bed = cart.pieces.find(p => p.sz > 0.8);
-    assert.equal(cart.cart, true); assert.equal(cart.pieces.filter(p => p.shape === 'cylinder').length, 2); assert.equal(cart.pieces.filter(p => p.shape === 'sphere').length, 0);
-    assert.equal(horse.color, brown); assert.ok(horse.z - horse.sz / 2 >= bed.z + bed.sz / 2 - 1e-9); assert.equal(vehicleLook('aurelle', true).pieces.filter(p => p.shape === 'cylinder').length, 2);
+    assert.equal(cart.cart, true); assert.equal(cart.pieces.filter(p => p.shape === 'cylinder').length, 2); assert.ok(cart.pieces.filter(p => p.shape === 'cylinder').every(wheel => wheel.color === brown)); assert.equal(cart.pieces.filter(p => p.shape === 'sphere').length, 0);
+    assert.equal(bed.color, blend(nationCrest('aurelle').field)); assert.equal(horse.color, brown); assert.ok(horse.z - horse.sz / 2 >= bed.z + bed.sz / 2 - 1e-9); assert.equal(vehicleLook('aurelle', true).pieces.filter(p => p.shape === 'cylinder').length, 2);
     const head = cart.pieces.find(p => p.color === brown && p.z > horse.z && p.y > horse.y), legs = cart.pieces.filter(p => p.color === brown && p.sy > 0.2 && p.sx < 0.08 && p.z > 0), shafts = cart.pieces.filter(p => p.color === brown && p.sz > 0.4 && Math.abs(p.x) > 0.1);
     assert.ok(head); assert.equal(legs.length, 4); assert.ok(legs.every(leg => Math.abs(leg.y - leg.sy / 2) < 1e-9)); assert.equal(shafts.length, 2);
     assert.ok(shafts.every(shaft => shaft.z - shaft.sz / 2 <= bed.z + bed.sz / 2 + 1e-9 && shaft.z + shaft.sz / 2 >= horse.z - horse.sz / 2 - 1e-9));
@@ -61,4 +69,15 @@ test('flag is index 79, pack length 81, on only for the exact string "true", and
   assert.match(scene, /vehicleLook\(nationId, low\)/); assert.match(scene, /if \(!ride\)/); assert.match(scene, /BoxGeometry\(0\.9, 0\.36, 1\.7\)/); assert.match(scene, /color: 0x6d5a45/); assert.match(scene, /BoxGeometry\(0\.7, 0\.32, 0\.72\)/); assert.match(scene, /color: 0xcbb98a/); assert.match(scene, /city-vehicle/);
   assert.doesNotMatch(await read('lib/city-drive.ts'), /CITY_VEHICLE|vehicleLook/);
   assert.doesNotMatch(`${scene}\n${await read('app/city-drive.css')}\n${await read('lib/city-vehicle.ts')}`, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
+});
+
+test('an unknown nation id wears Kindle field body', () => withVehicle(() => {
+  assert.equal(placeKit('no-such').id, 'kindle');
+  assert.equal(vehicleLook('no-such').body, blend(nationCrest('kindle').field));
+  assert.equal(vehicleLook('no-such').body, vehicleLook('kindle').body);
+}));
+
+test('a missing crest falls back to brown', () => {
+  assert.equal(nationCrest('nowhere'), null); assert.equal(nationCrest('__proto__'), null);
+  assert.equal(vehicleBodyColor(nationCrest('nowhere')?.field), brown); assert.equal(vehicleBodyColor(null), brown);
 });
