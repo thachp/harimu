@@ -43,6 +43,21 @@ const biomes = {
   aurelle: ['cliff/plateau', 'plains', 'coast'],
   confluence: ['river edge', 'wetland', 'hills'],
 };
+/** §6.2 Climate / biome cell, parenthetical nation name removed, capitalization as written.
+ *  docs.harimu.com/world/map-design and thachp/harimu-docs content/world/map-design.mdx.
+ *  #1632 names the four seeded phrases. These literals are not read from climatePhrases. */
+const docPhrases = {
+  kindle: 'Volcanic savanna',
+  confluence: 'delta and coast',
+  meridian: 'geothermal coast',
+  korund: 'mountain plateau',
+  aurelle: 'cliffs and steppe',
+  ilmar: 'desert and salt flats',
+  hoarvale: 'glacier, fjord and tundra',
+  varkand: 'fog moor and marsh highland',
+  veldwood: 'old-growth forest',
+  fulmara: 'storm headland and archipelago',
+};
 
 test('flag is UI_PACK index 83 by indexOf, preview true, production false, and not its own binding', () => {
   assert.equal(CLIMATE_BIOME_FLAG, key);
@@ -69,16 +84,18 @@ test('flag is UI_PACK index 83 by indexOf, preview true, production false, and n
 });
 
 test('each block nation has its §6.2 phrase, the ring is included, and a square outside the block has none', () => {
-  assert.deepEqual(Object.keys(climatePhrases).sort(), ['aurelle', 'confluence', 'fulmara', 'hoarvale', 'ilmar', 'kindle', 'korund', 'meridian', 'varkand', 'veldwood']);
-  for (const phrase of Object.values(climatePhrases)) {
+  assert.deepEqual(climatePhrases, docPhrases, 'the module phrase table is the §6.2 literals');
+  for (const phrase of Object.values(docPhrases)) {
     assert.doesNotMatch(phrase, /\d/);
     assert.equal(phrase.includes('%'), false);
     assert.equal(phrase.includes('('), false);
   }
   for (const nation of mappedNations) {
-    assert.equal(climatePhrase(nation.capital.x, nation.capital.y), climatePhrases[nation.id], nation.id);
+    assert.equal(climatePhrase(nation.capital.x, nation.capital.y), docPhrases[nation.id], nation.id);
     assert.deepEqual([...nation.biome], biomes[nation.id], `${nation.id} terrain biome mix is unchanged`);
   }
+  const kindleCap = mappedNations.find(n => n.id === 'kindle');
+  assert.equal(climatePhrase(kindleCap.capital.x, kindleCap.capital.y), 'Volcanic savanna');
   const kindle = mappedNations.find(n => n.id === 'kindle');
   assert.equal(climatePhrase(kindle.capital.x, kindle.capital.y + frontierRadius), climatePhrases.kindle, 'the frontier ring is in the block');
   assert.equal(climatePhrase(kindle.capital.x, kindle.capital.y + frontierRadius + 1), null, 'one square outside the block has no phrase');
@@ -87,32 +104,32 @@ test('each block nation has its §6.2 phrase, the ring is included, and a square
   assert.equal(climatePhrase(3, 3, [
     { id: 'korund', capital: { x: 3, y: 3 }, biome: ['hills'] },
     { id: 'kindle', capital: { x: 3, y: 3 }, biome: ['plains'] },
-  ]), climatePhrases.korund, 'the first nation in the list wins an overlap');
+  ]), 'mountain plateau', 'the first nation in the list wins an overlap');
   for (const id of ['meridian', 'ilmar', 'hoarvale', 'varkand', 'veldwood', 'fulmara']) {
     assert.equal(mappedNations.some(n => n.id === id), false, `${id} has no block yet`);
-    assert.equal(climatePhrase(0, 0, [{ id, capital: { x: 0, y: 0 }, biome: ['plains'] }]), climatePhrases[id], id);
+    assert.equal(climatePhrase(0, 0, [{ id, capital: { x: 0, y: 0 }, biome: ['plains'] }]), docPhrases[id], id);
   }
 });
 
 test('climate row shows the payload phrase after Terrain and hides it when the flag is off or the square has no phrase', () => {
   for (const nation of mappedNations) {
-    const rows = squareInspection(square({ climate: climatePhrases[nation.id], terrain: 'city', feature: 'capital', owner: nation.id }), {}, null, false, true);
-    assert.deepEqual(climateRow(rows), ['Climate / biome', climatePhrases[nation.id]], nation.id);
+    const rows = squareInspection(square({ climate: docPhrases[nation.id], terrain: 'city', feature: 'capital', owner: nation.id }), {}, null, false, true);
+    assert.deepEqual(climateRow(rows), ['Climate / biome', docPhrases[nation.id]], nation.id);
     const labels = rows.map(([label]) => label);
     assert.equal(labels.indexOf('Climate / biome'), labels.indexOf('Terrain') + 1, nation.id);
-    assert.doesNotMatch(climatePhrases[nation.id], /\d|%/);
+    assert.doesNotMatch(docPhrases[nation.id], /\d|%/);
   }
-  const off = squareInspection(square({ climate: climatePhrases.kindle }), {}, null, false, false);
+  const off = squareInspection(square({ climate: 'Volcanic savanna' }), {}, null, false, false);
   assert.equal(climateRow(off), undefined, 'flag off hides the row');
   assert.deepEqual(off.map(([label]) => label), ['Zone', 'Owner', 'Terrain', 'Resource', 'Acquisition']);
   assert.equal(climateRow(squareInspection(square({ owner: 'kindle', zone: 'frontier' }), {}, null, false, true)), undefined, 'no phrase means no row, even when the owner is a nation');
   assert.equal(climateRow(squareInspection(square({ zone: 'wildlands', owner: null }), {}, null, false, true)), undefined);
   assert.equal(climateRow(squareInspection(square({ zone: 'commons', owner: null }), {}, null, false, true)), undefined);
   const received = [square({ x: 0, y: 0, zone: 'wildlands', owner: null })];
-  const hidden = square({ x: 9, y: 9, climate: climatePhrases.kindle });
+  const hidden = square({ x: 9, y: 9, climate: 'Volcanic savanna' });
   assert.equal(received.some(s => s.x === hidden.x && s.y === hidden.y), false);
   assert.equal(climateRow(squareInspection(received[0], {}, null, false, true)), undefined);
-  const cells = zoneGridCells({ width: 2, height: 1, fogged: true, squares: [square({ x: 0, y: 0, climate: climatePhrases.korund, owner: 'korund' })] });
+  const cells = zoneGridCells({ width: 2, height: 1, fogged: true, squares: [square({ x: 0, y: 0, climate: 'mountain plateau', owner: 'korund' })] });
   assert.equal(cells.some(cell => cell.kind === 'unknown'), true);
   assert.equal(cells.some(cell => cell.kind === 'unknown' && 'climate' in cell), false, 'an omitted square is not a cell the inspector can label');
 });
@@ -133,7 +150,7 @@ for (const backend of ['sqlite', 'postgres']) {
     const { squares: onSquares, ...onRest } = on.data, { squares: offSquares, ...offRest } = off.data;
     assert.deepEqual(onRest, offRest, 'flag on only adds climate on some squares');
     assert.equal(onSquares.length, offSquares.length);
-    const allowed = new Set(mappedNations.map(n => climatePhrases[n.id]));
+    const allowed = new Set(Object.values(docPhrases));
     for (let i = 0; i < onSquares.length; i++) {
       const rest = { ...onSquares[i] };
       delete rest.climate;
@@ -141,16 +158,20 @@ for (const backend of ['sqlite', 'postgres']) {
       if (Object.hasOwn(onSquares[i], 'climate')) assert.ok(allowed.has(onSquares[i].climate), onSquares[i].climate);
       else assert.equal(onSquares[i].climate, undefined);
     }
+    const cap = id => mappedNations.find(n => n.id === id).capital;
+    assert.equal(at(onSquares, cap('kindle').x, cap('kindle').y).climate, 'Volcanic savanna');
+    assert.equal(at(onSquares, cap('korund').x, cap('korund').y).climate, 'mountain plateau');
+    assert.equal(at(onSquares, cap('aurelle').x, cap('aurelle').y).climate, 'cliffs and steppe');
+    assert.equal(at(onSquares, cap('confluence').x, cap('confluence').y).climate, 'delta and coast');
     for (const nation of mappedNations) {
       const hit = at(onSquares, nation.capital.x, nation.capital.y);
-      assert.equal(hit.climate, climatePhrases[nation.id], nation.id);
       assert.equal(hit.terrain, at(offSquares, nation.capital.x, nation.capital.y).terrain, `${nation.id} terrain is unchanged`);
     }
     const kindle = mappedNations.find(n => n.id === 'kindle');
     const edge = at(onSquares, kindle.capital.x, kindle.capital.y + frontierRadius);
     assert.equal(edge.owner, null);
     assert.equal(edge.zone, 'frontier');
-    assert.equal(edge.climate, climatePhrases.kindle, 'an unowned frontier square in the block is still labeled');
+    assert.equal(edge.climate, 'Volcanic savanna', 'an unowned frontier square in the block is still labeled');
     const outside = at(onSquares, kindle.capital.x, kindle.capital.y + frontierRadius + 1);
     assert.equal(Object.hasOwn(outside, 'climate'), false, 'a square outside the block gets no climate key');
     const wild = at(onSquares, 0, 0);
@@ -169,9 +190,9 @@ for (const backend of ['sqlite', 'postgres']) {
     const pair = s => `${s.x},${s.y}`;
     assert.deepEqual(hiddenOn.data.squares.map(pair), hiddenOff.data.squares.map(pair), 'climate on does not change which squares fog omits');
     assert.equal(hiddenOn.data.squares.some(s => s.x === kindle.capital.x && s.y === kindle.capital.y), false, 'the Kindle capital stays omitted for a Korund viewer');
-    assert.equal(full.data.squares.some(s => s.x === kindle.capital.x && s.y === kindle.capital.y && s.climate === climatePhrases.kindle), true);
+    assert.equal(full.data.squares.some(s => s.x === kindle.capital.x && s.y === kindle.capital.y && s.climate === 'Volcanic savanna'), true);
     const korund = mappedNations.find(n => n.id === 'korund');
-    assert.equal(at(hiddenOn.data.squares, korund.capital.x, korund.capital.y).climate, climatePhrases.korund);
+    assert.equal(at(hiddenOn.data.squares, korund.capital.x, korund.capital.y).climate, 'mountain plateau');
     assert.equal(hiddenOn.data.fogged, true);
     assert.equal(Object.hasOwn(hiddenOff.data.squares.find(s => s.x === korund.capital.x && s.y === korund.capital.y), 'climate'), false);
   });

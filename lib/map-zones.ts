@@ -12,7 +12,7 @@ export type WorldSquare = { x: number; y: number; zone: Zone; owner: string | nu
 
 export const mapWidth = WORLD_GRID.width; // the grid size lives in lib/globe-mapping.ts
 export const mapHeight = WORLD_GRID.height;
-export { zoneOrder, zoneLabels, acquisitionRules } from './map-zone-labels';
+export { zoneOrder, zoneLabels, acquisitionRules, CLIMATE_BIOME_FLAG } from './map-zone-labels';
 export type { Zone } from './map-zone-labels';
 
 type Point = { x: number; y: number };
@@ -39,8 +39,6 @@ function hash(x: number, y: number): number {
 }
 const cheb = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-/** #1632: NEXT_PUBLIC client flag, HARIMU_UI_PACK index 83. The squares route reads it with flagOn. */
-export const CLIMATE_BIOME_FLAG = 'NEXT_PUBLIC_HARIMU_CLIMATE_BIOME';
 /** §6.2 Climate / biome phrases, parenthetical nation name removed, capitalization kept. Not the terrain `biome` mix, and not the industry boost. */
 export const climatePhrases = {
   kindle: 'Volcanic savanna',

@@ -1,12 +1,13 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ReportButton } from './report-button';
-import { acquisitionRules, zoneLabels, zoneOrder, type Zone } from '@/lib/map-zone-labels';
+import { acquisitionRules, CLIMATE_BIOME_FLAG, zoneLabels, zoneOrder, type Zone } from '@/lib/map-zone-labels';
 import type { WorldSquare } from '@/lib/map-zones';
 import { ownershipStatusLabel, squareListed, type OwnershipMap } from '@/lib/map-ownership';
 import { zoneTooltips } from '@/lib/land-copy';
 import styles from './world-zones.module.css';
 
+export { CLIMATE_BIOME_FLAG };
 export const zoneOverlayKey = 'harimu:zone-overlay';
 
 export const zoneColors: Record<Zone, string> = { heartland: '#c9893a', frontier: '#d9c46a', wildlands: '#6f9a6b', commons: '#8a6fb8' };
@@ -40,7 +41,6 @@ export const populationCapacityLabel = (feature: string | null | undefined): 'De
   feature === 'capital' || feature === 'border outpost' || feature === 'city' ? 'Dense' : 'Sparse';
 
 /** #1632: UI_PACK index 83. Only the exact string "true" shows the climate / biome row. The phrase arrives on the square. */
-export const CLIMATE_BIOME_FLAG = 'NEXT_PUBLIC_HARIMU_CLIMATE_BIOME';
 export const climateBiomeEnabled = (value: string | undefined = process.env.NEXT_PUBLIC_HARIMU_CLIMATE_BIOME) => value === 'true';
 
 /** Zone legend (#66). With #1017 on, each zone also says what it means (docs §6.1, copy from lib/land-copy.ts #338) and the
