@@ -32,11 +32,40 @@ const w = new Window({ url: 'http://localhost/' });
 globalThis.window = w; globalThis.document = w.document; globalThis.sessionStorage = w.sessionStorage; globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const React = require('react'); const { createRoot } = require('react-dom/client'); const { act } = React;
 const flush = () => act(async () => { await new Promise(r => setTimeout(r, 0)); });
+// A click that selects a square opens the inspector, and assert.equal on that node never returns
+// (happy-dom walks a circular tree). Compare scalars, and bound the click so a miss fails.
+const within = async (ms, run) => {
+  let timer;
+  try {
+    return await Promise.race([run(), new Promise((_, reject) => { timer = setTimeout(() => reject(new Error(`timed out after ${ms}ms`)), ms); })]);
+  } finally { clearTimeout(timer); }
+};
+const reactProps = node => {
+  const key = Object.getOwnPropertyNames(node).find(name => name.startsWith('__reactProps$'));
+  assert.equal(typeof key, 'string', 'rendered cell is missing React props');
+  return node[key];
+};
+const assertHoleIsInert = hole => {
+  const props = reactProps(hole);
+  assert.equal(typeof props.onClick, 'undefined', 'Unknown land has a click handler');
+  assert.equal(hole.onclick, null);
+  assert.equal(props.role ?? null, null);
+  assert.equal(hole.getAttribute('role'), null);
+  assert.equal(props.tabIndex ?? null, null);
+  assert.equal(hole.getAttribute('tabindex'), null);
+  assert.equal(hole.tabIndex, -1);
+};
 
 async function mount(body) {
   sessionStorage.clear();
   const calls = [];
-  globalThis.fetch = async url => { calls.push(String(url)); return new Response(JSON.stringify(body), { status: 200 }); };
+  globalThis.fetch = async url => {
+    const href = String(url);
+    calls.push(href);
+    if (href.includes('/ownership')) return new Response(JSON.stringify({ contested: [], occupied: [] }), { status: 200 });
+    if (href.includes('/registry')) return new Response('null', { status: 200 });
+    return new Response(JSON.stringify(body), { status: 200 });
+  };
   const el = document.createElement('div'); document.body.appendChild(el); const root = createRoot(el);
   await act(async () => root.render(React.createElement(WorldZones)));
   await flush();
@@ -77,14 +106,13 @@ test('Unknown land is not a control, and an unfogged grid does not place or fill
   assert.equal(children[0].textContent, UNKNOWN_LAND);
   for (const hole of holes) {
     assert.equal(hole.tagName, 'SPAN');
-    assert.equal(hole.getAttribute('tabindex'), null);
-    assert.equal(hole.getAttribute('role'), null);
+    assertHoleIsInert(hole);
     assert.equal(hole.style.pointerEvents, 'none');
     assert.equal(hole.style.backgroundColor, unknownLandFill);
     assert.equal(Object.values(zoneColors).includes(unknownLandFill), false);
-    await act(async () => hole.click());
+    await within(1000, () => act(async () => { hole.click(); }));
   }
-  assert.equal(on.el.querySelector('[aria-label="Square inspector"]'), null);
+  assert.equal(on.el.querySelector('[aria-label="Square inspector"]') === null, true, 'clicking Unknown land opened the square inspector');
   assert.equal(on.calls.some(url => url.includes('/registry') || url.includes('/ownership')), false);
   await on.close();
 
@@ -142,13 +170,14 @@ for (const backend of ['sqlite', 'postgres']) {
       const hole = view.grid.children[s.y * fog.data.width + s.x];
       assert.equal(hole.textContent, UNKNOWN_LAND);
       assert.equal(hole.tagName, 'SPAN');
-      assert.equal(hole.querySelector('*'), null);
+      assertHoleIsInert(hole);
+      assert.equal(hole.querySelector('*') === null, true);
     }
     const sample = view.grid.querySelector('span');
-    assert.equal(sample.getAttribute('tabindex'), null);
+    assertHoleIsInert(sample);
     assert.equal(sample.style.pointerEvents, 'none');
-    await act(async () => sample.click());
-    assert.equal(view.el.querySelector('[aria-label="Square inspector"]'), null);
+    await within(1000, () => act(async () => { sample.click(); }));
+    assert.equal(view.el.querySelector('[aria-label="Square inspector"]') === null, true, 'clicking Unknown land opened the square inspector');
     await view.close();
   });
 }
