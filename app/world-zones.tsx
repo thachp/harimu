@@ -10,8 +10,23 @@ import styles from './world-zones.module.css';
 export const zoneOverlayKey = 'harimu:zone-overlay';
 
 export const zoneColors: Record<Zone, string> = { heartland: '#c9893a', frontier: '#d9c46a', wildlands: '#6f9a6b', commons: '#8a6fb8' };
+/** #1628 (ARC): flat neutral fill, not one of the four zone colors. */
+export const unknownLandFill = '#d8d4cc';
+export const UNKNOWN_LAND = 'Unknown land';
 type InspectedSquare = WorldSquare & { terrainBonusPct?: number; fortificationBonusPct?: number; defenseBonusPct?: number };
-type Payload = { width: number; height: number; squares: InspectedSquare[] };
+type Payload = { width: number; height: number; fogged?: boolean; squares: InspectedSquare[] };
+export type ZoneGridCell = { kind: 'square'; square: InspectedSquare; column?: number; row?: number } | { kind: 'unknown'; column: number; row: number };
+/** #1628: pin to x,y and fill the holes only when the body says fogged. Otherwise the squares stay in payload order with no grid placement (today's auto-flow). */
+export function zoneGridCells(data: Payload): ZoneGridCell[] {
+  if (data.fogged !== true) return data.squares.map(square => ({ kind: 'square', square }));
+  const at = new Map(data.squares.map(square => [`${square.x},${square.y}`, square]));
+  const cells: ZoneGridCell[] = [];
+  for (let y = 0; y < data.height; y++) for (let x = 0; x < data.width; x++) {
+    const square = at.get(`${x},${y}`);
+    cells.push(square ? { kind: 'square', square, column: x + 1, row: y + 1 } : { kind: 'unknown', column: x + 1, row: y + 1 });
+  }
+  return cells;
+}
 const ownerName = (owner: string | null, names: Record<string, string>) => owner ? names[owner] ?? owner : 'Unclaimed';
 
 /** #1017: build flag NEXT_PUBLIC_HARIMU_ZONE_LEGEND ("true" in preview, "false" in production). */
@@ -98,9 +113,11 @@ export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, 
       {error && <p role="alert">World squares are unavailable right now.</p>}
       {!data && !error && <p role="status">Loading world squares…</p>}
       {data && <div className={styles.grid} style={{ gridTemplateColumns: `repeat(${data.width}, 1fr)` }} role="group" aria-label={`World squares, ${data.width} by ${data.height}`}>
-        {data.squares.map(s => <button key={`${s.x},${s.y}`} type="button" className={styles.square} style={{ background: zoneColors[s.zone] }}
-          aria-pressed={selected?.x === s.x && selected?.y === s.y} onClick={() => { setSelected(s); setListing(null); }}
-          aria-label={`Square ${s.x}, ${s.y}: ${zoneLabels[s.zone]}${s.feature ? `, ${s.feature}` : ''}`}>{s.feature === 'capital' ? '★' : s.feature === 'border outpost' ? '▲' : ''}</button>)}
+        {zoneGridCells(data).map(cell => cell.kind === 'unknown'
+          ? <span key={`unknown-${cell.column}-${cell.row}`} className={styles.unknown} style={{ background: unknownLandFill, gridColumn: cell.column, gridRow: cell.row, pointerEvents: 'none' }}>{UNKNOWN_LAND}</span>
+          : <button key={`${cell.square.x},${cell.square.y}`} type="button" className={styles.square} style={{ background: zoneColors[cell.square.zone], ...(cell.column ? { gridColumn: cell.column, gridRow: cell.row } : {}) }}
+            aria-pressed={selected?.x === cell.square.x && selected?.y === cell.square.y} onClick={() => { setSelected(cell.square); setListing(null); }}
+            aria-label={`Square ${cell.square.x}, ${cell.square.y}: ${zoneLabels[cell.square.zone]}${cell.square.feature ? `, ${cell.square.feature}` : ''}`}>{cell.square.feature === 'capital' ? '★' : cell.square.feature === 'border outpost' ? '▲' : ''}</button>)}
       </div>}
       {selected && <section className={styles.inspector} aria-live="polite" aria-label="Square inspector">
         <h3>Square {selected.x}, {selected.y}{selected.feature ? ` · ${selected.feature}` : ''}</h3>
