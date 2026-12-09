@@ -193,6 +193,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/rank-brag.ts', // #1600
     'lib/kindle-term-limit.ts', // #1612
     'lib/kindle-local.ts', // #1613
+    'lib/kindle-cycle-phase.ts', // #1639
     'lib/nation-opening-guard.ts', // #486
     'lib/debate.ts','lib/debate-rules.ts','lib/debate-ai.ts','lib/debate-copy.ts','lib/palace-coup-copy.ts','app/api/debate/route.ts', // #282
     'lib/emission-caps-rules.ts', // #885
