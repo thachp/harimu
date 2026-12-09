@@ -17,7 +17,7 @@ test('every nation has a kit, the ten are distinct, and an unknown id is Kindle'
   const close = stepWalk(0, 0, 0, 1, 0, [{ x: 0, z: 0 }]), far = stepWalk(0, 0, 0, 1, 0, [{ x: 0, z: 0 }], 2.5); assert.ok(Math.hypot(far.x, far.z) > Math.hypot(close.x, close.z));
   assert.ok(housePlot({ x: 2, z: 4 }, placeKit('ilmar')).sphere); assert.equal(housePlot({ x: 8, z: 0 }, placeKit('veldwood')).x, 8 * placeKit('veldwood').spacing);
 });
-test('flag is index 77, pack length 81, and on only for the exact string "true"', async () => {
+test('flag is index 77, pack length 83, and on only for the exact string "true"', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(placeKitsEnabled(value), false, String(value));
   assert.equal(placeKitsEnabled('true'), true);
   const previous = process.env[key];

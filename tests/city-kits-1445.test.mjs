@@ -5,7 +5,7 @@ import { kitSignature, placeNationIds } from '../lib/place-kits.ts';
 import { CITY_KITS_FLAG, cityDriveKit, cityFootprintScale, cityKitsEnabled, cityNearPose, driveStep } from '../lib/city-drive.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, '')), key = CITY_KITS_FLAG;
 const block = { w: 1.2, d: 1.2, h: 2 }, old = { wall: { sx: 1.2, sy: 2, sz: 1.2, y: 1 }, roof: { sx: 1.2 * 1.12, sy: 0.36, sz: 1.2 * 1.12, y: 2.2 }, sphere: false, cap: null };
-test('flag is index 78 via indexOf, pack length 81, and on only for the exact string "true"', async () => {
+test('flag is index 78 via indexOf, pack length 83, and on only for the exact string "true"', async () => {
   for (const value of [undefined, '', 'false', 'TRUE', '1', ' true', 'true ']) assert.equal(cityKitsEnabled(value), false, String(value));
   assert.equal(cityKitsEnabled('true'), true);
   const previous = process.env[key];
