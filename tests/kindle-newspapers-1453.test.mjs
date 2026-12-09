@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {readFileSync} from 'node:fs';
 import {randomUUID} from 'node:crypto';
 import {localRuntime} from './helpers/local-runtime.mjs';
-import {FLAG_PACKS} from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 import {PRESS_HEADLINE_MAX,PRESS_PARAGRAPH_MAX} from '../lib/press-templates.ts';
 
 const FLAG='HARIMU_KINDLE_NEWSPAPERS_ENABLED';
@@ -25,10 +25,10 @@ test('flag is preview true, production false, GRAY 93 at index 92',()=>{
   const prod=JSON.parse(readFileSync('wrangler.prod.jsonc','utf8').replace(/^\s*\/\/.*$/gm,''));
   assert.equal(preview.vars[FLAG],undefined);
   assert.equal(prod.vars[FLAG],undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG],'true');
-  assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG],'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG),92);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG),92);
+  assert.equal(grayPackOf(preview.vars)[FLAG],'true');
+  assert.equal(grayPackOf(prod.vars)[FLAG],'false');
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf(FLAG),92);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf(FLAG),92);
 });
 
 test('migration 0132 is additive and matches the test schema',()=>{

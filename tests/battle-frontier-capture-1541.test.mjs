@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFileSync } from 'node:fs';
-import { FLAG_PACKS, flagOn } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, flagOn, grayPackOf } from '../lib/flag-pack.mjs';
 import { localRuntime } from './helpers/local-runtime.mjs';
 
 const boot = await localRuntime({ backend: 'sqlite' });
@@ -25,13 +25,13 @@ test('flag is GRAY 108 at index 107, preview on, production off, and capture nee
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8'));
   assert.equal(preview.vars[FLAG], undefined);
   assert.equal(prod.vars[FLAG], undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true');
-  assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
-  assert.equal(Object.keys(preview.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 107);
-  assert.equal(Object.keys(prod.vars.HARIMU_GRAY_PACK).indexOf(FLAG), 107);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK }, FLAG), true);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: prod.vars.HARIMU_GRAY_PACK }, FLAG), false);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK, [FLAG]: 'false' }, FLAG), false);
+  assert.equal(grayPackOf(preview.vars)[FLAG], 'true');
+  assert.equal(grayPackOf(prod.vars)[FLAG], 'false');
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf(FLAG), 107);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf(FLAG), 107);
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars) }, FLAG), true);
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(prod.vars) }, FLAG), false);
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars), [FLAG]: 'false' }, FLAG), false);
   assert.match(readFileSync('tests/wrangler-prod-501b.test.mjs', 'utf8'), /'HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED'/);
   assert.doesNotMatch(readFileSync('worker/entry.ts', 'utf8'), /HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED/);
   assert.match(readFileSync('app/api/world/route.ts', 'utf8'), /battleFrontierCapture: battleFrontierCaptureEnabled\(env as unknown as \{ HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED\?: string; HARIMU_GRAY_PACK\?: unknown \}\)/);

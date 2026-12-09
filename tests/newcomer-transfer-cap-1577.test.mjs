@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
-import { FLAG_PACKS } from '../lib/flag-pack.mjs';
+import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 import { localRuntime } from './helpers/local-runtime.mjs';
 
 const FLAG = 'HARIMU_NEWCOMER_TRANSFER_CAP_ENABLED', HOUR = 3600_000, LOT = 8000; // one lot: 8 food x 10.00 SPK = 80.00 SPK
@@ -15,7 +15,7 @@ test('#1577 flag: GRAY pack only (indexOf, no length pin here), preview "true", 
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8'));
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 110);
   assert.equal(preview.vars[FLAG], undefined); assert.equal(prod.vars[FLAG], undefined);
-  assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true'); assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
+  assert.equal(grayPackOf(preview.vars)[FLAG], 'true'); assert.equal(grayPackOf(prod.vars)[FLAG], 'false');
   const src = readFileSync('lib/newcomer-transfer-cap.ts', 'utf8');
   assert.match(src, /youngSeconds: 48 \* 3600, windowSeconds: 24 \* 3600, capMinor: 20000/);
   assert.match(src, /proposal: true/);
