@@ -38,7 +38,6 @@
   :global(.harimu-game.game-concept-chrome.game-place-nav){--nation-clock-clear:calc(14px + 8px + max(32px, 14px + 1.2 * 12px * var(--text-scale, 1)))}
   :global(.harimu-game.game-concept-chrome.game-place-nav) :global(.game-country-stage):has(:global(.nation-map-bleed))>:global(.nation-map-bleed){padding-bottom:var(--nation-clock-clear)}
   :global(.harimu-game.game-concept-chrome.game-place-nav) :global(.game-country-stage):has(:global(.nation-map-bleed))>:global(.nation-map-bleed)+*{margin-top:calc(8px - var(--nation-clock-clear))}
-  /* #1445 slice 8. The flex minimum let a destination and the footnotes overflow the bleed, so they stayed out of the stage's scroll height and the pinned World preview badge covered them at the bottom. min-content keeps that content in the scroll. The spacer exists only while a destination is open, so the 1280×800 first paint stays un-scrolled. */
+  /* #1445 slice 8. The flex minimum let a destination and the footnotes overflow the bleed, so they stayed out of the stage's scroll height and the pinned World preview badge covered them at the bottom. min-content keeps the destination and footnotes in the scroll and clears the badge (~25px+). No spacer. */
   :global(.harimu-game.game-concept-chrome.game-place-nav) .bleed{min-height:min-content}
-  :global(.harimu-game.game-concept-chrome.game-place-nav) :global(.game-country-stage):has(.destination)::after{content:"";flex:0 0 auto;height:var(--nation-clock-clear);pointer-events:none}
 }

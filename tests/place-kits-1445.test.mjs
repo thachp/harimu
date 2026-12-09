@@ -23,7 +23,7 @@ test('flag is index 77, pack length 81, and on only for the exact string "true"'
   const previous = process.env[key];
   try { delete process.env[key]; assert.equal(placeKitsEnabled(), false); process.env[key] = 'true'; assert.equal(placeKitsEnabled(), true); process.env[key] = 'TRUE'; assert.equal(placeKitsEnabled(), false); }
   finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 82); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(77), key, 'index 77'); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(76), 'NEXT_PUBLIC_HARIMU_NATION_CITIES_3D');
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 83); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(77), key, 'index 77'); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(76), 'NEXT_PUBLIC_HARIMU_NATION_CITIES_3D');
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_BETTER_AUTH_ENABLED'), 81); assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_WORLD_ID_ENABLED'), 82);
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-1), 'HARIMU_WAR_EVACUATION_ENABLED'); assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-2), 'HARIMU_VARKAND_NATIONAL_SERVICE_ENABLED');
   const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));
