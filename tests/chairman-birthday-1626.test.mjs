@@ -140,6 +140,7 @@ test('mutants die: UTC-day Birthday clock, not a Rally day, flag-off identity (m
     { file: 'lib/national-news.ts', find: "nationId==='korund'&&options.chairmanBirthday", replace: "nationId==='korund'", pattern: 'flag off: Korund plan and news stay byte-identical' },
     { file: 'lib/national-news.ts', find: '{ chairmanBirthday: true }', replace: '{ }', pattern: 'newsEditionOptions passes chairmanBirthday when the Birthday flag is on' },
     { file: 'app/api/citizen/route.ts', find: "chairmanBirthday: flagOn(env, 'HARIMU_KORUND_CHAIRMAN_BIRTHDAY_ENABLED'), ", replace: '', pattern: 'birthday flag on attaches the title-only ceremony' },
+    { file: 'app/national-news.tsx', find: "{item.text!==''?<p>{item.text}</p>:null}", replace: '<p>{item.text}</p>', pattern: 'news UI skips the text <p> when an item text is empty' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS;
   process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
@@ -157,4 +158,35 @@ test('mutants die: UTC-day Birthday clock, not a Rally day, flag-off identity (m
     if (previous === undefined) delete process.env.HARIMU_MUTANT_BACKENDS;
     else process.env.HARIMU_MUTANT_BACKENDS = previous;
   }
+});
+
+test('news UI skips the text <p> when an item text is empty and leaves non-empty items byte-identical', async () => {
+  const ts = (await import('typescript')).default;
+  const React = (await import('react')).default;
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { createRequire } = await import('node:module');
+  const require = createRequire(import.meta.url);
+  const compile = async (file) => ts.transpileModule(await (await import('node:fs/promises')).readFile(new URL(`../app/${file}`, import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS } }).outputText;
+  const tags = {};
+  new Function('exports', 'require', await compile('ai-disclosure.tsx'))(tags, require);
+  const documents = {};
+  new Function('exports', 'require', await compile('nation-document.tsx'))(documents, (name) => name === '../lib/nation-themes' ? require('../lib/nation-themes.ts') : require(name));
+  const real = {};
+  new Function('exports', 'require', await compile('national-news.tsx'))(real, (name) => name === './wire-stories' ? { WireStories: () => null } : name === '../lib/wire-bylines' ? require('../lib/wire-bylines.ts') : name === '../lib/press-templates' ? require('../lib/press-templates.ts') : name === '../lib/kindle-newspapers' ? { PRESS_HEADLINE_MAX: require('../lib/press-templates.ts').PRESS_HEADLINE_MAX, PRESS_PARAGRAPH_MAX: require('../lib/press-templates.ts').PRESS_PARAGRAPH_MAX, kindleNewspaperExistsError: 'You already founded a newspaper.' } : name === '../lib/news-intro-copy' ? require('../lib/news-intro-copy.ts') : name === '../lib/kill-switch-copy' ? require('../lib/kill-switch-copy.ts') : name === '../lib/morning-brief' ? require('../lib/morning-brief.ts') : name === './nation-document' ? documents : name === './display-preferences' ? { useDisplayTimestamp: () => require('../lib/display-preferences.ts').displayTimestamp } : name === './weekly-addresses' ? { WeeklyAddresses: () => null } : name === './ai-disclosure' ? tags : name === './report-button' ? { ReportButton: () => null } : require(name));
+  const at = 1768489200000;
+  const base = { nationId: 'korund', title: 'Korund State Media', style: 'state', fetchedAt: at, statistics: { citizens: 2, completedShifts: 1, food: 4 } };
+  const render = (items) => renderToStaticMarkup(React.createElement(real.NewsEdition, { news: { ...base, items } }));
+  const nonempty = { id: 'record', title: 'Work recorded', text: '4 food recorded', source: 'system', occurredAt: at };
+  const birthday = { id: 'korund:chairman-birthday:1', title: "Chairman's Birthday", text: '', source: 'system', occurredAt: at };
+  const emptyHtml = render([birthday]);
+  assert.match(emptyHtml, /Chairman(?:'|&#x27;)s Birthday/);
+  assert.equal(emptyHtml.includes('<p></p>'), false, 'empty text renders no <p>');
+  const filled = render([nonempty]);
+  assert.match(filled, /<p>4 food recorded<\/p>/);
+  // Non-empty item markup is unchanged by the guard: the same item beside an empty one keeps its own <p>.
+  const both = render([nonempty, birthday]);
+  assert.equal(both.includes('<p>4 food recorded</p>'), true);
+  assert.equal(both.includes('<p></p>'), false);
+  const src = readFileSync(new URL('../app/national-news.tsx', import.meta.url), 'utf8');
+  assert.match(src, /\{item\.text!==''\?<p>\{item\.text\}<\/p>:null\}/);
 });
