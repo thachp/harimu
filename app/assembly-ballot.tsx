@@ -10,7 +10,7 @@ import { SessionRetry, useLoadRetry } from './session-retry';
 import { GameTimer } from './game-timer';
 import { KindleCivicChoice, KindleCivicField, KindleCivicReview, kindleCivicBallotEnabled } from './kindle-civic-ballot';
 
-type Snapshot = AssemblySnapshot & { eligibility?: { eligible: boolean; reason: string }; error?: string };
+type Snapshot = AssemblySnapshot & { eligibility?: { eligible: boolean; reason: string }; error?: string; nextOpen?: { at: number; line: string; proposal: true } }; // #1644: nextOpen only with HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED, while waiting or closed
 
 /** #283: the Kindle mid-term Assembly ballot and published count. Presentational: the wrapper below owns fetching. */
 export function AssemblyPanel({ snapshot, selected, onSelect, onVote, reason, error }: { snapshot: Snapshot; selected: string; onSelect: (partyId: string) => void; onVote: () => void; reason: string | null; error?: string }) {
@@ -24,6 +24,7 @@ export function AssemblyPanel({ snapshot, selected, onSelect, onVote, reason, er
     <p>Your district: {snapshot.yourDistrict.name}. {snapshot.seats.up} of {snapshot.seats.perDistrict} seats in each district are up.</p>
     {snapshot.status === 'waiting' && <p>Voting has not opened yet.</p>}
     {snapshot.status === 'open' && snapshot.closesAt !== null && <GameTimer endsAt={snapshot.closesAt * 1000} label="Voting closes" />}
+    {snapshot.nextOpen && <p role="status" aria-label="Next mid-term Assembly election">{snapshot.nextOpen.line}</p>}
     {snapshot.voted && <p className="i-voted" role="status">I Voted · your receipt is recorded.</p>}
     {snapshot.status === 'open' && !snapshot.voted && (kindleCivicBallotEnabled() ? <form className="kindle-civic-ballot" onSubmit={event => { event.preventDefault(); if (!reason && selected) onVote(); }}>
       <KindleCivicField n={1} legend="Pick one party list">
