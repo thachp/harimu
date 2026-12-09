@@ -7,6 +7,7 @@ import { wearinessEnabled, wearinessLossesEnabled, type WearinessBindings } from
 import { peaceRevertEnabled } from '@/lib/war-peace-revert'; // #1054
 import { publicGovernmentSnapshot } from '@/lib/government-disclosure';
 import { withPolicyLedger } from '@/lib/policy-ledger'; // #985
+import { withPresidentialTerms } from '@/lib/kindle-term-limit'; // #1612
 import { hoarvaleAssentEnabled, withHoarvaleBills } from '@/lib/hoarvale-assent'; // #1089
 import { validEnrollmentExpectation, citizenshipStatus, enrollmentInitialSql, enrollmentFirstSql, graceAllPoliticalActionsFlag, gracePoliticalActionTaken, runGraceEnrollmentChange } from '@/lib/citizenship';
 import { recordEnrollHome, resolveEnrollHomeCity } from '@/lib/city-location'; // #965
@@ -133,7 +134,7 @@ const graySeizureOn = () => flagOn(env, 'HARIMU_GRAY_SEIZURE_ENABLED');
 const korundOptions = () => ({ mvpJobTypes: mvpJobTypesEnabled(env as never), emissionCaps: emissionCapsEnabled(env as never), laborBureau: laborBureauOn(), grayMarket: grayMarketOn(), grayDailyCap: grayDailyCapOn(), graySuspicion: graySuspicionOn(), graySeizure: graySeizureOn(), medals: korundMedalsOn(), shortfall: korundShortfallOn(), streetRate: walletStreetRateOn(), rationCut: korundRationCutOn(), rationStability: korundRationStabilityOn(), rationRecovery: korundStabilityRecoveryOn(), seasonFarming: seasonFarmingEnabled(env), shiftSoftCap: shiftSoftCapEnabled(env), hiddenRadio: hiddenRadioEnabled(env) });
 const incomeTaxPercentNow = () => activeIncomeTaxPercent((env as unknown as { HARIMU_KINDLE_INCOME_TAX_ENABLED?: string }).HARIMU_KINDLE_INCOME_TAX_ENABLED);
 const enrollHomeOn = () => (env as unknown as { HARIMU_ENROLL_HOME_CITY_ENABLED?: string }).HARIMU_ENROLL_HOME_CITY_ENABLED === 'true'; // #965
-const korundReadOptions = () => ({ ...korundOptions(), grayRationRise: grayRationRiseOn(), standing: korundStandingOn(), bureauTsr: korundTsrViewOn(), chairmanBirthday: flagOn(env, 'HARIMU_KORUND_CHAIRMAN_BIRTHDAY_ENABLED'), productionDrive: flagOn(env, 'HARIMU_KORUND_PLAN_CALENDAR_ENABLED'), planDay: flagOn(env, 'HARIMU_KORUND_PLAN_CALENDAR_ENABLED') }); // #968: reads only. Trades stay on korundOptions(), so the cap is unchanged. #994 standing and #1000 Bureau quote are read-only too. #1608 and #1616 ride the #1116 calendar flag.
+const korundReadOptions = () => ({ ...korundOptions(), grayRationRise: grayRationRiseOn(), standing: korundStandingOn(), bureauTsr: korundTsrViewOn(), chairmanBirthday: flagOn(env, 'HARIMU_KORUND_CHAIRMAN_BIRTHDAY_ENABLED'), productionDrive: flagOn(env, 'HARIMU_KORUND_PLAN_CALENDAR_ENABLED'), planDay: flagOn(env, 'HARIMU_KORUND_PLAN_CALENDAR_ENABLED'), peoplesCongress: flagOn(env, 'HARIMU_KORUND_PEOPLES_CONGRESS_ENABLED') }); // #968: reads only. Trades stay on korundOptions(), so the cap is unchanged. #994 standing and #1000 Bureau quote are read-only too. #1608 and #1616 ride the #1116 calendar flag. #1623 rides the #1170 Congress flag.
 
 export const dynamic = 'force-dynamic';
 const locationBoundActions = new Set(['commit-work', 'market-trade', 'household-meal', 'create-listing', 'buy-listing', 'korund-start-work', 'korund-join-ration-queue', 'korund-redeem-coupon', 'korund-redeem-ration', 'aurelle-start-work', 'cancel-listing', 'aurelle-buy-food', 'aurelle-household-meal', 'korund-household-meal']);
@@ -305,7 +306,7 @@ export async function GET(request: Request) {
     economy,
     market,
     playerMarket,
-    government: await withHoarvaleBills(database, await withPolicyLedger(database, governmentRead ? { ...publicGovernmentSnapshot(governmentRead)!, ...(founding && isFoundingNation(profile?.nation_id) ? { founding } : {}), ...(succession && profile?.nation_id === 'aurelle' ? (({ succession: s, crown }) => ({ succession: s, ...(crown ? { crown } : {}) }))(publicSuccession(succession)) : {}) } : null, env), env, civicNow, profile?.nation_id), // #612 founding/succession; #985 ledger; #1089 bills
+    government: await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, governmentRead ? { ...publicGovernmentSnapshot(governmentRead)!, ...(founding && isFoundingNation(profile?.nation_id) ? { founding } : {}), ...(succession && profile?.nation_id === 'aurelle' ? (({ succession: s, crown }) => ({ succession: s, ...(crown ? { crown } : {}) }))(publicSuccession(succession)) : {}) } : null, env), env, civicNow, profile?.nation_id), env), // #612 founding/succession; #985 ledger; #1089 bills; #1612 term count
     shifts,
     ...(nationalService ? { nationalService } : {}),
     ...(evacuation ? { evacuation: { lines: evacuation } } : {}), // #1324
@@ -442,7 +443,7 @@ async function handlePost(request: Request) {
     }
     const citizen = await database.prepare(`SELECT clerk_user_id,nation_id,nation_changes,display_name,capacity,influence,standing,created_at FROM citizens WHERE clerk_user_id=?`)
       .bind(userId).first<CitizenProfileRow>();
-    return privateJson({ ok:true, government: await withHoarvaleBills(database, await withPolicyLedger(database, publicGovernmentSnapshot(await readGovernment(database, recorded.nation_id, seconds, userId, governmentReadOptions())), env), env, seconds, recorded.nation_id),
+    return privateJson({ ok:true, government: await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, publicGovernmentSnapshot(await readGovernment(database, recorded.nation_id, seconds, userId, governmentReadOptions())), env), env, seconds, recorded.nation_id), env),
       citizenship: citizen ? serializeCitizenship(citizen,true) : null });
   }
 
@@ -483,7 +484,7 @@ async function handlePost(request: Request) {
     const readPolitical=()=>gracePoliticalActionTaken(database, userId, graceOn);
     const response=async(profile:CitizenProfileRow|null,ok:boolean,error?:string)=>privateJson({ok,error,nationId:profile?.nation_id??null,capacity:profile?.capacity??null,
       simulation: await presentWorldForCitizen(env, database, userId, profile?.nation_id, simulation, Math.floor(Date.parse(now)/1000)), verification:await readVerification(userId), // #1449, #1598
-      government:await withHoarvaleBills(database, await withPolicyLedger(database, profile?.nation_id?publicGovernmentSnapshot(await readGovernment(database,profile.nation_id,Math.floor(Date.parse(now)/1000),userId,governmentReadOptions())):null, env), env, Math.floor(Date.parse(now)/1000), profile?.nation_id),
+      government:await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, profile?.nation_id?publicGovernmentSnapshot(await readGovernment(database,profile.nation_id,Math.floor(Date.parse(now)/1000),userId,governmentReadOptions())):null, env), env, Math.floor(Date.parse(now)/1000), profile?.nation_id), env),
       citizenship:profile?serializeCitizenship(profile,await readPolitical()):null,
       aurellePlan:await readAurelleView(database,userId),korundPlan:await readKorund(database,userId,Math.floor(Date.parse(now)/1000),korundReadOptions()),
       economy:await readEconomy(database, userId, wcInterval, { incomeTaxPercent: incomeTaxPercentNow() }),market:await readMarket(database,userId,interval),playerMarket:await readPlayerMarket(database, userId, env),

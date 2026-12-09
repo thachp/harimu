@@ -17,6 +17,13 @@ const ownerName = (owner: string | null, names: Record<string, string>) => owner
 /** #1017: build flag NEXT_PUBLIC_HARIMU_ZONE_LEGEND ("true" in preview, "false" in production). */
 export const zoneLegendEnabled = (value: string | undefined = process.env.NEXT_PUBLIC_HARIMU_ZONE_LEGEND) => value === 'true';
 
+/** #1617: UI_PACK index 82. Only the exact string "true" shows the population-capacity row. */
+export const POPULATION_CAPACITY_FLAG = 'NEXT_PUBLIC_HARIMU_POPULATION_CAPACITY';
+export const populationCapacityEnabled = (value: string | undefined = process.env.NEXT_PUBLIC_HARIMU_POPULATION_CAPACITY) => value === 'true';
+/** §6.2: a capital, border outpost, or founded city is Dense. Every other feature, including none, is Sparse. */
+export const populationCapacityLabel = (feature: string | null | undefined): 'Dense' | 'Sparse' =>
+  feature === 'capital' || feature === 'border outpost' || feature === 'city' ? 'Dense' : 'Sparse';
+
 /** Zone legend (#66). With #1017 on, each zone also says what it means (docs §6.1, copy from lib/land-copy.ts #338) and the
  *  grid's ★/▲ markers get a key, so the legend never relies on color alone (§23.2). Off: the #66 markup, unchanged. */
 export function ZoneLegend({ explained = zoneLegendEnabled() }: { explained?: boolean }) {
@@ -33,8 +40,9 @@ export const defenseValueLine = (s: { terrainBonusPct: number; fortificationBonu
   s.terrainBonusPct ? `Terrain +${s.terrainBonusPct}%, fortification +${s.fortificationBonusPct}% (defender's capital)` : `Fortification +${s.fortificationBonusPct}% (defender's capital)`;
 
 /** Plain-words inspector fields for one square (#66). #1566 adds Defense value when the squares payload carries the battle points.
- *  #1597: Status (docs §6.2) only when the ownership read says this square is contested, occupied, or both. Unclaimed stays on Owner. */
-export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}, status?: { contested?: boolean; occupied?: boolean } | null) {
+ *  #1597: Status (docs §6.2) only when the ownership read says this square is contested, occupied, or both. Unclaimed stays on Owner.
+ *  #1617: Population capacity is Dense or Sparse for this square only. A square the payload never sent is not passed here, so it gets no row. */
+export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}, status?: { contested?: boolean; occupied?: boolean } | null, capacityOn = populationCapacityEnabled()) {
   const rows: [string, string][] = [
     ['Zone', zoneLabels[square.zone]], ['Owner', ownerName(square.owner, names)],
   ];
@@ -44,6 +52,7 @@ export function squareInspection(square: InspectedSquare, names: Record<string, 
   if (typeof square.terrainBonusPct === 'number' && typeof square.fortificationBonusPct === 'number' && typeof square.defenseBonusPct === 'number') {
     rows.push(['Defense value', defenseValueLine({ terrainBonusPct: square.terrainBonusPct, fortificationBonusPct: square.fortificationBonusPct })]);
   }
+  if (capacityOn) rows.push(['Population capacity', populationCapacityLabel(square.feature)]);
   return rows;
 }
 
