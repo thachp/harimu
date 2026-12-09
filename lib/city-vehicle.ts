@@ -2,7 +2,7 @@
  *  The chassis footprint stays 0.9 by 1.7. lib/city-drive.ts physics is unchanged. The look follows placeKit: roof style, banner = nationCrest(id).mark.
  *  [ASSUMPTION] Every nation except Aurelle wears a canopy in that roof style. Aurelle is the horse cart from the Nov 18 city-drive mockup.
  *  #1638: the body is 70% of nationCrest(id).field and 30% of brown 0x6d5a45. The pennant stays the mark. Canopy pieces stay cabin cream 0xcbb98a.
- *  #1646: a mark band BAND tall runs along the bottom of the body. The body is shortened by BAND so the two meet and do not overlap. 0.08 is the pre-approved fallback.
+ *  #1646: a mark band BAND tall runs along the bottom of the body. The body is shortened by BAND so the two meet and do not overlap. 0.08 is the pre-approved fallback, taken after the far chase-camera design check (0.06 read as a hairline).
  *  The crest is read from the id placeKit has already resolved, so an unknown id wears Kindle's field. No crest at all stays brown.
  *  sx, sy, sz are world sizes. The vehicle adds no motion of its own, so reduced motion stays the drive's existing camera bob. */
 import { nationCrest } from './nation-crests.ts';
@@ -12,7 +12,7 @@ export const CITY_VEHICLE_FLAG = 'NEXT_PUBLIC_HARIMU_CITY_VEHICLE';
 export function cityVehicleFlag(): string | undefined { try { return process.env.NEXT_PUBLIC_HARIMU_CITY_VEHICLE; } catch { return undefined; } }
 export function cityVehicleEnabled(value: string | undefined = cityVehicleFlag()): boolean { return value === 'true'; }
 
-const BROWN = 0x6d5a45, CABIN = 0xcbb98a, CREST = 0.7, BAND = 0.06;
+const BROWN = 0x6d5a45, CABIN = 0xcbb98a, CREST = 0.7, BAND = 0.08;
 export type VehicleShape = 'box' | 'sphere' | 'cylinder';
 export type VehiclePiece = { shape: VehicleShape; x: number; y: number; z: number; sx: number; sy: number; sz: number; color: number };
 export type VehicleLook = { id: string; roof: RoofStyle; cart: boolean; banner: string; body: number; pieces: VehiclePiece[] };

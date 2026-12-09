@@ -94,7 +94,7 @@ test('each nation has one mark trim on the bottom of the body, the 0.9 by 1.7 fo
       assert.equal(bands.length, 1, `${id} trim`); assert.equal(cloth.color, mark, `${id} cloth`);
       const band = bands[0], body = look.pieces.find(p => p.color === look.body && p.sx === origin.sx && p.sz === origin.sz);
       const bodyLo = body.y - body.sy / 2, bodyHi = body.y + body.sy / 2, bandLo = band.y - band.sy / 2, bandHi = band.y + band.sy / 2;
-      assert.equal(band.shape, 'box'); assert.equal(band.sy, 0.06); assert.equal(band.color, mark); assert.deepEqual([band.x, band.z, band.sx, band.sz], [origin.x, origin.z, origin.sx, origin.sz]);
+      assert.equal(band.shape, 'box'); assert.equal(band.sy, 0.08); assert.equal(band.color, mark); assert.deepEqual([band.x, band.z, band.sx, band.sz], [origin.x, origin.z, origin.sx, origin.sz]);
       assert.ok(band.y < body.y, `${id} sits at the bottom`); assert.ok(bandHi <= bodyLo + 1e-9, `${id} overlaps the body`); assert.ok(Math.abs(bodyLo - bandHi) < 1e-9, `${id} gap`);
       assert.deepEqual([body.x, body.z, body.sx, body.sz], [origin.x, origin.z, origin.sx, origin.sz]);
       assert.ok(Math.abs(Math.min(bandLo, bodyLo) - (origin.y - origin.sy / 2)) < 1e-9, `${id} union bottom`); assert.ok(Math.abs(Math.max(bandHi, bodyHi) - (origin.y + origin.sy / 2)) < 1e-9, `${id} union top`);
