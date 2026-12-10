@@ -1,5 +1,5 @@
 import { accountExportEnabled } from '@/lib/account-export'; // #1538
-import { briefNotificationsEnabled } from '@/lib/morning-brief-notifications'; // #1681
+import { briefNotificationsEnabled, readBriefPetitions } from '@/lib/morning-brief-notifications'; // #1681, #1694
 import { confluencePriceBoard } from '@/lib/confluence-price-band'; // #487
 import { isFoundingNation, readFoundingState } from '@/lib/founding-period'; // #612
 import { publicSuccession, readSuccession } from '@/lib/aurelle-succession'; // #613
@@ -299,6 +299,7 @@ export async function GET(request: Request) {
     aurellePlan,
     election:profile?.nation_id==='kindle'?{...election,...(accountLevel?{id:accountIdFor(election!.id)}:{})}:null,
     collectivePetitions,
+    ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle' ? { briefPetitions: await readBriefPetitions(database, userId, civicNow) } : {}), // #1694: read-only, Kindle only, flag on only: one query for the newest 3 unsigned collecting petitions
     korundPlan,
     ...nationWork,
     ...(() => { const board = confluencePriceBoard(profile?.nation_id, userId, env as never); return board ? { confluencePriceBoard: board } : {}; })(), // #487: pure, no query

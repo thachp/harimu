@@ -3,7 +3,7 @@ import { getDatabase } from '@/lib/db';
 import { battleTerrainEnabled, stagingDefenseAt } from '@/lib/army-battle'; // #1566
 import { flagOn } from '@/lib/flag-pack.mjs';
 import { foggedSquares } from '@/lib/korund-map-fog';
-import { readWorldSquares, mapWidth, mapHeight, acquisitionRules, zoneLabels, climatePhrase, CLIMATE_BIOME_FLAG } from '@/lib/map-zones';
+import { readWorldSquares, mapWidth, mapHeight, publishedAcquisitionRules, publishedZoneLabels, climatePhrase, CLIMATE_BIOME_FLAG, SEA_LANES_FLAG } from '@/lib/map-zones';
 
 const publicCache = 'public, max-age=300, s-maxage=3600, stale-while-revalidate=86400';
 
@@ -26,6 +26,8 @@ export async function GET(request: Request) {
     : payload;
   // #1628: fogged only when the Korund mask actually dropped squares. Other viewers, and the flag off, omit the key so the body stays byte-identical.
   const fogged = view.squares.length < squares.length;
-  return Response.json({ width: mapWidth, height: mapHeight, zones: zoneLabels, rules: acquisitionRules, source, ...(fogged ? { fogged: true } : {}), squares: labeled },
+  // #1675: sea_lanes joins zones/rules only when the client flag is on. Off: both objects stay the four zones, so the body stays byte-identical.
+  const sea = flagOn(env, SEA_LANES_FLAG);
+  return Response.json({ width: mapWidth, height: mapHeight, zones: publishedZoneLabels(sea), rules: publishedAcquisitionRules(sea), source, ...(fogged ? { fogged: true } : {}), squares: labeled },
     { headers: { 'Cache-Control': view.private ? 'private, no-store' : publicCache } });
 }

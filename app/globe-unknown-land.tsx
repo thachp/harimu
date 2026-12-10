@@ -32,11 +32,11 @@ export function GlobeUnknownLand() {
     return () => { live = false; };
   }, []);
   const holes = unknownLandHoles(body);
-  // The globe cell is 14px at a 10px font (game-shell.css). "Unknown land" does not fit, so the cell keeps the fill,
-  // the words are its accessible name, and one legend line carries them.
+  // The globe cell is 14px at a 10px font (game-shell.css). "Unknown land" does not fit, so the cell keeps the fill.
+  // It has no tab stop, role, or click handler, so it is aria-hidden. One legend line carries the words.
   if (!holes.length || !body) return null;
   return <div className="map-unknown" data-width={body.width as number} data-height={body.height as number}>
     <p className="map-unknown-legend"><span aria-hidden="true" style={{ background: unknownLandFill }} />{UNKNOWN_LAND}</p>
-    {holes.map(([x, y]) => <span key={`${x},${y}`} hidden data-x={x} data-y={y} aria-label={UNKNOWN_LAND} style={{ background: unknownLandFill, pointerEvents: 'none' }} />)}
+    {holes.map(([x, y]) => <span key={`${x},${y}`} hidden data-x={x} data-y={y} aria-hidden="true" style={{ background: unknownLandFill, pointerEvents: 'none' }} />)}
   </div>;
 }

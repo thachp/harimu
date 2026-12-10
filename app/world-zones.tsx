@@ -1,16 +1,16 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ReportButton } from './report-button';
-import { acquisitionRules, CLIMATE_BIOME_FLAG, zoneLabels, zoneOrder, type Zone } from '@/lib/map-zone-labels';
+import { acquisitionRules, CLIMATE_BIOME_FLAG, listedZoneOrder, SEA_LANES_FLAG, seaLanesListed, zoneLabels, type Zone } from '@/lib/map-zone-labels';
 import type { WorldSquare } from '@/lib/map-zones';
 import { ownershipStatusLabel, squareListed, type OwnershipMap } from '@/lib/map-ownership';
 import { zoneTooltips } from '@/lib/land-copy';
 import styles from './world-zones.module.css';
 
-export { CLIMATE_BIOME_FLAG };
+export { CLIMATE_BIOME_FLAG, SEA_LANES_FLAG };
 export const zoneOverlayKey = 'harimu:zone-overlay';
 
-export const zoneColors: Record<Zone, string> = { heartland: '#c9893a', frontier: '#d9c46a', wildlands: '#6f9a6b', commons: '#8a6fb8' };
+export const zoneColors: Record<Zone, string> = { heartland: '#c9893a', frontier: '#d9c46a', wildlands: '#6f9a6b', commons: '#8a6fb8', sea_lanes: '#4a7fa8' };
 /** #1628 (ARC): flat neutral fill, not one of the four zone colors. */
 export const unknownLandFill = '#d8d4cc';
 export const UNKNOWN_LAND = 'Unknown land';
@@ -43,12 +43,16 @@ export const populationCapacityLabel = (feature: string | null | undefined): 'De
 /** #1632: UI_PACK index 83. Only the exact string "true" shows the climate / biome row. The phrase arrives on the square. */
 export const climateBiomeEnabled = (value: string | undefined = process.env.NEXT_PUBLIC_HARIMU_CLIMATE_BIOME) => value === 'true';
 
+/** #1675: UI_PACK index 84. Only the exact string "true" lists Sea lanes in the legend. */
+export const seaLanesEnabled = (value: string | undefined = process.env.NEXT_PUBLIC_HARIMU_SEA_LANES) => seaLanesListed(value);
+
 /** Zone legend (#66). With #1017 on, each zone also says what it means (docs §6.1, copy from lib/land-copy.ts #338) and the
  *  grid's ★/▲ markers get a key, so the legend never relies on color alone (§23.2). Off: the #66 markup, unchanged. */
-export function ZoneLegend({ explained = zoneLegendEnabled() }: { explained?: boolean }) {
-  if (!explained) return <ul className={styles.legend} aria-label="Zone legend">{zoneOrder.map(z => <li key={z}><span style={{ background: zoneColors[z] }} aria-hidden="true" />{zoneLabels[z]}</li>)}</ul>;
+export function ZoneLegend({ explained = zoneLegendEnabled(), seaLanes = seaLanesEnabled() }: { explained?: boolean; seaLanes?: boolean }) {
+  const order = listedZoneOrder(seaLanes);
+  if (!explained) return <ul className={styles.legend} aria-label="Zone legend">{order.map(z => <li key={z}><span style={{ background: zoneColors[z] }} aria-hidden="true" />{zoneLabels[z]}</li>)}</ul>;
   return <ul className={`${styles.legend} ${styles.legendExplained}`} aria-label="Zone legend">
-    {zoneOrder.map(z => <li key={z}><span style={{ background: zoneColors[z] }} aria-hidden="true" /><strong>{zoneLabels[z]}</strong><small>{zoneTooltips[z].text}</small></li>)}
+    {order.map(z => <li key={z}><span style={{ background: zoneColors[z] }} aria-hidden="true" /><strong>{zoneLabels[z]}</strong><small>{zoneTooltips[z].text}</small></li>)}
     <li><b aria-hidden="true">★</b><strong>Capital</strong></li>
     <li><b aria-hidden="true">▲</b><strong>Border outpost</strong></li>
   </ul>;

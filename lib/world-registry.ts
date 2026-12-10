@@ -142,6 +142,7 @@ const zoneReason: Record<Exclude<Zone, 'wildlands'>, string> = {
   heartland: 'Heartland squares are never sold by the World Registry.',
   commons: 'The Commons cannot be bought; it is claimed only by war, treaty or joint development.',
   frontier: 'Only Wildlands squares are sold by the World Registry.',
+  sea_lanes: 'Not ownable',
 };
 
 /** Pure eligibility check (no debit): bounds, zone, ownership and adjacency to the nation's land. */
