@@ -12,8 +12,8 @@ export function aurelleCoronationDayAtOrBefore(nowMs: number): number {
 
 /** The Coronation Day instant whose real UTC day contains `nowMs`, or null on any other day. */
 export function aurelleCoronationDayAt(nowMs: number): number | null {
-  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
   if (!Number.isFinite(nowMs)) return null; // #1643 non-finite clock: no ceremony
+  const now = Math.trunc(nowMs);
   const day = utcDayStartMs(now);
   const last = aurelleCoronationDayAtOrBefore(now);
   const next = aurelleNextCoronationDayAt(now);

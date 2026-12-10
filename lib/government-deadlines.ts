@@ -93,5 +93,7 @@ export function governmentDeadlineRows(snapshot: GovernmentSnapshot): Government
   }
   // #1662: the Kindle mid-term Assembly election (the existing nextAssemblyOpen), in ms. Own label: the Ilmar 'Assembly Election' and Confluence "People's Assembly election" rows use their own keys.
   if (snapshot.assemblyDeadline) push(rows, seen, 'Mid-term Assembly election', snapshot.assemblyDeadline.nextAt);
+  // #1678: the next Kindle presidential vote open, in ms. Own label: Ballot Night is the close and Presidential term end is the term.
+  if (snapshot.presidentialDeadline) push(rows, seen, 'Presidential vote', snapshot.presidentialDeadline.nextAt);
   return rows;
 }
