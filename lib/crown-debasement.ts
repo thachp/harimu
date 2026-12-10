@@ -2,6 +2,8 @@ import type { GameDatabase } from './database-contract';
 import { isMissingRelation, tolerate } from './db-errors';
 import { leaderPersonas } from './leader-personas';
 import { pressPack } from './press-templates';
+import { crownConfidenceWithSanctions } from './crown-sanction-confidence-rules.ts'; // #1700
+import { readCrownSanctionCounts, type CrownSanctionConfidenceGates } from './crown-sanction-confidence.ts'; // #1700
 import { confidenceAfter, crownConfidenceWithWarLosses, crownConfig, crownDecreeIdOk, debasedParity, debasementBpOk, gameYear, monarchPlan, officialTesseraMilli, rumoredPremiumBp } from './crown-debasement-rules.ts';
 import { crownYearWindow, emissionCapsConfig } from './emission-caps-rules'; // #885
 export * from './crown-debasement-rules';
@@ -65,26 +67,28 @@ const decreeConfidence = (value: unknown) => {
 };
 
 /** Read-only. Flag off: the caller does not call this. A database without migration 0042 reads as the baseline. */
-export async function readCrownMint(db: GameDatabase, now: number, options: { warLoss?: boolean } = {}): Promise<CrownMint> {
+export async function readCrownMint(db: GameDatabase, now: number, options: { warLoss?: boolean; sanctions?: CrownSanctionConfidenceGates } = {}): Promise<CrownMint> {
   const warLoss = options.warLoss === true;
-  const [row, losses] = await Promise.all([latestDecree(db), warLoss ? countAurelleLostWars(db, now) : 0]);
+  const [row, losses, sanctionCounts] = await Promise.all([latestDecree(db), warLoss ? countAurelleLostWars(db, now) : 0, options.sanctions ? readCrownSanctionCounts(db, now, options.sanctions) : undefined]);
   const parity = row ? Number(row.parity_after) : crownConfig.baselineParity;
   const stored = row ? decreeConfidence(row.confidence_after) : crownConfig.baselineConfidence;
-  return { mintParity: parity, baselineParity: crownConfig.baselineParity, currencyConfidence: warLoss ? crownConfidenceWithWarLosses(stored, losses) : (row ? Number(row.confidence_after) : crownConfig.baselineConfidence),
+  return { mintParity: parity, baselineParity: crownConfig.baselineParity, currencyConfidence: sanctionCounts ? crownConfidenceWithSanctions(warLoss ? crownConfidenceWithWarLosses(stored, losses) : stored, sanctionCounts) : warLoss ? crownConfidenceWithWarLosses(stored, losses) : (row ? Number(row.confidence_after) : crownConfig.baselineConfidence),
     officialRate: { from: 'CRN', to: 'TSR', tesseraMilliPerCrown: officialTesseraMilli(parity), source: crownRateSource },
     rumoredFullWeightPremiumBp: rumoredPremiumBp(parity, now), lastDecree: row ? publicDecree(row) : null };
 }
 
 /** #1506: the stored confidence_after as of `at` (latest decree with decreed_at ≤ at). Baseline 100 when no such decree exists. Returns null when crown_decrees is missing, so the Stability step can omit the term. Same-timestamp ties are broken by game_year descending, then id descending.
- *  #1515: when `warLoss` is on, the returned value is that stored Confidence minus the as-of war-loss term (decided_at ≤ at). A missing war_end_terms table leaves the decree-only value. */
-export async function readCrownConfidenceAt(db: GameDatabase, at: number, options: { warLoss?: boolean } = {}): Promise<number | null> {
+ *  #1515: when `warLoss` is on, the returned value is that stored Confidence minus the as-of war-loss term (decided_at ≤ at). A missing war_end_terms table leaves the decree-only value.
+ *  #1700: when `sanctions` gates are passed, the as-of sanctions term (embargoes and targeted goods sanctions against Aurelle) is subtracted after the war-loss term; absent gates read nothing extra. */
+export async function readCrownConfidenceAt(db: GameDatabase, at: number, options: { warLoss?: boolean; sanctions?: CrownSanctionConfidenceGates } = {}): Promise<number | null> {
   const warLoss = options.warLoss === true;
   const decreeQuery = db.prepare('SELECT confidence_after FROM crown_decrees WHERE decreed_at<=? ORDER BY decreed_at DESC, game_year DESC, id DESC LIMIT 1').bind(at).first<{ confidence_after: number }>()
     .catch((error: unknown) => { if (isMissingRelation(error)) return 'missing' as const; throw error; });
-  const [row, losses] = await Promise.all([decreeQuery, warLoss ? countAurelleLostWars(db, at) : 0]);
+  const [row, losses, sanctionCounts] = await Promise.all([decreeQuery, warLoss ? countAurelleLostWars(db, at) : 0, options.sanctions ? readCrownSanctionCounts(db, at, options.sanctions) : undefined]);
   if (row === 'missing') return null;
   const stored = row ? decreeConfidence(row.confidence_after) : crownConfig.baselineConfidence;
-  return warLoss ? crownConfidenceWithWarLosses(stored, losses) : stored;
+  const afterWar = warLoss ? crownConfidenceWithWarLosses(stored, losses) : stored;
+  return sanctionCounts ? crownConfidenceWithSanctions(afterWar, sanctionCounts) : afterWar;
 }
 
 export type DecreeCommand = { requestId: string; percentBp: number; decreedBy?: string };
