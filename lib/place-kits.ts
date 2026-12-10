@@ -51,17 +51,17 @@ export function plotReach(shape: HouseShape): number {
   const spanX = shape.sphere ? shape.sphere[0] : Math.max(shape.wall[0], shape.roof[0]), spanZ = shape.sphere ? shape.sphere[2] : Math.max(shape.wall[2], shape.roof[2]);
   return Math.max(1.35, Math.hypot(spanX / 2, spanZ / 2) + 0.22);
 }
-/** Placeholder sizes (#1708). Every top stays under the 1.7 walk camera. Low graphics keeps the first piece. */
+/** Placeholder sizes (#1708). Every top stays under the 1.7 walk camera. Low graphics keeps every landmark piece and drops only the banner cloth. */
 export const walkCamera = 1.7;
 export const landmarkBlock = { x: 0, z: 0, reach: 0.7 };
 export type LandmarkPiece = { shape: 'box' | 'cylinder'; sx: number; sy: number; sz: number; x: number; y: number; z: number; color: number };
-export function landmarkPieces(landmark: PlaceKit['landmark'], palette: { stone: number; trim: number }, low = false): LandmarkPiece[] {
+export function landmarkPieces(landmark: PlaceKit['landmark'], palette: { stone: number; trim: number }): LandmarkPiece[] {
   const { stone, trim } = palette, box = (sx: number, sy: number, sz: number, y: number, color: number): LandmarkPiece => ({ shape: 'box', sx, sy, sz, x: 0, y, z: 0, color }), cyl = (sx: number, sz: number, sy: number, x: number, y: number, color: number): LandmarkPiece => ({ shape: 'cylinder', sx, sy, sz, x, y, z: 0, color });
   const parts = landmark === 'fountain' ? [cyl(0.58, 0.58, 0.22, 0, 0.11, stone), cyl(0.05, 0.05, 0.7, 0, 0.57, trim)]
     : landmark === 'spire' ? [box(0.5, 0.28, 0.5, 0.14, stone), cyl(0.02, 0.14, 1.2, 0, 0.88, trim)]
     : landmark === 'forum' ? [cyl(0.08, 0.08, 0.9, -0.28, 0.45, stone), cyl(0.08, 0.08, 0.9, 0.28, 0.45, stone), box(0.72, 0.12, 0.2, 0.96, trim)]
     : [box(0.46, 0.4, 0.46, 0.2, stone), cyl(0.12, 0.12, 0.24, 0, 0.52, trim)];
-  return low ? parts.slice(0, 1) : parts;
+  return parts;
 }
 /** Roof cap for a wall of footprint `w` whose top is `h`. `y` is the mesh centre. Low graphics drops the second piece. */
 export function roofPose(roof: RoofStyle, w: number, h: number, low: boolean): RoofPose {

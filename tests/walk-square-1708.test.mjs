@@ -20,8 +20,8 @@ test('every nation has its capital landmark, the four kinds differ, and every pi
   const lists = kinds.map(kind => JSON.stringify(landmarkPieces(kind, capitalProfiles.kindle.palette)));
   assert.equal(new Set(lists).size, 4);
   for (const id of ids) {
-    const profile = capitalProfiles[id], parts = landmarkPieces(profile.landmark, profile.palette), slim = landmarkPieces(profile.landmark, profile.palette, true);
-    assert.ok(parts.length > 1, id); assert.deepEqual(slim, [parts[0]]);
+    const profile = capitalProfiles[id], parts = landmarkPieces(profile.landmark, profile.palette);
+    assert.ok(parts.length > 1, id);
     for (const part of parts) { assert.ok(part.y + part.sy / 2 < walkCamera, `${id} ${part.y + part.sy / 2}`); assert.ok(extent(part) <= landmarkBlock.reach, id); assert.ok(part.color === profile.palette.stone || part.color === profile.palette.trim, id); }
   }
 });
