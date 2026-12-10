@@ -10,7 +10,8 @@ test('the Zone overlay label centre hit-tests the toggle, not the nation map ble
   const countryCss = await read('app/country-scene.module.css');
   const slice = countryCss.slice(countryCss.indexOf('#1445 slice 7'));
   const desktop = slice.slice(slice.indexOf('@media(min-width:761px)'), slice.indexOf('\n}') + 2);
-  assert.match(countryCss, /:global\(\.nation-map-bleed\)\+\*\{position:relative;z-index:1\}/);
+  assert.match(countryCss, /:global\(\.nation-map-bleed\)\+\*\{z-index:1\}/);
+  assert.doesNotMatch(countryCss, /:global\(\.nation-map-bleed\)\+\*\{[^}]*position:\s*relative/);
   assert.doesNotMatch(desktop, /z-index:1/, 'the 761px block stays a layout block');
   assert.doesNotMatch(countryCss, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
   let chromium;
