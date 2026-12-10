@@ -197,6 +197,8 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/kindle-assembly-next-open.ts', // #1644
     'lib/kindle-presidential-next-open.ts', // #1655
     'lib/kindle-ballot-night-ceremony.ts', // #1645
+    'lib/kindle-founders-forge-ceremony.ts', // #1663
+    'lib/festival-copy.ts', // #1663 #209 founders-forge-day festival entry
     'lib/nation-opening-guard.ts', // #486
     'lib/debate.ts','lib/debate-rules.ts','lib/debate-ai.ts','lib/debate-copy.ts','lib/palace-coup-copy.ts','app/api/debate/route.ts', // #282
     'lib/emission-caps-rules.ts', // #885
