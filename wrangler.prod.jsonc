@@ -310,6 +310,8 @@
       "HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED": "false",
       // #1662: the Kindle government read gains assemblyDeadline { nextAt }, the existing nextAssemblyOpen (docs politics/elections 9.1, day 60), and the civic deadlines list one "Mid-term Assembly election" row. Display only, under the existing deadlines gate. Off, non-Kindle, Assembly feature off or no date: no key, no row. GRAY 122 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
       "HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED": "false",
+      // #1674: the Aurelle Court Gazette edition (signed-in citizens, GET /api/news, heartbeat, reports) also lists the newest 6 stored court-gazette world_events rows (succession, coup, Rising, debasement) verbatim as decree items, read-only, no write or migration (docs §27 royal gazette, §18.2). Flag off: the edition is byte-identical and makes no extra query. GRAY 123; the visitor noticeboard is unchanged.
+      "HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED": "false",
       // #1678: the Kindle government read gains presidentialDeadline { nextAt }, the next presidential vote open (docs politics/elections 9.1, Voting), and the civic deadlines list one "Presidential vote" row. Display only, under the existing deadlines gate. Off, non-Kindle or no cycle start: no key, no row. GRAY 124 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
       "HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED": "false"
     },
