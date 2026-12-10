@@ -2,6 +2,8 @@
 export type Zone = 'heartland' | 'frontier' | 'wildlands' | 'commons';
 export const zoneOrder: readonly Zone[] = ['heartland', 'frontier', 'wildlands', 'commons'];
 export const zoneLabels: Record<Zone, string> = { heartland: 'Heartland', frontier: 'Frontier', wildlands: 'Wildlands', commons: 'The Commons' };
+/** #1632: NEXT_PUBLIC client flag, HARIMU_UI_PACK index 83. One definition; the squares route and the inspector both use it. */
+export const CLIMATE_BIOME_FLAG = 'NEXT_PUBLIC_HARIMU_CLIMATE_BIOME';
 export const acquisitionRules: Record<Zone, string> = {
   heartland: 'Never capturable',
   frontier: 'Purchasable when unclaimed; transferable by treaty; capturable in war',

@@ -12,7 +12,7 @@ export type WorldSquare = { x: number; y: number; zone: Zone; owner: string | nu
 
 export const mapWidth = WORLD_GRID.width; // the grid size lives in lib/globe-mapping.ts
 export const mapHeight = WORLD_GRID.height;
-export { zoneOrder, zoneLabels, acquisitionRules } from './map-zone-labels';
+export { zoneOrder, zoneLabels, acquisitionRules, CLIMATE_BIOME_FLAG } from './map-zone-labels';
 export type { Zone } from './map-zone-labels';
 
 type Point = { x: number; y: number };
@@ -38,6 +38,26 @@ function hash(x: number, y: number): number {
   return (h ^ (h >>> 16)) >>> 0;
 }
 const cheb = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+
+/** §6.2 Climate / biome phrases, parenthetical nation name removed, capitalization kept. Not the terrain `biome` mix, and not the industry boost. */
+export const climatePhrases = {
+  kindle: 'Volcanic savanna',
+  confluence: 'delta and coast',
+  meridian: 'geothermal coast',
+  korund: 'mountain plateau',
+  aurelle: 'cliffs and steppe',
+  ilmar: 'desert and salt flats',
+  hoarvale: 'glacier, fjord and tundra',
+  varkand: 'fog moor and marsh highland',
+  veldwood: 'old-growth forest',
+  fulmara: 'storm headland and archipelago',
+} as const;
+
+/** Phrase for a square already in a nation's heartland or frontier block. Same Chebyshev test and first-nation rule as `squareAt`. Null outside every block. */
+export function climatePhrase(x: number, y: number, nations: readonly MapNation[] = mappedNations): string | null {
+  const block = nations.find(n => cheb({ x, y }, n.capital) <= frontierRadius);
+  return block && Object.hasOwn(climatePhrases, block.id) ? climatePhrases[block.id as keyof typeof climatePhrases] : null;
+}
 
 function squareAt(x: number, y: number, nations: readonly MapNation[]): WorldSquare {
   const h = hash(x, y), p = { x, y };

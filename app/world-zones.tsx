@@ -1,19 +1,20 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { ReportButton } from './report-button';
-import { acquisitionRules, zoneLabels, zoneOrder, type Zone } from '@/lib/map-zone-labels';
+import { acquisitionRules, CLIMATE_BIOME_FLAG, zoneLabels, zoneOrder, type Zone } from '@/lib/map-zone-labels';
 import type { WorldSquare } from '@/lib/map-zones';
 import { ownershipStatusLabel, squareListed, type OwnershipMap } from '@/lib/map-ownership';
 import { zoneTooltips } from '@/lib/land-copy';
 import styles from './world-zones.module.css';
 
+export { CLIMATE_BIOME_FLAG };
 export const zoneOverlayKey = 'harimu:zone-overlay';
 
 export const zoneColors: Record<Zone, string> = { heartland: '#c9893a', frontier: '#d9c46a', wildlands: '#6f9a6b', commons: '#8a6fb8' };
 /** #1628 (ARC): flat neutral fill, not one of the four zone colors. */
 export const unknownLandFill = '#d8d4cc';
 export const UNKNOWN_LAND = 'Unknown land';
-type InspectedSquare = WorldSquare & { terrainBonusPct?: number; fortificationBonusPct?: number; defenseBonusPct?: number };
+type InspectedSquare = WorldSquare & { terrainBonusPct?: number; fortificationBonusPct?: number; defenseBonusPct?: number; climate?: string };
 type Payload = { width: number; height: number; fogged?: boolean; squares: InspectedSquare[] };
 export type ZoneGridCell = { kind: 'square'; square: InspectedSquare; column?: number; row?: number } | { kind: 'unknown'; column: number; row: number };
 /** #1628: pin to x,y and fill the holes only when the body says fogged. Otherwise the squares stay in payload order with no grid placement (today's auto-flow). */
@@ -39,6 +40,9 @@ export const populationCapacityEnabled = (value: string | undefined = process.en
 export const populationCapacityLabel = (feature: string | null | undefined): 'Dense' | 'Sparse' =>
   feature === 'capital' || feature === 'border outpost' || feature === 'city' ? 'Dense' : 'Sparse';
 
+/** #1632: UI_PACK index 83. Only the exact string "true" shows the climate / biome row. The phrase arrives on the square. */
+export const climateBiomeEnabled = (value: string | undefined = process.env.NEXT_PUBLIC_HARIMU_CLIMATE_BIOME) => value === 'true';
+
 /** Zone legend (#66). With #1017 on, each zone also says what it means (docs §6.1, copy from lib/land-copy.ts #338) and the
  *  grid's ★/▲ markers get a key, so the legend never relies on color alone (§23.2). Off: the #66 markup, unchanged. */
 export function ZoneLegend({ explained = zoneLegendEnabled() }: { explained?: boolean }) {
@@ -56,14 +60,17 @@ export const defenseValueLine = (s: { terrainBonusPct: number; fortificationBonu
 
 /** Plain-words inspector fields for one square (#66). #1566 adds Defense value when the squares payload carries the battle points.
  *  #1597: Status (docs §6.2) only when the ownership read says this square is contested, occupied, or both. Unclaimed stays on Owner.
- *  #1617: Population capacity is Dense or Sparse for this square only. A square the payload never sent is not passed here, so it gets no row. */
-export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}, status?: { contested?: boolean; occupied?: boolean } | null, capacityOn = populationCapacityEnabled()) {
+ *  #1617: Population capacity is Dense or Sparse for this square only. A square the payload never sent is not passed here, so it gets no row.
+ *  #1632: Climate / biome is the phrase on the square, after Terrain. No phrase, or the flag off, means no row. */
+export function squareInspection(square: InspectedSquare, names: Record<string, string> = {}, status?: { contested?: boolean; occupied?: boolean } | null, capacityOn = populationCapacityEnabled(), climateOn = climateBiomeEnabled()) {
   const rows: [string, string][] = [
     ['Zone', zoneLabels[square.zone]], ['Owner', ownerName(square.owner, names)],
   ];
   const line = ownershipStatusLabel(Boolean(status?.contested), Boolean(status?.occupied));
   if (line) rows.push(['Status', line]);
-  rows.push(['Terrain', square.terrain], ['Resource', square.resource ?? 'None'], ['Acquisition', acquisitionRules[square.zone]]);
+  rows.push(['Terrain', square.terrain]);
+  if (climateOn && square.climate) rows.push(['Climate / biome', square.climate]);
+  rows.push(['Resource', square.resource ?? 'None'], ['Acquisition', acquisitionRules[square.zone]]);
   if (typeof square.terrainBonusPct === 'number' && typeof square.fortificationBonusPct === 'number' && typeof square.defenseBonusPct === 'number') {
     rows.push(['Defense value', defenseValueLine({ terrainBonusPct: square.terrainBonusPct, fortificationBonusPct: square.fortificationBonusPct })]);
   }
