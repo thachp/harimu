@@ -12,6 +12,7 @@ import { withPresidentialTerms } from '@/lib/kindle-term-limit'; // #1612
 import { withCyclePhase } from '@/lib/kindle-cycle-phase'; // #1639
 import { withAssemblyDeadline } from '@/lib/kindle-assembly-deadline'; // #1662
 import { withPresidentialDeadline } from '@/lib/kindle-presidential-deadline'; // #1678
+import { withPledgeTracker } from '@/lib/kindle-pledge-tracker'; // #1687
 import { hoarvaleAssentEnabled, withHoarvaleBills } from '@/lib/hoarvale-assent'; // #1089
 import { validEnrollmentExpectation, citizenshipStatus, enrollmentInitialSql, enrollmentFirstSql, graceAllPoliticalActionsFlag, gracePoliticalActionTaken, runGraceEnrollmentChange } from '@/lib/citizenship';
 import { recordEnrollHome, resolveEnrollHomeCity } from '@/lib/city-location'; // #965
@@ -314,7 +315,7 @@ export async function GET(request: Request) {
     economy,
     market,
     playerMarket,
-    government: withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, governmentRead ? { ...publicGovernmentSnapshot(governmentRead)!, ...(founding && isFoundingNation(profile?.nation_id) ? { founding } : {}), ...(succession && profile?.nation_id === 'aurelle' ? (({ succession: s, crown }) => ({ succession: s, ...(crown ? { crown } : {}) }))(publicSuccession(succession)) : {}) } : null, env), env, civicNow, profile?.nation_id), env), env, civicNow), env, civicNow), env, civicNow), // #612 founding/succession; #985 ledger; #1089 bills; #1612 term count; #1639 cycle phase; #1662 assembly deadline; #1678 presidential deadline
+    government: await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, governmentRead ? { ...publicGovernmentSnapshot(governmentRead)!, ...(founding && isFoundingNation(profile?.nation_id) ? { founding } : {}), ...(succession && profile?.nation_id === 'aurelle' ? (({ succession: s, crown }) => ({ succession: s, ...(crown ? { crown } : {}) }))(publicSuccession(succession)) : {}) } : null, env), env, civicNow, profile?.nation_id), env), env, civicNow), env, civicNow), env, civicNow), env), // #612 founding/succession; #985 ledger; #1089 bills; #1612 term count; #1639 cycle phase; #1662 assembly deadline; #1678 presidential deadline; #1687 platform pledges
     shifts,
     ...(nationalService ? { nationalService } : {}),
     ...(evacuation ? { evacuation: { lines: evacuation } } : {}), // #1324
@@ -451,7 +452,7 @@ async function handlePost(request: Request) {
     }
     const citizen = await database.prepare(`SELECT clerk_user_id,nation_id,nation_changes,display_name,capacity,influence,standing,created_at FROM citizens WHERE clerk_user_id=?`)
       .bind(userId).first<CitizenProfileRow>();
-    return privateJson({ ok:true, government: withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, publicGovernmentSnapshot(await readGovernment(database, recorded.nation_id, seconds, userId, governmentReadOptions())), env), env, seconds, recorded.nation_id), env), env, seconds), env, seconds), env, seconds),
+    return privateJson({ ok:true, government: await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, publicGovernmentSnapshot(await readGovernment(database, recorded.nation_id, seconds, userId, governmentReadOptions())), env), env, seconds, recorded.nation_id), env), env, seconds), env, seconds), env, seconds), env),
       citizenship: citizen ? serializeCitizenship(citizen,true) : null });
   }
 
@@ -492,7 +493,7 @@ async function handlePost(request: Request) {
     const readPolitical=()=>gracePoliticalActionTaken(database, userId, graceOn);
     const response=async(profile:CitizenProfileRow|null,ok:boolean,error?:string)=>privateJson({ok,error,nationId:profile?.nation_id??null,capacity:profile?.capacity??null,
       simulation: await presentWorldForCitizen(env, database, userId, profile?.nation_id, simulation, Math.floor(Date.parse(now)/1000)), verification:await readVerification(userId), // #1449, #1598
-      government:withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, profile?.nation_id?publicGovernmentSnapshot(await readGovernment(database,profile.nation_id,Math.floor(Date.parse(now)/1000),userId,governmentReadOptions())):null, env), env, Math.floor(Date.parse(now)/1000), profile?.nation_id), env), env, Math.floor(Date.parse(now)/1000)), env, Math.floor(Date.parse(now)/1000)), env, Math.floor(Date.parse(now)/1000)),
+      government:await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(await withPresidentialTerms(database, await withHoarvaleBills(database, await withPolicyLedger(database, profile?.nation_id?publicGovernmentSnapshot(await readGovernment(database,profile.nation_id,Math.floor(Date.parse(now)/1000),userId,governmentReadOptions())):null, env), env, Math.floor(Date.parse(now)/1000), profile?.nation_id), env), env, Math.floor(Date.parse(now)/1000)), env, Math.floor(Date.parse(now)/1000)), env, Math.floor(Date.parse(now)/1000)), env),
       citizenship:profile?serializeCitizenship(profile,await readPolitical()):null,
       aurellePlan:await readAurelleView(database,userId),korundPlan:await readKorund(database,userId,Math.floor(Date.parse(now)/1000),korundReadOptions()),
       economy:await readEconomy(database, userId, wcInterval, { incomeTaxPercent: incomeTaxPercentNow() }),market:await readMarket(database,userId,interval),playerMarket:await readPlayerMarket(database, userId, env),

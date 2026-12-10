@@ -314,6 +314,8 @@
       "HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED": "true",
       // #1681: the Kindle Morning brief gains a Notifications section: collecting collective petitions the citizen has not signed (newest 3) and the open presidential ballot they have not voted in (docs §11.2). Reads state the page already holds, no request, no write. Flag off: the brief and the citizen snapshot are unchanged. GRAY 125.
       "HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED": "true",
+      // #1687: the Kindle government read gains pledgeTracker, the sitting AI President's platform pledges (roster by stored winner name, catalog cards; no kept/broken status), and the leader panel one "Platform pledges" section. One civic_elections read, Kindle only. Off, non-Kindle, no closed cycle or no roster match: no key, no section. GRAY 126 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
+      "HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED": "true",
       // #1700: Aurelle's Crown Currency Confidence also falls for in-force embargoes (−5 each) and targeted goods sanctions (−3 each) imposed ON Aurelle, combined cap −15, separate from the −30 lost-war cap (docs §12.4). Derived on read as of now (plan panel) and as of the tick (#1506 Stability input); a sanction counts 0 where a counted embargo covers its pair. ANDed with HARIMU_CROWN_DEBASEMENT_ENABLED and each measure's own flag (HARIMU_EMBARGO_ENABLED, HARIMU_TARGETED_SANCTIONS_ENABLED). Flag off: byte-identical Confidence and no extra read. GRAY 127 (HARIMU_GRAY_PACK_2, never HARIMU_GRAY_PACK). No migration.
       "HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED": "true"
     },
