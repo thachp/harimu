@@ -181,6 +181,23 @@ for (const backend of backends) {
     } finally { await r.close(); }
   });
 
+  test(`#1700 same-imposer overlap (ARC on #1709): X embargoes Aurelle and Y sanctions Aurelle, Y's sanction counts in full; X embargoes plus X sanctions, X's sanction counts 0 (${backend})`, async () => {
+    const cross = await localRuntime({ backend });
+    const same = await localRuntime({ backend });
+    try {
+      setFlags(cross);
+      setFlags(same);
+      const cx = await previewTick(cross);
+      await insertEmbargo(cross, { id: 'e-k', actor: 'kindle', at: cx.epoch + 1 }); // X = kindle
+      await insertSanction(cross, { id: 's-o', actor: 'korund', at: cx.epoch + 1 }); // Y = korund
+      assert.equal(await mintAt(cross, cx.epoch + 100), 92, 'X embargo −5 and Y sanction −3 in full');
+      const cs = await previewTick(same);
+      await insertEmbargo(same, { id: 'e-k', actor: 'kindle', at: cs.epoch + 1 });
+      await insertSanction(same, { id: 's-k', actor: 'kindle', at: cs.epoch + 1 });
+      assert.equal(await mintAt(same, cs.epoch + 100), 95, 'X embargo −5 and X sanction 0');
+    } finally { await cross.close(); await same.close(); }
+  });
+
   test(`#1700 overlap: with HARIMU_EMBARGO_ENABLED off through the routes the sanction counts in full even though an embargo row exists (${backend})`, async () => {
     const r = await localRuntime({ backend });
     try {
@@ -400,6 +417,7 @@ test('#1700 mutants of the values, cap, overlap, gates, target side, as-of bound
     { file: rules, find: 'SANCTION_CONFIDENCE_CAP = 15', replace: 'SANCTION_CONFIDENCE_CAP = 16', pattern: '#1700 curve' },
     { file: rules, find: 'return Math.max(0, base + crownSanctionConfidencePoints(counts));', replace: 'return base + crownSanctionConfidencePoints(counts);', pattern: '#1700 curve' },
     { file: reader, find: 'sanctions: sanctionActors.filter((actor) => !covered.has(actor)).length', replace: 'sanctions: sanctionActors.length', pattern: '#1700 overlap: a sanction counts 0' },
+    { file: reader, find: 'sanctions: sanctionActors.filter((actor) => !covered.has(actor)).length', replace: 'sanctions: sanctionActors.length - (covered.size > 0 ? sanctionActors.length : 0)', pattern: '#1700 same-imposer overlap' },
     { file: reader, find: 'gates.embargoes ? actors(db, embargoesSql, at)', replace: 'true ? actors(db, embargoesSql, at)', pattern: '#1700 each ANDed gate off' },
     { file: reader, find: 'gates.sanctions ? actors(db, sanctionsSql, at)', replace: 'true ? actors(db, sanctionsSql, at)', pattern: '#1700 each ANDed gate off' },
     { file: reader, find: embargoGate, replace: embargoGate.replace('flagOn(env, CROWN_SANCTION_CONFIDENCE_FLAG) && ', ''), pattern: '#1700 gates' },
