@@ -20,7 +20,7 @@ const historyWindow = search => { const entries = [{ href: `https://harimu.com/$
 const viewOf = href => new URL(href).searchParams.get('view');
 
 test('rail, dock title, square row, crumbs, presence and #924 stay on the existing flags', async () => {
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 84);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 85);
   assert.equal(FLAG_PACKS.HARIMU_UI_PACK.at(75), PLACE_NAV_FLAG);
   assert.equal(levelDockTitle('neighborhood'), 'Neighborhood');
   assert.equal(levelDockTitle('household'), null);

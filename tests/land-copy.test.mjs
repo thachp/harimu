@@ -39,8 +39,8 @@ test('shared name cap re-exported; limits 40/80; placeholder set; rule numbers m
   assert.deepEqual([...LAND_PLACEHOLDERS],['{price}','{balance}','{owner}','{nation}','{site}','{city}','{authority}']);
   assert.equal(minCityDistance,6); assert.equal(claimRadius,2); assert.match(FR.claim.text,/radius-2/); assert.match(FR.spacing.text,/at least 6 squares/);
 });
-test('every key is present: four zone tooltips, purchase prompt and success, per-nation founding lines; every line proposal', () => {
-  assert.deepEqual(Object.keys(ZT).sort(),[...ZONES].sort()); assert.deepEqual([...ZONES],['heartland','frontier','wildlands','commons']);
+test('every key is present: five zone tooltips, purchase prompt and success, per-nation founding lines; every line proposal', () => {
+  assert.deepEqual(Object.keys(ZT).sort(),[...ZONES].sort()); assert.deepEqual([...ZONES],['heartland','frontier','wildlands','commons','sea_lanes']);
   assert.deepEqual(LN.map(x=>x.nationId),[...LAND_NATIONS]); for (const n of LAND_NATIONS) assert.equal(landFor(n).nationId,n);
   for (const x of LN) { for (const l of [x.authority]) assert.equal(l.proposal,true); for (const v of [x.expeditionDeparts,x.expeditionArrives,x.founded.body,x.refusals.too_close,x.refusals.not_wildlands]) { assert.equal(v.proposal,true); assert.equal(typeof v.aiBadge,'boolean'); } assert.equal(x.proposal,true); }
   for (const l of [...ZONES.map(z=>ZT[z]),RP.confirmPrompt,RP.success,FR.claim,FR.spacing,...PURCHASE_REASONS.map(k=>PR[k]),...FOUNDING_REASONS.map(k=>FRF[k])]) assert.equal(l.proposal,true);
@@ -49,6 +49,7 @@ test('every key is present: four zone tooltips, purchase prompt and success, per
 test('zone tooltips: Heartland cannot be captured, Frontier can, Wildlands unclaimed, Commons shared and not for sale', () => {
   assert.match(ZT.heartland.text,/never be captured/); assert.match(ZT.frontier.text,/treaty or won in war/); assert.match(ZT.wildlands.text,/unclaimed/); assert.match(ZT.wildlands.text,/World Registry/);
   assert.match(ZT.commons.text,/shared, not for sale/); assert.match(ZT.commons.text,/war, treaty or joint development/);
+  assert.match(ZT.sea_lanes.text,/ocean squares/); assert.match(ZT.sea_lanes.text,/Not ownable/); assert.doesNotMatch(ZT.sea_lanes.text,/fisher|patrol|blockade|trade route/i);
 });
 test('refusal reasons line up with the codes lib/world-registry.ts and lib/city-founding.ts return: exactly one line each', () => {
   const rc=codesIn(registrySrc), fc=codesIn(foundingSrc);
