@@ -137,9 +137,9 @@ test('mutants die: flag, nation, strictly-after rule, held calendar, cycle lengt
     { file: D, find: 'if (snapshot.presidentialDeadline) push(', replace: 'if (false) push(', pattern: 'pure:|window:' },
     { file: D, find: "'Presidential vote', snapshot.presidentialDeadline.nextAt", replace: "'Presidential vote open', snapshot.presidentialDeadline.nextAt", pattern: 'pure:|window:' },
     { file: D, find: 'snapshot.presidentialDeadline.nextAt)', replace: 'Math.floor(snapshot.presidentialDeadline.nextAt / 1000))', pattern: `pure:|window:|${G}` },
-    { file: R, find: '    government: await withPledgeTracker(database, withPresidentialDeadline(', replace: '    government: await withPledgeTracker(database, ((value) => value)(', pattern: G },
-    { file: R, find: 'ok:true, government: await withPledgeTracker(database, withPresidentialDeadline(', replace: 'ok:true, government: await withPledgeTracker(database, ((value) => value)(', pattern: G },
-    { file: R, find: 'government:await withPledgeTracker(database, withPresidentialDeadline(', replace: 'government:await withPledgeTracker(database, ((value) => value)(', pattern: G },
+    { file: R, find: '    government: await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(', replace: '    government: await withPartyPlankRanking(database, await withPledgeTracker(database, ((value) => value)(', pattern: G },
+    { file: R, find: 'ok:true, government: await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(', replace: 'ok:true, government: await withPartyPlankRanking(database, await withPledgeTracker(database, ((value) => value)(', pattern: G },
+    { file: R, find: 'government:await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(', replace: 'government:await withPartyPlankRanking(database, await withPledgeTracker(database, ((value) => value)(', pattern: G },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
