@@ -124,8 +124,8 @@ test('flag off listing is four zones and byte-identical; purchase and founding o
     assert.deepEqual(Object.keys(on.data.rules), five);
     assert.equal(on.data.zones.sea_lanes, 'Sea lanes');
     assert.equal(on.data.rules.sea_lanes, 'Not ownable');
-    const { zones, rules, ...onRest } = on.data, { zones: _z, rules: _r, ...offRest } = off.data;
-    assert.deepEqual(onRest, offRest, 'flag on does not change squares');
+    const withoutListing = data => { const rest = { ...data }; delete rest.zones; delete rest.rules; return rest; };
+    assert.deepEqual(withoutListing(on.data), withoutListing(off.data), 'flag on does not change squares');
     assert.equal(on.data.squares.some(s => s.zone === 'sea_lanes'), false, 'no seeded sea_lanes square');
     const zonesMod = await r.importModule('lib/map-zones.ts');
     assert.equal(zonesMod.seedWorldSquares().some(s => s.zone === 'sea_lanes'), false);
