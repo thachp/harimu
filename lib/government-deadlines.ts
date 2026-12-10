@@ -91,5 +91,7 @@ export function governmentDeadlineRows(snapshot: GovernmentSnapshot): Government
     push(rows, seen, 'Moot term', snapshot.moot.dissolvesBy * 1000);
     push(rows, seen, 'Investiture deadline', snapshot.moot.investitureDeadline * 1000);
   }
+  // #1662: the Kindle mid-term Assembly election (the existing nextAssemblyOpen), in ms. Own label: the Ilmar 'Assembly Election' and Confluence "People's Assembly election" rows use their own keys.
+  if (snapshot.assemblyDeadline) push(rows, seen, 'Mid-term Assembly election', snapshot.assemblyDeadline.nextAt);
   return rows;
 }
