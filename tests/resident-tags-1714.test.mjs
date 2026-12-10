@@ -170,3 +170,49 @@ test('with 12 residents the visible pills do not overlap each other at 100% and 
     await page.close();
   } finally { await browser.close(); }
 });
+test('with the zoom crumb on, every pill bottom sits on the projected capsule top within 1px at 100% and 150% text', async t => {
+  let chromium; try { ({ chromium } = await import('playwright')); } catch { return t.skip('playwright is not installed'); }
+  let browser; try { browser = await chromium.launch({ args: ['--disable-gpu', '--disable-dev-shm-usage'] }); } catch { return t.skip('headless chromium is not installed'); }
+  const css = (await Promise.all(['app/game-shell.css', 'app/concept-chrome.css', 'app/neighborhood-walk.css', 'app/zoom-path.css'].map(read))).join('\n');
+  const shell = zoom => `<!doctype html><html><head><style>*{box-sizing:border-box}html,body{height:100%;margin:0}${css}</style></head><body><main class="harimu-game game-concept-chrome game-neighborhood-walk game-rail-on${zoom ? ' game-zoom-on game-zoom-neighborhood' : ''}" style="position:relative;height:100%;--sidebar-width:30%;--rail-width:calc(78px * var(--text-scale, 1))"><div id="root"></div></main></body></html>`;
+  const spots = residentSpots(residents.length);
+  try {
+    for (const zoom of [true, false]) for (const scale of [1, 1.5]) {
+      const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+      await page.setContent(shell(zoom), { waitUntil: 'load' }); await page.addScriptTag({ content: onBuilt.outputFiles[0].text });
+      await page.evaluate(value => document.querySelector('main').style.setProperty('--text-scale', String(value)), scale);
+      await page.evaluate(next => window.__mount({ ...next, onCity() {} }), { nationId: 'kindle', cityName: 'Forgehaven', slots: 8, search: '?view=neighborhood&district=6', residents });
+      await page.waitForFunction(() => [...document.querySelectorAll('.neighborhood-walk-tag')].some(node => getComputedStyle(node).visibility === 'visible'));
+      await page.evaluate(() => new Promise(resolve => { let n = 0; const step = () => (++n > 6 ? resolve() : requestAnimationFrame(step)); requestAnimationFrame(step); }));
+      const laid = await page.evaluate(() => {
+        const rect = s => { const r = document.querySelector(s).getBoundingClientRect(); return { top: r.top, left: r.left, width: r.width, height: r.height }; };
+        return { layer: rect('.neighborhood-walk-layer'), tags: rect('.neighborhood-walk-tags'), pills: [...document.querySelectorAll('.neighborhood-walk-tag')].map(node => { const r = node.getBoundingClientRect(); return { text: node.textContent, bottom: r.bottom, cx: (r.left + r.right) / 2 }; }) };
+      });
+      const view = new THREE.PerspectiveCamera(55, laid.layer.width / Math.max(laid.layer.height, 1), 0.1, 80);
+      view.position.set(0, 3.2, -8); view.lookAt(0, 1.2, -2); view.updateMatrixWorld();
+      const errors = spots.map((spot, i) => { const v = new THREE.Vector3(spot.x, walkTagY, spot.z).project(view); const top = laid.layer.top + (-v.y * 0.5 + 0.5) * laid.layer.height, cx = laid.layer.left + (v.x * 0.5 + 0.5) * laid.layer.width; return { text: laid.pills[i].text, dy: +(laid.pills[i].bottom - top).toFixed(2), dx: +(laid.pills[i].cx - cx).toFixed(2) }; });
+      t.diagnostic(`zoom ${zoom ? 'on' : 'off'} ${scale * 100}% layer top ${laid.layer.top} tags top ${laid.tags.top} ${JSON.stringify(errors)}`);
+      assert.equal(laid.pills.length, residents.length);
+      for (const error of errors) { assert.ok(Math.abs(error.dy) <= 1, JSON.stringify(error)); assert.ok(Math.abs(error.dx) <= 1, JSON.stringify(error)); }
+      await page.close();
+    }
+  } finally { await browser.close(); }
+});
+test('visitor mode at spawn names resident 0 in the hint, and E opens that resident card', async t => {
+  let chromium; try { ({ chromium } = await import('playwright')); } catch { return t.skip('playwright is not installed'); }
+  let browser; try { browser = await chromium.launch({ args: ['--disable-gpu', '--disable-dev-shm-usage'] }); } catch { return t.skip('headless chromium is not installed'); }
+  const visitors = residents.map(person => ({ ...person, you: false }));
+  const shell = `<!doctype html><html><head><style>*{box-sizing:border-box}html,body{height:100%;margin:0}</style></head><body><main class="harimu-game game-neighborhood-walk" style="position:relative;height:100%"><div id="root"></div></main></body></html>`;
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(shell, { waitUntil: 'load' }); await page.addScriptTag({ content: onBuilt.outputFiles[0].text });
+    await page.evaluate(next => window.__mount({ ...next, onCity() {} }), { nationId: 'kindle', cityName: 'Forgehaven', slots: 8, search: '?view=neighborhood&district=6', residents: visitors });
+    await page.waitForSelector('canvas.neighborhood-walk-canvas');
+    await page.waitForFunction(text => document.querySelector('.neighborhood-walk-hint')?.textContent === text, `E · Talk to ${visitors[0].name}`);
+    assert.equal(await page.locator('.neighborhood-walk-hint').evaluate(node => node.textContent), walkTalkPrompt(0, visitors));
+    await page.locator('canvas.neighborhood-walk-canvas').focus(); await page.keyboard.press('KeyE');
+    await page.waitForSelector('.neighborhood-walk-card');
+    assert.equal(await page.locator('.neighborhood-walk-card h3').evaluate(node => node.textContent), visitors[0].name);
+    await page.close();
+  } finally { await browser.close(); }
+});
