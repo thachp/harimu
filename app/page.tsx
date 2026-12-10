@@ -117,7 +117,7 @@ import {
 import { MORNING_BRIEF_TRIGGER_ID, MorningBrief } from './morning-brief';
 import { Newspaper } from '@phosphor-icons/react';
 import { briefDayKey, briefSectionsFor, claimDailyBrief, type MorningBriefHeadline } from '@/lib/morning-brief';
-import { dropSignedBriefPetition } from '@/lib/morning-brief-notifications'; // #1698
+import { dropSignedBriefPetition, filterSignedBriefPetitions } from '@/lib/morning-brief-notifications'; // #1698, #1710
 import { CityCoResidents } from './city-coresidents';
 import { CivicRankCard } from './civic-rank-card';
 import { KindleLocalLine } from './kindle-local-line'; // #1613
@@ -714,6 +714,7 @@ export default function Home() {
   const [accountExportFlag, setAccountExportFlag] = useState(false); // #1538
   const [briefNotificationsFlag, setBriefNotificationsFlag] = useState(false); // #1681
   const [briefPetitions, setBriefPetitions] = useState<{ id: string; title: string }[] | null>(null); // #1694
+  const signedBriefPetitionIds = useRef(new Set<string>()); // #1710: ids signed this session, so a GET that started before a sign cannot restore them
   const [overlaysFlag, setOverlaysFlag] = useState(false); // #82
   const [armyMapFlag, setArmyMapFlag] = useState(false); // #738 slice 4: flags.armyMap
   const [civicRank, setCivicRank] = useState<CivicRank | null>(null); // #741
@@ -905,7 +906,7 @@ export default function Home() {
     workLock.current = false; enrollmentLock.current = false; setEnrollmentExpectedNation(review?.expectedNationId ?? null);
     setCitizenNationId(null); seededNationId.current = null; setCitizenshipStatus(null); setPendingEnrollment(review?.nationId ?? null); setEvacuation(null);
     setCapacity(0); setInfluence(0); setWaterSecurity(0); setWardStability(0);
-    setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setBriefPetitions(null);setElection(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
+    setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setBriefPetitions(null);signedBriefPetitionIds.current.clear();setElection(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
     setAurellePlan(null); aurelleIntent.current = null; setAurelleCommand(null);
     setKorundPlan(null); korundIntent.current = null; setKorundCommand(null); setNationWorkPlan(null);
     setPlanNote(''); setCompletedPlanIds([]); setPlanSaved(false); setHorizon('week'); setCommittedDecision(null);
@@ -1427,7 +1428,7 @@ export default function Home() {
     if ('government' in snapshot) setGovernment(snapshot.government ?? null);
     setAccountExportFlag(snapshot.flags?.accountExport === true); // #1538
     setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true); // #1681
-    if ('briefPetitions' in snapshot) setBriefPetitions(snapshot.briefPetitions ?? null); // #1694
+    if ('briefPetitions' in snapshot) setBriefPetitions(filterSignedBriefPetitions(snapshot.briefPetitions ?? null, signedBriefPetitionIds.current)); // #1694, #1710
     if (snapshot.flags) { bindBrasswellPortEnv({ [BRASSWELL_PORT_FLAG]: snapshot.flags.brasswellPort === true ? 'true' : 'false' }); bindDunmorrowEnv({ [DUNMORROW_FLAG]: snapshot.flags.dunmorrow === true ? 'true' : 'false' }); bindCorvelIslesEnv({ [CORVEL_ISLES_FLAG]: snapshot.flags.corvelIsles === true ? 'true' : 'false' }); bindVakkHarborEnv({ [VAKK_HARBOR_FLAG]: snapshot.flags.vakkHarbor === true ? 'true' : 'false' }); bindRuelWorksEnv({ [RUEL_WORKS_FLAG]: snapshot.flags.ruelWorks === true ? 'true' : 'false' }); bindThessalyWellsEnv({ [THESSALY_WELLS_FLAG]: snapshot.flags.thessalyWells === true ? 'true' : 'false' }); bindMarrowMillsEnv({ [MARROW_MILLS_FLAG]: snapshot.flags.marrowMills === true ? 'true' : 'false' }); bindDaoWorksEnv({ [DAO_WORKS_FLAG]: snapshot.flags.daoWorks === true ? 'true' : 'false' }); bindDunkarPassEnv({ [DUNKAR_PASS_FLAG]: snapshot.flags.dunkarPass === true ? 'true' : 'false' }); setBudgetFlag(snapshot.flags.kindleBudget === true); setMarketFlag(snapshot.flags.market === true); setHallFlag(snapshot.flags.diplomaticHall === true); setOverlaysFlag(snapshot.flags.mapOverlays === true); setArmyMapFlag(snapshot.flags.armyMap === true); setEnrollHomeCity(snapshot.flags.enrollHomeCity === true); setKindleNewspapersFlag(snapshot.flags.kindleNewspapers === true); setAurelleBroadsheetsFlag(snapshot.flags.aurelleBroadsheets === true); setCivicRank(snapshot.civicRank ?? null); setRankBrag(snapshot.rankBrag ?? null); setKindleLocal(snapshot.kindleLocal === true); setAurelleRank(snapshot.aurelleRank ?? null); } // #741: civicRank rides with the full GET; absent with the flag off or outside Kindle. #1241, #1242, #1259, #1261, #1270, #1271, #1275, #1279, and #1282: each resident list follows its own flag; absent while off
     if ('firstWeek' in snapshot) setServerWeekIds(snapshot.firstWeek?.completed ?? null);
     if (snapshot.demoGovernment) setDemoGovernment(snapshot.demoGovernment);
@@ -1872,7 +1873,7 @@ export default function Home() {
         {citizenNation.id==='kindle'&&clerkConfigured&&<Debate key={`debate:${citizenSessionKey}`}/>}
         {citizenNation.id==='kindle'&&simulation?.reserve&&<ReserveBoardLine reserve={simulation.reserve}/>}
         {citizenNation.id==='aurelle'&&clerkConfigured&&<AurelleRisingPanel key={`aurelle-rising:${citizenSessionKey}`}/>}
-        {citizenNation.id==='kindle'&&(clerkConfigured?<CollectivePetitionsPanel key={`petitions:${citizenSessionKey}`} onSnapshot={setCollectivePetitions} onSigned={(petitionId)=>setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId))}/>:<p>Collective petitions require a connected Kindle citizen account. Local samples never count.</p>)}
+        {citizenNation.id==='kindle'&&(clerkConfigured?<CollectivePetitionsPanel key={`petitions:${citizenSessionKey}`} onSnapshot={setCollectivePetitions} onSigned={(petitionId)=>{signedBriefPetitionIds.current.add(petitionId);setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId));}}/>:<p>Collective petitions require a connected Kindle citizen account. Local samples never count.</p>)}
         <BallotStatus nationId={citizenNation.id} kindleAccount={clerkConfigured} />
       </>}
     </>}
