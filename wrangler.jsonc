@@ -305,7 +305,9 @@
       // #1644: GET /api/assembly (Kindle) gains nextOpen: the existing nextOpensAt as a UTC line while the mid-term Assembly election is waiting or closed (docs politics/elections 9.1, day 60); the Assembly panel shows one line. A label only. Off, an open election, or no next date: no key, no line. GRAY 120 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
       "HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED": "true",
       // #1655: GET /api/election (and the POST responses sharing published()) gains nextOpen: the next presidential vote open (world day 30 + k x 120, UTC line) while the ballot is waiting or closed and no vote window is running (docs politics/elections 9.1 Voting); the presidential ballot shows one line. A label only. Off, open, in-window or no cycle start: no key, no line. GRAY 121 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
-      "HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED": "true"
+      "HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED": "true",
+      // #1662: the Kindle government read gains assemblyDeadline { nextAt }, the existing nextAssemblyOpen (docs politics/elections 9.1, day 60), and the civic deadlines list one "Mid-term Assembly election" row. Display only, under the existing deadlines gate. Off, non-Kindle, Assembly feature off or no date: no key, no row. GRAY 122 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
+      "HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",

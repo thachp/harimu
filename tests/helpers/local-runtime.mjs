@@ -196,6 +196,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/kindle-cycle-phase.ts', // #1639
     'lib/kindle-assembly-next-open.ts', // #1644
     'lib/kindle-presidential-next-open.ts', // #1655
+    'lib/kindle-assembly-deadline.ts', // #1662
     'lib/kindle-ballot-night-ceremony.ts', // #1645
     'lib/kindle-founders-forge-ceremony.ts', // #1663
     'lib/festival-copy.ts', // #1663 #209 founders-forge-day festival entry
