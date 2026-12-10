@@ -6,10 +6,10 @@
  *  Read-only: no write, no migration. */
 import type { GameDatabase } from './database-contract';
 import { flagOn } from './flag-pack.mjs';
-import { kindleParty, pledgeCatalog } from './kindle-parties';
+import { kindleParty, pledgeCatalog } from './kindle-parties.ts';
 import { readPresidentialTerms } from './kindle-term-limit.ts';
-import { plankVotesFlagOn } from './plank-votes-rules';
-import { hopefuls } from './primaries-rules';
+import { plankVotesFlagOn } from './plank-votes-rules.ts';
+import { hopefuls } from './primaries-rules.ts';
 
 export const KINDLE_PARTY_PLANK_RANKING_FLAG = 'HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED';
 export const partyPlankRankingEnabled = (env: unknown) => flagOn(env, KINDLE_PARTY_PLANK_RANKING_FLAG) && plankVotesFlagOn(env);
