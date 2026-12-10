@@ -59,6 +59,7 @@ const flagOffPins = {
   HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED: 'aurelle-court-gazette-edition-1674.test.mjs', // #1674 flag off: the Aurelle edition is byte-identical and makes no extra query (GRAY 123)
   HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED: 'presidential-deadline-1678.test.mjs', // #1678 flag off: the Kindle government read has no presidentialDeadline key and the deadlines list has no Presidential vote row (GRAY 124)
   HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED: 'morning-brief-notifications-1681.test.mjs', // #1681 flag off: the citizen snapshot has no flags.briefNotifications and the brief passes no petitions or ballots (GRAY 125)
+  HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED: 'pledge-tracker-1687.test.mjs', // #1687 flag off: the Kindle government read has no pledgeTracker key, no civic_elections read for it and the leader panel has no Platform pledges section (GRAY 126)
   HARIMU_KINDLE_VOTER_TENURE_ENABLED: 'kindle-voter-tenure-1564.test.mjs', // #1564 flag off: the three vote routes never read citizens.created_at and their payloads carry no tenure key (index 109)
   HARIMU_CITY_TIER_GROWTH_ENABLED: 'city-tier-growth-952.test.mjs',
   HARIMU_CITY_TIER_UNLOCKS_ENABLED: 'city-tier-unlocks-979.test.mjs',
