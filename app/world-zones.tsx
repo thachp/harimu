@@ -113,7 +113,7 @@ export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, 
       .then(v => { if (active) { setData(v); setError(false); } }, () => { if (active) setError(true); });
     return () => { active = false; };
   }, [show, data]);
-  return <section className={styles.zones} aria-label="World map zones">
+  return <section className={show ? `${styles.zones} world-zones-open` : styles.zones} aria-label="World map zones">
     <label className={styles.toggle}><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Zone overlay</label>
     {show && <>
       <ZoneLegend />
