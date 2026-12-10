@@ -92,5 +92,5 @@ test('#413 Aurelle brief names the chartered food counter, service and Crowns, n
 test('#413 page.tsx passes the citizen nation and market visibility to the brief', async () => {
   const { readFile } = await import('node:fs/promises');
   const page = await readFile(new URL('../app/page.tsx', import.meta.url), 'utf8');
-  assert.match(page, /morningBriefSections\(\{[^}]*nationId: citizenNation\.id, marketOpen: marketShown/);
+  assert.match(page, /briefSectionsFor\(\{[^}]*nationId: citizenNation\.id, marketOpen: marketShown/);
 });
