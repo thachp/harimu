@@ -139,9 +139,14 @@ test('page wiring: the flag comes from the snapshot, off passes the default sour
   const at = (text) => { const i = page.indexOf(text); assert.notEqual(i, -1, text); return i; };
   const set = at('setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)');
   assert.ok(set > at('setAccountExportFlag(snapshot.flags?.accountExport === true)'), 'read beside the other snapshot flags');
-  const use = at('...(briefNotificationsFlag ? briefNotifications({ nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }) : {})');
-  const sources = at('briefNotificationsFlag ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources');
-  assert.ok(use < sources && sources > at('const briefSections ='), 'inside the briefSections call');
+  // #1698 (ARC A3): the flag gate moved into the exported helper briefSectionsFor() in lib/morning-brief.ts; the page's one brief call site passes the flag as `enabled`.
+  const use = at('}, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election })');
+  assert.ok(use > at('const briefSections = citizenNation && !guestActive ? briefSectionsFor('), 'the page passes the flag to the helper');
+  assert.equal(page.split('briefSectionsFor(').length - 1, 1, 'one call site');
+  const lib = read('lib/morning-brief.ts');
+  const gate = lib.indexOf('const lists = notifications.enabled ? briefNotifications(notifications) : {};');
+  assert.notEqual(gate, -1, 'helper: flag off passes no lists');
+  assert.notEqual(lib.indexOf('notifications.enabled ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources'), -1, 'helper: flag off keeps the default sources');
   assert.equal(page.indexOf("fetch('/api/petitions'"), -1, 'no new fetch for petitions');
   assert.equal(page.indexOf("fetch('/api/election'"), -1, 'no new fetch for the election');
   const route = read('app/api/citizen/route.ts');
@@ -179,8 +184,9 @@ test('mutants die: petition filter, cap, order, nation gate, ballot conditions, 
     { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: "profile?.nation_id === 'kindle'", pattern: 'citizen snapshot' },
     { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'briefNotificationsEnabled(env)', pattern: 'citizen snapshot' },
     { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'true', pattern: 'citizen snapshot' },
-    { file: page, find: 'briefNotificationsFlag ? briefNotifications(', replace: 'true ? briefNotifications(', pattern: 'page wiring' },
-    { file: page, find: 'briefNotificationsFlag ? { ...morningBriefSources', replace: 'true ? { ...morningBriefSources', pattern: 'page wiring' },
+    { file: 'lib/morning-brief.ts', find: 'const lists = notifications.enabled ? briefNotifications(notifications) : {};', replace: 'const lists = true ? briefNotifications(notifications) : {};', pattern: 'page wiring' },
+    { file: 'lib/morning-brief.ts', find: 'morningBriefSections({ ...input, ...lists }, notifications.enabled ? { ...morningBriefSources', replace: 'morningBriefSections({ ...input, ...lists }, true ? { ...morningBriefSources', pattern: 'page wiring' },
+    { file: page, find: '{ enabled: briefNotificationsFlag, nationId: citizenNationId', replace: '{ enabled: true, nationId: citizenNationId', pattern: 'page wiring' },
     { file: page, find: 'setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)', replace: 'setBriefNotificationsFlag(true)', pattern: 'page wiring' },
     { file: 'lib/aurelle-court-gazette-edition.ts', find: '  // The writers store occurred_at as ISO text only, which is why the LIMIT is applied before the parse below.\n', replace: '', pattern: 'one-line ISO comment' },
   ];
