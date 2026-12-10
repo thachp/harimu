@@ -1,7 +1,7 @@
 /** #1708. Per-nation walk landmark, collision, and the controls hint. Refs #1708. */
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFile } from 'node:fs/promises'; import { fileURLToPath } from 'node:url'; import { build } from 'esbuild';
 import { capitalProfiles } from '../lib/game-art.ts';
-import { landmarkBlock, landmarkPieces, placeKit, placeNationIds, walkCamera } from '../lib/place-kits.ts';
+import { landmarkBlock, landmarkPieces, poleBlock, placeKit, placeNationIds, walkCamera } from '../lib/place-kits.ts';
 import { residentSpots, stepWalk, walkHint, walkTalkPrompt } from '../lib/neighborhood-walk.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), root = fileURLToPath(new URL('..', import.meta.url));
 const ids = [...placeNationIds], kinds = ['fountain', 'spire', 'forum', 'beacon'];
@@ -13,7 +13,7 @@ const extent = part => part.shape === 'cylinder' ? Math.hypot(part.x, part.z) + 
 const lum = hex => { const n = Number.parseInt(hex.slice(1), 16), chans = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map(c => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * chans[0] + 0.7152 * chans[1] + 0.0722 * chans[2]; };
 const bundle = walk => build({ stdin: { resolveDir: root, loader: 'tsx', contents: `import { createRoot } from 'react-dom/client'; import { NeighborhoodWalk } from './app/neighborhood-walk.tsx'; globalThis.__mount = props => { const el = document.getElementById('root'); (globalThis.__root ??= createRoot(el)).render(<NeighborhoodWalk {...props} />); };` }, bundle: true, write: false, format: 'iife', platform: 'browser', jsx: 'automatic', target: 'es2022', logLevel: 'silent', define: { 'process.env.NODE_ENV': '"production"', 'process.env.NEXT_PUBLIC_HARIMU_NEIGHBORHOOD_WALK': walk, 'process.env.NEXT_PUBLIC_HARIMU_DESKTOP_GATE': '"true"' }, banner: { js: 'var process = globalThis.process || { env: {} };' }, alias: { '@': root.replace(/\/$/, '') }, loader: { '.css': 'empty' } });
 const [onBuilt, offBuilt] = await Promise.all([bundle('"true"'), bundle('"false"')]);
-test('every nation has its capital landmark, the four kinds differ, and every piece stays under the camera', () => {
+test('every nation has its capital landmark, the four kinds differ, and every piece stays under the camera', t => {
   assert.equal(walkCamera, 1.7); assert.equal(landmarkBlock.reach, 0.7);
   assert.deepEqual(ids.map(id => placeKit(id).landmark), ids.map(id => capitalProfiles[id].landmark));
   assert.deepEqual([...new Set(ids.map(id => capitalProfiles[id].landmark))].sort(), [...kinds].sort());
@@ -22,6 +22,7 @@ test('every nation has its capital landmark, the four kinds differ, and every pi
   for (const id of ids) {
     const profile = capitalProfiles[id], parts = landmarkPieces(profile.landmark, profile.palette);
     assert.ok(parts.length > 1, id);
+    const top = Math.max(...parts.map(part => part.y + part.sy / 2)); assert.ok(top >= 1.45 && top < walkCamera, `${id} top ${top}`); t.diagnostic(`${id} ${profile.landmark} top ${top.toFixed(2)}`);
     for (const part of parts) { assert.ok(part.y + part.sy / 2 < walkCamera, `${id} ${part.y + part.sy / 2}`); assert.ok(extent(part) <= landmarkBlock.reach, id); assert.ok(part.color === profile.palette.stone || part.color === profile.palette.trim, id); }
   }
 });
@@ -43,6 +44,17 @@ test('spawn and every resident spot for 1 to 12 residents stay outside the block
   assert.ok(Math.hypot(0, -2) > landmarkBlock.reach);
   for (let count = 1; count <= 12; count++) for (const spot of residentSpots(count)) assert.ok(Math.hypot(spot.x - landmarkBlock.x, spot.z - landmarkBlock.z) > landmarkBlock.reach, String(count));
 });
+test('the pole blocker stops a walk into the banner pole, and spawn and residents stay clear of both blockers', () => {
+  assert.deepEqual(poleBlock, { x: 0.95, z: 0, reach: 0.2 });
+  const blockers = [landmarkBlock, poleBlock], outside = (pose, block) => Math.hypot(pose.x - block.x, pose.z - block.z) >= block.reach - 1e-9;
+  const walk = (x, z, tx, tz) => { let pose = { x, z }, touched = false; const yaw = Math.atan2(tx - x, tz - z); for (let i = 0; i < 80; i++) { pose = stepWalk(pose.x, pose.z, yaw, 1, 0, [], 1.35, blockers); for (const block of blockers) assert.ok(outside(pose, block), `${x},${z} step ${i}`); if (Math.hypot(pose.x - poleBlock.x, pose.z - poleBlock.z) < poleBlock.reach + 0.01) touched = true; } return touched; };
+  for (const [x, z] of [[3, 0], [0.95, -2], [0.95, 2], [2, 1.5], [2, -1.5], [-1, -2]]) assert.equal(walk(x, z, poleBlock.x, poleBlock.z), true, `${x},${z} never reached the pole`);
+  for (const [x, z] of [[0, -2], [0, 3], [-3, 0], [3, 3]]) walk(x, z, 0, 0);
+  for (const block of blockers) {
+    assert.ok(Math.hypot(0 - block.x, -2 - block.z) > block.reach);
+    for (let count = 1; count <= 12; count++) for (const spot of residentSpots(count)) assert.ok(Math.hypot(spot.x - block.x, spot.z - block.z) > block.reach, String(count));
+  }
+});
 test('the talk prompt names the resident, and the hint backing clears 4.5:1 without break-all', async (t) => {
   const residents = [{ name: 'Mara Vale' }, { name: 'Ada' }];
   assert.equal(walkHint, 'W A S D walk · drag to look · E talk · Esc City');
@@ -53,7 +65,7 @@ test('the talk prompt names the resident, and the hint backing clears 4.5:1 with
   const [hi, lo] = [lum(ink), lum(plate)].sort((a, b) => b - a), ratio = (hi + 0.05) / (lo + 0.05);
   assert.ok(ratio >= 4.5, String(ratio)); t.diagnostic(`hint contrast ${ink} on ${plate} = ${ratio.toFixed(2)}`);
   assert.match(scene, /if \(!kits\) \{ const banner = new THREE\.Mesh\(keep\(new THREE\.BoxGeometry\(0\.9, 1\.6, 0\.12\)\)/);
-  assert.match(scene, /kits \? \[landmarkBlock\] : undefined/); assert.match(scene, /BoxGeometry\(0\.07, 1\.7, 0\.07\)/); assert.match(scene, /if \(!low\) \{ const cloth = new THREE\.Mesh\(keep\(new THREE\.BoxGeometry\(0\.46, 0\.3, 0\.05\)\)/);
+  assert.match(scene, /kits \? \[landmarkBlock, poleBlock\] : undefined/); assert.match(scene, /BoxGeometry\(0\.07, 1\.7, 0\.07\)/); assert.match(scene, /if \(!low\) \{ const cloth = new THREE\.Mesh\(keep\(new THREE\.BoxGeometry\(0\.46, 0\.3, 0\.05\)\)/);
   assert.match(scene, /<p className="neighborhood-walk-hint">\{walkTalkPrompt\(near, residents\)\}<\/p>/); assert.match(scene, /event\.code === 'KeyE'/); assert.doesNotMatch(scene, /aria-live/);
   assert.match(await read('app/city-drive.tsx'), />WASD E</); assert.doesNotMatch(await read('app/city-drive.css'), /neighborhood-walk-hint/);
 });
