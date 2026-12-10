@@ -1,4 +1,5 @@
 import type { SceneView } from './scene-navigation';
+import { briefNotifications } from './morning-brief-notifications.ts'; // #1698
 
 /**
  * Morning brief (#42). Sections whose data source is not built yet stay off
@@ -90,4 +91,11 @@ export function claimDailyBrief(storage: Pick<Storage, 'getItem' | 'setItem'> | 
     storage.setItem(key, briefDayKey(now));
     return true;
   } catch { return false; }
+}
+
+/** #1698 (ARC A3): the page's one call site for the Morning brief. Flag off passes nothing and the default sources, so the brief is exactly as before #1681;
+ *  flag on adds the Kindle petitions and ballot lists and turns those two sources on. */
+export function briefSectionsFor(input: MorningBriefInput, notifications: { enabled: boolean; nationId?: string | null; petitions?: Parameters<typeof briefNotifications>[0]['petitions']; briefPetitions?: Parameters<typeof briefNotifications>[0]['briefPetitions']; election?: Parameters<typeof briefNotifications>[0]['election'] }) {
+  const lists = notifications.enabled ? briefNotifications(notifications) : {};
+  return morningBriefSections({ ...input, ...lists }, notifications.enabled ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources);
 }

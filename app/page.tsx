@@ -116,8 +116,8 @@ import {
 } from '@clerk/nextjs';
 import { MORNING_BRIEF_TRIGGER_ID, MorningBrief } from './morning-brief';
 import { Newspaper } from '@phosphor-icons/react';
-import { briefDayKey, claimDailyBrief, morningBriefSections, morningBriefSources, type MorningBriefHeadline } from '@/lib/morning-brief';
-import { briefNotifications } from '@/lib/morning-brief-notifications'; // #1681
+import { briefDayKey, briefSectionsFor, claimDailyBrief, type MorningBriefHeadline } from '@/lib/morning-brief';
+import { dropSignedBriefPetition } from '@/lib/morning-brief-notifications'; // #1698
 import { CityCoResidents } from './city-coresidents';
 import { CivicRankCard } from './civic-rank-card';
 import { KindleLocalLine } from './kindle-local-line'; // #1613
@@ -905,7 +905,7 @@ export default function Home() {
     workLock.current = false; enrollmentLock.current = false; setEnrollmentExpectedNation(review?.expectedNationId ?? null);
     setCitizenNationId(null); seededNationId.current = null; setCitizenshipStatus(null); setPendingEnrollment(review?.nationId ?? null); setEvacuation(null);
     setCapacity(0); setInfluence(0); setWaterSecurity(0); setWardStability(0);
-    setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setElection(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
+    setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setBriefPetitions(null);setElection(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
     setAurellePlan(null); aurelleIntent.current = null; setAurelleCommand(null);
     setKorundPlan(null); korundIntent.current = null; setKorundCommand(null); setNationWorkPlan(null);
     setPlanNote(''); setCompletedPlanIds([]); setPlanSaved(false); setHorizon('week'); setCommittedDecision(null);
@@ -1872,7 +1872,7 @@ export default function Home() {
         {citizenNation.id==='kindle'&&clerkConfigured&&<Debate key={`debate:${citizenSessionKey}`}/>}
         {citizenNation.id==='kindle'&&simulation?.reserve&&<ReserveBoardLine reserve={simulation.reserve}/>}
         {citizenNation.id==='aurelle'&&clerkConfigured&&<AurelleRisingPanel key={`aurelle-rising:${citizenSessionKey}`}/>}
-        {citizenNation.id==='kindle'&&(clerkConfigured?<CollectivePetitionsPanel key={`petitions:${citizenSessionKey}`} onSnapshot={setCollectivePetitions}/>:<p>Collective petitions require a connected Kindle citizen account. Local samples never count.</p>)}
+        {citizenNation.id==='kindle'&&(clerkConfigured?<CollectivePetitionsPanel key={`petitions:${citizenSessionKey}`} onSnapshot={setCollectivePetitions} onSigned={(petitionId)=>setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId))}/>:<p>Collective petitions require a connected Kindle citizen account. Local samples never count.</p>)}
         <BallotStatus nationId={citizenNation.id} kindleAccount={clerkConfigured} />
       </>}
     </>}
@@ -2016,12 +2016,11 @@ export default function Home() {
     }).catch(() => {});
     return () => controller.abort();
   }, [morningBriefOpen, citizenNationId, guestActive, citizenSessionStatus]); // clerkConfigured is a module-level constant (build-time env), so it is not a dependency.
-  const briefSections = citizenNation && !guestActive ? morningBriefSections({ food: briefInventory, capacity, now: guideNow, nationId: citizenNation.id, marketOpen: marketShown,
+  const briefSections = citizenNation && !guestActive ? briefSectionsFor({ food: briefInventory, capacity, now: guideNow, nationId: citizenNation.id, marketOpen: marketShown,
     shift: activeShift ? { title: activeShift.orderName, endsAt: Date.parse(activeShift.completesAt) / 1000 } : null,
     leaderOrder: government ? { title: government.decision.title, reason: government.decision.reason } : null,
     headlines: briefHeadlines?.nationId === citizenNationId ? briefHeadlines.items : [],
-    // #1681: flag off passes nothing, so the brief is exactly as before. Flag on reads the petitions and election state the page already holds (no fetch).
-    ...(briefNotificationsFlag ? briefNotifications({ nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }) : {}) }, briefNotificationsFlag ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources) : [];
+  }, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }) : [];
   const closeMorningBrief = () => { setMorningBriefOpen(false); if (briefStorageKey) try { window.localStorage.setItem(briefStorageKey, briefDayKey(Date.now())); } catch {} };
   const contextTitle = citizenNation?.id === 'korund' && viewMode === 'market' ? 'State rations' : citizenNation?.id === 'korund' && viewMode === 'workplace' ? 'Assigned work' : viewMode === 'household' ? 'Belongings' : viewMode === 'workplace' ? 'Available jobs'
     : viewMode === 'market' ? 'Goods and listings' : viewMode === 'government' ? 'Government offices'

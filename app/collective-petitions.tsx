@@ -8,10 +8,11 @@ import {GameTimer} from './game-timer';
 import {ActionButton} from './action-button';
 type Command={action:'create';requestId:string;title:string;demand:string}|{action:'sign';requestId:string;petitionId:string};
 type Snapshot=CollectivePetitions&{verification:VerificationState;cabinetResponses?:boolean;error?:string;ok?:boolean};
-export function CollectivePetitionsPanel({onSnapshot}:{onSnapshot?:(snapshot:CollectivePetitions)=>void}){
+export function CollectivePetitionsPanel({onSnapshot,onSigned}:{onSnapshot?:(snapshot:CollectivePetitions)=>void;onSigned?:(petitionId:string)=>void}){
  const [snapshot,setSnapshot]=useState<Snapshot|null>(null),[error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[uncertain,setUncertain]=useState(false),[title,setTitle]=useState(''),[demand,setDemand]=useState('');
- const intent=useRef<Command|null>(null),generation=useRef(0),readVersion=useRef(0),commandActive=useRef(false),callback=useRef(onSnapshot);const formatTime=useDisplayTimestamp();
+ const intent=useRef<Command|null>(null),generation=useRef(0),readVersion=useRef(0),commandActive=useRef(false),callback=useRef(onSnapshot),signedCallback=useRef(onSigned);const formatTime=useDisplayTimestamp();
  useEffect(()=>{callback.current=onSnapshot;},[onSnapshot]);
+ useEffect(()=>{signedCallback.current=onSigned;},[onSigned]);
  const accept=useCallback((data:Snapshot)=>{if(data.nationId!=='kindle')throw Error('Citizenship changed. Refresh your citizen before reopening petitions.');setSnapshot(data);callback.current?.(data);},[]);
  const refresh=useCallback(async(signal?:AbortSignal)=>{if(commandActive.current)return;const epoch=generation.current,version=++readVersion.current;setLoading(true);try{const response=await fetch('/api/petitions',{cache:'no-store',signal});const data=await response.json() as Snapshot;if(epoch!==generation.current||version!==readVersion.current)return;if(!response.ok)throw Error(data.error??'Petitions unavailable.');accept(data);setError('');}catch(e){if(epoch===generation.current&&version===readVersion.current&&!(e instanceof Error&&e.name==='AbortError'))setError(e instanceof Error?e.message:'Petitions unavailable.');}finally{if(epoch===generation.current&&version===readVersion.current)setLoading(false);}},[accept]);
  useEffect(()=>{const controller=new AbortController();const epoch=++generation.current;const timer=setTimeout(()=>void refresh(controller.signal),0);return()=>{generation.current=epoch+1;clearTimeout(timer);controller.abort();};},[refresh]);
@@ -20,7 +21,8 @@ export function CollectivePetitionsPanel({onSnapshot}:{onSnapshot?:(snapshot:Col
   commandActive.current=true;intent.current=command;readVersion.current++;setLoading(false);setBusy(true);setUncertain(true);setError('');const epoch=generation.current;
   try{const response=await fetch('/api/petitions',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(command)});const data=await response.json() as Snapshot;if(epoch!==generation.current)return;
    if(!response.ok){if(data.verification)setSnapshot(current=>current?{...current,verification:data.verification}:current);if(response.status<500){intent.current=null;setUncertain(false);}throw Error(data.error??'Petition could not be confirmed.');}
-   accept(data);intent.current=null;setUncertain(false);if(command.action==='create'){setTitle('');setDemand('');}
+   accept(data);intent.current=null;setUncertain(false);if(command.action==='sign')signedCallback.current?.(command.petitionId); // #1698: the brief drops the petition the viewer just signed
+   if(command.action==='create'){setTitle('');setDemand('');}
   }catch(e){if(epoch===generation.current)setError(e instanceof Error?e.message:'Connection interrupted. Retry the same command to confirm its saved result.');}finally{if(epoch===generation.current){readVersion.current++;commandActive.current=false;setBusy(false);}}
  };
  const eligibility=snapshot?.verification.countedActionsEligible?null:snapshot?.verification.reason??'Loading verified petition eligibility.';
