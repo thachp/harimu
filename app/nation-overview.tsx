@@ -1,4 +1,5 @@
 'use client';
+import type { ReactNode } from 'react';
 import { Bank, BookOpen, CaretRight, Coins, UsersThree } from '@phosphor-icons/react';
 import { NationCrest } from './nation-crest';
 import { ExplorePrimaryButton } from './explore-primary';
@@ -15,6 +16,7 @@ import { nationMottoEnabled } from '@/lib/nation-motto';
 import { nationHeaderWordWrapEnabled } from '@/lib/nation-header-word-wrap';
 import { nationHeaderChipCapEnabled } from '@/lib/nation-header-chip-cap';
 import { nationHeaderIconSizeSyncEnabled } from '@/lib/nation-header-icon-size-sync';
+import { nationCities3dEnabled } from '@/lib/nation-cities-3d';
 import { economyEnabled } from '@/lib/economy-flag';
 import { faithEnabled } from '@/lib/faith-flag';
 import { militaryEnabled } from '@/lib/military';
@@ -54,7 +56,7 @@ function InstitutionList({ items, onCivic, rows, iconSizeSync }: { items: readon
  *  #392 UI 58: with NEXT_PUBLIC_HARIMU_NATION_HEADER_WORD_WRAP, and only while the motto or the header chips are also on, those strings wrap on word boundaries. A missing flag leaves the header as it is.
  *  #392 UI 59: with NEXT_PUBLIC_HARIMU_NATION_HEADER_CHIP_CAP, and only while the word-wrap flag is also on and header chips are shown, each chip minimum width is min(100%, min-content). A missing flag leaves those chips as they are.
  *  #392 UI 63: with NEXT_PUBLIC_HARIMU_NATION_HEADER_ICON_SIZE_SYNC, and only while header chips are shown, those marks use size 1em. Flag off keeps size 16. */
-export function NationOverview({ nation, government = null, onExplore, onCivic, onInstitutions, onMilitary, onEconomy, onFaith, actionIcons = nationActionIconsEnabled(), actionsStack = nationActionsStackEnabled(), actionsNarrowStack = nationActionsNarrowStackEnabled(), iconSizeSync = iconSizeSyncEnabled(), institutionRows = nationInstitutionRowsEnabled(), headerWordWrap = nationHeaderWordWrapEnabled(), headerChipCap = nationHeaderChipCapEnabled(), headerIconSizeSync = nationHeaderIconSizeSyncEnabled() }: {
+export function NationOverview({ nation, government = null, onExplore, onCivic, onInstitutions, onMilitary, onEconomy, onFaith, actionIcons = nationActionIconsEnabled(), actionsStack = nationActionsStackEnabled(), actionsNarrowStack = nationActionsNarrowStackEnabled(), iconSizeSync = iconSizeSyncEnabled(), institutionRows = nationInstitutionRowsEnabled(), headerWordWrap = nationHeaderWordWrapEnabled(), headerChipCap = nationHeaderChipCapEnabled(), headerIconSizeSync = nationHeaderIconSizeSyncEnabled(), visit = null }: {
   nation: NationOverviewNation;
   government?: NationOverviewGovernment;
   onExplore: () => void;
@@ -71,6 +73,7 @@ export function NationOverview({ nation, government = null, onExplore, onCivic, 
   headerWordWrap?: boolean;
   headerChipCap?: boolean;
   headerIconSizeSync?: boolean;
+  visit?: ReactNode;
 }) {
   const fields = nationOverviewFields(nation, government);
   const headerOn = nationHeaderStatsEnabled();
@@ -107,5 +110,6 @@ export function NationOverview({ nation, government = null, onExplore, onCivic, 
     {militaryEnabled() && onMilitary ? <ul className="nation-overview-institutions nation-overview-institution-rows" aria-label="Military"><li><button type="button" className="nation-overview-institution-row" onClick={onMilitary}><span className="nation-overview-institution-name">Military</span><CaretRight size={18} aria-hidden="true" /></button></li></ul> : null}
     {economyEnabled() && onEconomy ? <ul className="nation-overview-institutions nation-overview-institution-rows" aria-label="Economy"><li><button type="button" className="nation-overview-institution-row" onClick={onEconomy}><span className="nation-overview-institution-name">Economy</span><CaretRight size={18} aria-hidden="true" /></button></li></ul> : null}
     {actionsOn ? <NationActions explore={fields.explore} onExplore={onExplore} onInstitutions={onInstitutions} actionIcons={actionIcons} actionsStack={actionsStack} actionsNarrowStack={actionsNarrowStack} iconSizeSync={iconSizeSync} /> : fields.explore && <button type="button" className="nation-overview-primary" aria-label={`${fields.explore}: open the city`} onClick={onExplore}>{fields.explore}</button>}
+    {nationCities3dEnabled() && visit ? <div className="nation-overview-visit"><h3>Visit</h3>{visit}</div> : null}
   </section>;
 }

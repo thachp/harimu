@@ -48,3 +48,9 @@
 }
 /* #1651. The bleed is position:relative, so its clock padding paints over the zone toggle the negative margin pulls underneath. z-index on the following flex item is enough. */
 :global(.nation-map-bleed)+*{z-index:1}
+/* #1445 slice 12. NATION_CITIES_3D only: the heading stays for aria-labelledby and the map fills the bleed. Clock clearance is unchanged. */
+:global(.game-nation-cities-3d) :global(.nation-stage-fill)>h2{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
+@media(min-width:761px){
+  :global(.harimu-game.game-nation-cities-3d.game-place-nav) :global(.nation-stage-fill) .map{flex:1 1 auto;height:auto}
+}
+/* #1445 slice 12 end */

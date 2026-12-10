@@ -76,3 +76,9 @@
 /* #392 UI 63. The class is on the nation header only while header icon size sync is on and header chips are shown.
    Chip marks use 16px at text scale 1. Font-size carries the text scale. Width and height are 1em. */
 .game-inspector-body .nation-overview-head.nation-overview-header-icon-size-sync .panel-v2-icon svg{flex:none;font-size:calc(16px * var(--text-scale, 1));width:1em;height:1em}
+/* #1445 slice 12. Visit copy moved off the stage. Words wrap on spaces. */
+.game-inspector-body .nation-overview-visit{display:grid;gap:4px;min-width:0;margin:0;padding-top:8px;border-top:1px solid #d0ad54}
+.game-inspector-body .nation-overview-visit h3{margin:0;color:#f1d58a;font-size:calc(11px * var(--text-scale, 1));letter-spacing:.12em;text-transform:uppercase;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.game-inspector-body .nation-overview-visit :is(p,small){margin:0;color:#f3ecd6;overflow-wrap:normal;word-break:normal;hyphens:manual}
+.game-inspector-body .nation-overview-visit small{display:block}
+/* #1445 slice 12 end */

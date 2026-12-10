@@ -7,6 +7,15 @@ import { NationCitiesScene } from './nation-cities-scene';
 import styles from './country-scene.module.css';
 
 import { countryWord } from '../lib/ui-v2-rail';
+/** #1445 slice 12. Same visit lines in the stage (flag off) and the Nation panel (flag on). */
+export function NationMapCopy({ preview, currentName, homeName, lead = false, notes = false }: { preview: boolean; currentName?: string | null; homeName?: string | null; lead?: boolean; notes?: boolean }) {
+  return <>
+    {lead && <p>{preview ? 'Sample visit · no citizen changes. ' : ''}Free, instant travel within this nation · home city unchanged.</p>}
+    {lead && <p>Current city: <strong>{currentName ?? 'Not visiting'}</strong> · Home city: <strong>{homeName ?? 'None in this nation'}</strong></p>}
+    {notes && preview ? <small>Presence shows in your own nation</small> : null}
+    {notes && <small>Static lore and illustrative geography · jobs and markets are shared. Presence is opt-in (90-second expiry, refreshed every 15 seconds, may include you).</small>}
+  </>;
+}
 export function CountryScene({ nationId, currentCityId, homeCityId, onTravel, pending = false, presence, travelEnabled = true, preview = false, bleed = false }: {
   nationId: string; currentCityId: string | null; homeCityId: string | null;
   onTravel: (cityId: string) => void; pending?: boolean;
@@ -21,10 +30,11 @@ export function CountryScene({ nationId, currentCityId, homeCityId, onTravel, pe
   const current = currentCityId ? cityForNation(nationId, currentCityId) : undefined;
   const home = homeCityId ? cityForNation(nationId, homeCityId) : undefined;
   const pins = [{x:50,y:32},{x:26,y:76},{x:76,y:76}];
-  return <section className={bleed ? `${styles.country} ${styles.bleed} nation-map-bleed` : styles.country} aria-labelledby="country-scene-title">
+  const fill = nationCities3dEnabled() && bleed;
+  const copy = { preview, currentName: current?.name, homeName: home?.name };
+  return <section className={bleed ? `${styles.country} ${styles.bleed} nation-map-bleed${fill ? ' nation-stage-fill' : ''}` : styles.country} aria-labelledby="country-scene-title">
     <h2 id="country-scene-title">{countryWord()} map</h2>
-    <p>{preview ? 'Sample visit · no citizen changes. ' : ''}Free, instant travel within this nation · home city unchanged.</p>
-    <p>Current city: <strong>{current?.name ?? 'Not visiting'}</strong> · Home city: <strong>{home?.name ?? 'None in this nation'}</strong></p>
+    {fill ? null : NationMapCopy({ ...copy, lead: true })}
     <div className={`${styles.map} nation-cities-map`} aria-label="Illustrative country map">
       {nationCities3dEnabled() && desktopGateEnabled() ? <NationCitiesScene nationId={nationId} cities={cities} selectedId={destination?.id ?? null} onSelect={id => { if (!pending) pickNationCity(id); }} /> : null}
       <svg viewBox="0 0 100 100" aria-hidden="true"><path d="M14 20 38 9 62 15 88 30 83 58 92 77 68 90 45 82 23 89 9 62 18 42Z"/><path className={styles.routes} d="M26 64 50 40 76 64"/></svg>
@@ -42,8 +52,7 @@ export function CountryScene({ nationId, currentCityId, homeCityId, onTravel, pe
       </button>; })}
     </div>
     {pending && <p id="city-travel-pending-reason" role="status">Your travel is being confirmed. Please wait before changing the destination.</p>}
-    {preview ? <small>Presence shows in your own nation</small> : null}
-    <small>Static lore and illustrative geography · jobs and markets are shared. Presence is opt-in (90-second expiry, refreshed every 15 seconds, may include you).</small>
+    {fill ? null : NationMapCopy({ ...copy, notes: true })}
     {destination && <section className={styles.destination} aria-label="Travel destination" aria-live="polite">
       <h3>{destination.name}</h3><p>{destination.description}</p>
       {destination.id === currentCityId ? <p>You are already in this city.</p> : <><p>Travel confirmation: 0 cost · instant arrival · home city unchanged.</p>
