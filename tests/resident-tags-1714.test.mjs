@@ -146,7 +146,8 @@ test('with 12 residents the visible pills do not overlap each other at 100% and 
   let chromium; try { ({ chromium } = await import('playwright')); } catch { return t.skip('playwright is not installed'); }
   let browser; try { browser = await chromium.launch({ args: ['--disable-gpu', '--disable-dev-shm-usage'] }); } catch { return t.skip('headless chromium is not installed'); }
   const [css, concept] = await Promise.all(['app/neighborhood-walk.css', 'app/concept-chrome.css'].map(read));
-  const many = Array.from({ length: 12 }, (_, i) => ({ key: `r${i}`, name: `Resident Number ${i}`, nationId: 'kindle', kind: i % 3 === 0 ? 'ai' : 'human', status: 'idle', you: i === 0 }));
+  const notables = [...Object.values(notableProfiles), ...Object.values(additionalNotableProfiles).flat()];
+  const many = notables.map((profile, i) => person(profile, i % 3 === 2 ? 'ai' : 'human', i === 0));
   const shell = `<!doctype html><html><head><style>*{box-sizing:border-box}html,body{height:100%;margin:0}${css}${concept}</style></head><body><main class="harimu-game game-concept-chrome game-neighborhood-walk game-rail-on" style="position:relative;height:100%;--text-scale:1;--context-height:calc(148px * var(--text-scale));--sidebar-width:30%;--rail-width:calc(78px * var(--text-scale))"><div id="root"></div></main></body></html>`;
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
