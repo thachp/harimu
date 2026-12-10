@@ -35,6 +35,7 @@ import { readReserveBoard, type ReserveBoard } from './spark-supply'; // #431
 import { runKorundRaids } from './korund-underground'; // #295
 import { stabilityStatements, stabilityNations, readPublicStability, isMissingStabilityTable, type PublicStability } from './stability';
 import { readCrownConfidenceAt } from './crown-debasement'; // #1506
+import { crownSanctionConfidenceGates } from './crown-sanction-confidence.ts'; // #1700
 import { readEmbargoStabilityAt } from './embargo-stability'; // #1526
 import { embargoStabilityTermCharging } from './embargo-stability-gate.ts'; // #1689 follow-up
 import { readSanctionStabilityAt } from './sanction-stability.ts'; // #1689
@@ -218,7 +219,7 @@ export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()
         options.religiousHarmony ? readHarmonyScores(db,Number(row.scheduled_at),holidays,festivalStance) : undefined,
         rationStability ? korundRationCutCities(db, epoch, Number(row.scheduled_at)) : undefined,
         rationRecoveryOn ? korundRationRecoveryCities(db, epoch, Number(row.scheduled_at)) : undefined,
-        confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at), { warLoss: flagOn(options.atlasEnv, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_WAR_ENDINGS_ENABLED') }) : undefined,
+        confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at), { warLoss: flagOn(options.atlasEnv, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_WAR_ENDINGS_ENABLED'), sanctions: crownSanctionConfidenceGates(options.atlasEnv) }) : undefined,
         embargoStabilityOn ? readEmbargoStabilityAt(db, Number(row.scheduled_at)) : undefined,
         sanctionStabilityOn ? readSanctionStabilityAt(db, Number(row.scheduled_at), { embargoTermCharging: embargoStabilityOn }) : undefined]);
       return stabilityStatements(db,Number(row.tick),Number(row.scheduled_at),now,{...(harmony?{harmony}:{}),...(rationCuts?{rationCuts}:{}),...(rationRecovery?{rationRecovery}:{}),...(live?{dormantBefore:dormantAt(Number(row.scheduled_at))}:{}),...(options.faithFestivals?{holidayNations:holidayNationsOn(Math.floor(Number(row.scheduled_at)/tickSeconds),tickSeconds)}:{}),...(weariness?{warWeariness:weariness}:{}),...(crownConfidence!=null?{crownConfidence}:{}),...(embargoCounts?{embargo:embargoCounts}:{}),...(sanctionCounts?{sanctions:sanctionCounts}:{})});

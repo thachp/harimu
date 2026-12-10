@@ -281,8 +281,8 @@ test('#1515 mutants of the cap, as-of bound, Aurelle filter, and Stability wirin
     },
     {
       file: 'lib/world-simulation.ts',
-      find: "confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at), { warLoss: flagOn(options.atlasEnv, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_WAR_ENDINGS_ENABLED') }) : undefined",
-      replace: 'confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at)) : undefined',
+      find: "confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at), { warLoss: flagOn(options.atlasEnv, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_WAR_ENDINGS_ENABLED'), sanctions: crownSanctionConfidenceGates(options.atlasEnv) }) : undefined",
+      replace: 'confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at), { sanctions: crownSanctionConfidenceGates(options.atlasEnv) }) : undefined', // #1700: the wiring now also carries the sanctions gates
       pattern: '#1515 Stability uses the same as-of war-loss Confidence',
     },
   ];
