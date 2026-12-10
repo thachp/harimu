@@ -1,5 +1,5 @@
-/** Festival event copy for the six faiths and each nation's canon holidays (issue #209, refile of #113). Content only:
- * not read by any screen yet. Festival names restate harimu-docs religion-faiths §14.1 and each nation page's
+/** Festival event copy for the six faiths and each nation's canon holidays (issue #209, refile of #113). Content only, except that the Kindle Press edition reads the Kindle
+ * entries for its holiday ceremony items (#1668 Founders' Forge Day, #1671 Market Bell). Festival names restate harimu-docs religion-faiths §14.1 and each nation page's
  * Culture > "Holidays & festivals" row without change. Every title-line and description is new wording, so each
  * entry carries `proposal: true` until accepted into the docs. Limits: name ≤ 40, text ≤ 140 characters.
  * Korund faith days stay off this list (§14.6: underground worship is low-key, never surfaced as an event). */
