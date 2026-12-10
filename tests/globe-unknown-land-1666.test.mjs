@@ -77,6 +77,7 @@ describe('#1666 globe unknown land', { concurrency: false }, () => {
     assert.ok(legend !== null);
     assert.equal(view.el.querySelectorAll('.map-unknown-legend').length, 1);
     assert.equal(legend.textContent, UNKNOWN_LAND);
+    assert.equal(legend.querySelector('span').getAttribute('aria-hidden'), 'true');
     await view.close();
   });
 
@@ -91,9 +92,12 @@ describe('#1666 globe unknown land', { concurrency: false }, () => {
       assert.equal(hole.tagName, 'SPAN');
       assert.equal(hole.hidden, true, 'hidden until projectOwnershipCells places it');
       assert.equal(hole.textContent, '', 'the words do not fit in the 14px cell');
-      assert.equal(hole.getAttribute('aria-label'), UNKNOWN_LAND);
+      // #1673: aria-hidden only while the cell is not focusable or interactive (no tabIndex, role, or click handler).
+      assert.equal(hole.getAttribute('aria-hidden'), 'true');
+      assert.equal(hole.getAttribute('aria-label'), null);
       assert.equal(typeof props.onClick, 'undefined');
       assert.equal(hole.onclick, null);
+      assert.equal(props.onKeyDown ?? null, null);
       assert.equal(props.role ?? null, null);
       assert.equal(hole.getAttribute('role'), null);
       assert.equal(props.tabIndex ?? null, null);
@@ -109,26 +113,40 @@ describe('#1666 globe unknown land', { concurrency: false }, () => {
     await view.close();
   });
 
-  test('elementFromPoint on a placed marker hits the globe, not the marker', async t => {
+  test('elementFromPoint on a placed marker hits the globe, not the marker, and misses the legend centre', async t => {
     let browser;
     try { browser = await chromium.launch({ executablePath: '/opt/google/chrome/chrome', args: ['--disable-gpu', '--disable-dev-shm-usage', '--no-sandbox'] }); }
     catch { try { browser = await chromium.launch({ args: ['--disable-gpu', '--disable-dev-shm-usage'] }); } catch { return t.skip('headless chromium is not installed'); } }
     const css = read('app/game-shell.css');
-    const html = `<!doctype html><html style="--text-scale:1"><head><style>${css}</style></head><body><div class="game-viewport" style="position:relative;width:400px;height:300px"><button id="under" type="button" style="position:absolute;left:70px;top:70px;width:60px;height:60px">globe</button><div class="map-unknown" data-width="3" data-height="2"><p class="map-unknown-legend"><span aria-hidden="true" style="background:#d8d4cc"></span>Unknown land</p><span id="marker" data-x="0" data-y="0" aria-label="Unknown land" style="left:90px;top:90px;background:#d8d4cc;pointer-events:none"></span></div></div><script>document.getElementById('under').addEventListener('click', () => { window.__hit = 'under'; });</script></body></html>`;
+    const html = `<!doctype html><html style="--text-scale:1"><head><style>${css}</style></head><body><div class="game-viewport" style="position:relative;width:400px;height:300px"><button id="under" type="button" style="position:absolute;left:70px;top:70px;width:60px;height:60px">globe</button><div class="map-unknown" data-width="3" data-height="2"><p class="map-unknown-legend"><span aria-hidden="true" style="background:#d8d4cc"></span>Unknown land</p><span id="marker" data-x="0" data-y="0" aria-hidden="true" style="left:90px;top:90px;background:#d8d4cc;pointer-events:none"></span></div></div><script>document.getElementById('under').addEventListener('click', () => { window.__hit = 'under'; });</script></body></html>`;
     try {
       const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
       await page.setContent(html, { waitUntil: 'load' });
       const hit = await page.evaluate(() => {
         const marker = document.getElementById('marker');
         const under = document.getElementById('under');
+        const legend = document.querySelector('.map-unknown-legend');
         const box = marker.getBoundingClientRect();
         const x = box.left + box.width / 2, y = box.top + box.height / 2;
         const target = document.elementFromPoint(x, y);
-        return { onUnder: target === under, onMarker: target === marker, id: target && target.id ? target.id : '', tag: target ? target.tagName : '', width: box.width, height: box.height, x, y };
+        const legendBox = legend.getBoundingClientRect();
+        const lx = legendBox.left + legendBox.width / 2, ly = legendBox.top + legendBox.height / 2;
+        const legendTarget = document.elementFromPoint(lx, ly);
+        const onLegend = !!(legendTarget && (legendTarget === legend || legend.contains(legendTarget)));
+        return {
+          onUnder: target === under, onMarker: target === marker, id: target && target.id ? target.id : '', tag: target ? target.tagName : '',
+          width: box.width, height: box.height, x, y,
+          legendWidth: legendBox.width, legendHeight: legendBox.height, lx, ly, onLegend,
+          legendInView: lx >= 0 && ly >= 0 && lx <= window.innerWidth && ly <= window.innerHeight,
+          legendHit: legendTarget ? (legendTarget.id || legendTarget.className || legendTarget.tagName) : '',
+        };
       });
       assert.equal(hit.width, 14); assert.equal(hit.height, 14);
       assert.equal(hit.onMarker, false);
       assert.equal(hit.onUnder, true, JSON.stringify(hit));
+      assert.ok(hit.legendWidth > 0 && hit.legendHeight > 0, JSON.stringify(hit));
+      assert.equal(hit.legendInView, true, JSON.stringify(hit));
+      assert.equal(hit.onLegend, false, JSON.stringify(hit));
       await page.mouse.click(hit.x, hit.y);
       assert.equal(await page.evaluate(() => window.__hit), 'under');
       await page.close();
@@ -179,6 +197,8 @@ describe('#1666 globe unknown land', { concurrency: false }, () => {
     assert.match(css, /\.map-unknown>span\{[^}]*background:#d8d4cc/);
     assert.match(css, /\.map-unknown\{[^}]*pointer-events:none/);
     assert.match(css, /\.map-unknown-legend\{/);
+    // #1673: pointer-events inherits from .map-unknown, so computed style cannot see a missing legend declaration.
+    assert.match(css, /\.map-unknown-legend\{[^}]*pointer-events:none/);
     assert.match(read('app/world-zones.tsx'), /export const unknownLandFill = '#d8d4cc'/);
     assert.match(read('app/world-zones.tsx'), /export const UNKNOWN_LAND = 'Unknown land'/);
     assert.equal(unknownLandFill, '#d8d4cc');
