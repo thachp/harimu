@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { nationFestivalCopy } from '../lib/festival-copy.ts';
+import { kindleElectionClock } from '../lib/kindle-election.ts';
 import { kindleFoundersForgeDayAt, kindleFoundersForgeItem, kindleFoundersForgeNewsItems } from '../lib/kindle-founders-forge-ceremony.ts';
 import { KINDLE_FOUNDERS_FORGE_MS, kindleNextFoundersForgeDayAt } from '../lib/kindle-founders-forge-day.ts';
 import { utcDayStartMs } from '../lib/korund-production-drive.ts';
@@ -29,6 +30,9 @@ const NEXT_MORNING = DAY_START + DAY + 6 * HOUR;
 const MID_CYCLE = F1 + 15 * DAY;
 const TITLE = "Founders' Forge Day";
 const TEXT = "The Republic's anniversary, celebrated with an open-market fair.";
+/** The two Kindle ceremony pushes in lib/national-news.ts, in shipped order (Ballot Night, then Founders' Forge Day). */
+const BALLOT_PUSH = " if(nationId==='kindle'&&options.ballotNight)items.push(...kindleBallotNightNewsItems(options.ballotNight.cycleStartSeconds,now)); // #1645 kindle-ballot-night Press template on the #1117 Ballot Night UTC day";
+const FORGE_PUSH = " if(nationId==='kindle'&&options.foundersForgeDay)items.push(...kindleFoundersForgeNewsItems(now)); // #1663 #209 founders-forge-day festival entry on the #1145 Founders' Forge Day UTC day, after Ballot Night";
 const backends = process.env.HARIMU_MUTANT_BACKENDS ? process.env.HARIMU_MUTANT_BACKENDS.split(',') : ['sqlite', 'postgres'];
 
 test("Founders' Forge Day window is the UTC day of the 1145 instant, at midnight and not the day after", () => {
@@ -170,6 +174,37 @@ test("newsEditionOptions passes foundersForgeDay only when the Founders' Forge f
   assert.deepEqual(forgeItems(await news.readNationalNews(r.db, 'kindle', MORNING, {})), []);
 });
 
+/** QA1 nit on #1668: a UTC day shared by Ballot Night (#1117) and Founders' Forge Day (#1145). Ballot Night = cycle start + 30 d + 72 h
+ *  = cycle start + 33 d, so with a cycle start of 27 real days (2,332,800 s, 1970-01-28 00:00 UTC) the first Ballot Night is
+ *  60 d after the epoch = the second #1145 Founders' Forge Day (F1), both at 00:00 UTC. The edition sorts by occurredAt
+ *  descending, and equal instants keep push order, so the Ballot Night item must come before the Founders' Forge Day item. */
+const SHARED_START = 27 * 86_400;
+const SHARED_AT = F1;
+const ELECTION_FLAG = 'HARIMU_KINDLE_ELECTION_CLOCK_ENABLED';
+const ANCHOR = 'HARIMU_KINDLE_CYCLE_START_AT';
+
+for (const backend of backends) {
+  test(`shared day with Ballot Night: Ballot Night item comes before Founders' Forge Day item (${backend})`, async (t) => {
+    const r = await localRuntime({ backend });
+    t.after(() => r.close());
+    assert.equal(kindleElectionClock(SHARED_START, SHARED_AT - 1).nextBallotNightAt, SHARED_AT, 'fixture: the Ballot Night instant is F1');
+    assert.equal(kindleFoundersForgeDayAt(SHARED_AT), SHARED_AT, "fixture: F1 is a Founders' Forge Day instant");
+    r.setNow(SHARED_AT + 6 * HOUR);
+    r.setFixtureEnv(ELECTION_FLAG, 'true');
+    r.setFixtureEnv(ANCHOR, String(SHARED_START));
+    r.setFixtureEnv(FLAG, 'true');
+    const data = await edition(r, 'kindle');
+    const ids = data.items.map((item) => String(item.id));
+    const ballot = ids.indexOf(`kindle:ballot-night:${SHARED_AT}`);
+    const forge = ids.indexOf(`kindle:founders-forge-day:${SHARED_AT}`);
+    assert.notEqual(ballot, -1, 'Ballot Night item present');
+    assert.notEqual(forge, -1, "Founders' Forge Day item present");
+    assert.equal(data.items[ballot].occurredAt, data.items[forge].occurredAt, 'same instant, so order is push order');
+    assert.equal(ballot < forge, true, `Ballot Night (indexOf ${ballot}) before Founders' Forge Day (indexOf ${forge})`);
+    assert.equal(forge, ballot + 1, 'adjacent: nothing between them');
+  });
+}
+
 test('mutants die: UTC-day window, anchor phantom, finite guard, festival copy, label, Kindle-only edition, flag gate (mutantTree copies only, never lib/)', () => {
   const unit = 'tests/kindle-founders-forge-day-1663.test.mjs';
   const cases = [
@@ -187,6 +222,8 @@ test('mutants die: UTC-day window, anchor phantom, finite guard, festival copy, 
     { file: 'lib/national-news.ts', find: "nationId==='kindle'&&options.foundersForgeDay", replace: "nationId==='kindle'", pattern: 'flag off: Kindle edition is byte-identical' },
     { file: 'lib/national-news.ts', find: "flagOn(raw, 'HARIMU_KINDLE_FOUNDERS_FORGE_DAY_ENABLED') ?", replace: 'true ?', pattern: 'newsEditionOptions passes foundersForgeDay' },
     { file: 'lib/national-news.ts', find: 'kindleFoundersForgeNewsItems(now)', replace: 'kindleFoundersForgeNewsItems(now+172_800_000)', pattern: 'adds one Kindle item on the day only' },
+    // QA1 nit: swap the Ballot Night and Founders' Forge Day pushes.
+    { file: 'lib/national-news.ts', find: `${BALLOT_PUSH}\n${FORGE_PUSH}`, replace: `${FORGE_PUSH}\n${BALLOT_PUSH}`, pattern: 'shared day with Ballot Night' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS;
   process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
