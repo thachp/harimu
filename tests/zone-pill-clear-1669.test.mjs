@@ -60,7 +60,7 @@ async function zonesMarkup(on) {
 
 test('the Zone toggle stays clear of the World preview pill, and 100% text does not scroll', async (t) => {
   const countryCss = await read('app/country-scene.module.css');
-  assert.match(countryCss, /html\[data-harimu-text-scale="125"\].*html\[data-harimu-text-scale="150"\].*\{bottom:calc\(var\(--context-height\) \+ var\(--nation-clock-clear\)\)\}/);
+  assert.match(countryCss, /html\[data-harimu-text-scale="(?:125"\].*html\[data-harimu-text-scale="150|150"\].*html\[data-harimu-text-scale="125)"\].*\{bottom:calc\(var\(--context-height\) \+ var\(--nation-clock-clear\)\)\}/);
   assert.match(await read('app/world-zones.tsx'), /world-zones-open is an unscoped global targeted by country-scene\.module\.css/);
   assert.doesNotMatch(countryCss, /overflow-wrap:\s*anywhere|word-break:\s*break-all/);
   const on = await zonesMarkup(true), off = await zonesMarkup(false);
@@ -87,14 +87,16 @@ test('the Zone toggle stays clear of the World preview pill, and 100% text does 
     if (label.getBoundingClientRect().top < sb.top) stage.scrollTop += label.getBoundingClientRect().top - sb.top;
     box = label.getBoundingClientRect();
     const pb = pill.getBoundingClientRect();
+    const input = label.querySelector('input'), ib = input.getBoundingClientRect();
     const target = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
     const hit = target === label || label.contains(target);
-    const intersects = !(box.right <= pb.left || pb.right <= box.left || box.bottom <= pb.top || pb.bottom <= box.top);
+    const meets = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
     return {
-      scroll: stage.scrollHeight - stage.clientHeight, scrollTop: stage.scrollTop, hit, tag: target ? target.tagName : '', intersects,
+      scroll: stage.scrollHeight - stage.clientHeight, scrollTop: stage.scrollTop, hit, tag: target ? target.tagName : '', intersects: meets(box, pb), inputMeets: meets(ib, pb),
       open: document.querySelector('.zones').classList.contains('world-zones-open'),
       pillH: pb.height, gap: pb.top - box.bottom, stageBottom: Number.parseFloat(getComputedStyle(stage).bottom),
       label: { top: box.top, bottom: box.bottom, left: box.left, right: box.right },
+      input: { top: ib.top, bottom: ib.bottom, left: ib.left, right: ib.right },
       pill: { top: pb.top, bottom: pb.bottom, left: pb.left, right: pb.right },
     };
   };
@@ -107,14 +109,15 @@ test('the Zone toggle stays clear of the World preview pill, and 100% text does 
     t.diagnostic(`100% dock-open scroll ${fit.scroll}`);
     for (const [w, h] of [[1280, 800], [1440, 900]]) {
       await page.setViewportSize({ width: w, height: h });
-      for (const scale of [1, 1.5]) {
+      for (const scale of [1, 1.25, 1.5]) {
         await page.setContent(pageHtml(scale, on, false), { waitUntil: 'load' });
         const laid = await page.evaluate(reach);
         assert.equal(laid.open, true, JSON.stringify({ w, scale }));
         assert.equal(laid.hit, true, JSON.stringify({ w, scale, tag: laid.tag, laid }));
         assert.equal(laid.tag === 'LABEL' || laid.tag === 'INPUT', true, laid.tag);
         assert.equal(laid.intersects, false, JSON.stringify({ w, scale, laid }));
-        t.diagnostic(`${w}x${h} ${scale} scroll ${laid.scroll} top ${laid.scrollTop} pillH ${laid.pillH} gap ${laid.gap} stageBottom ${laid.stageBottom} label ${JSON.stringify(laid.label)} pill ${JSON.stringify(laid.pill)}`);
+        if (w === 1280 && h === 800 && scale === 1) assert.equal(laid.inputMeets, false, `input ${JSON.stringify(laid.input)} pill ${JSON.stringify(laid.pill)}`);
+        t.diagnostic(`${w}x${h} ${scale} scroll ${laid.scroll} top ${laid.scrollTop} pillH ${laid.pillH} gap ${laid.gap} stageBottom ${laid.stageBottom} label ${JSON.stringify(laid.label)} input ${JSON.stringify(laid.input)} pill ${JSON.stringify(laid.pill)}`);
       }
     }
     await page.close();
