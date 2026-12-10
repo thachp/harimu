@@ -51,9 +51,8 @@ const counted = async (r, nation) => {
   try { return { data: await edition(r, nation), seen }; } finally { r.db.prepare = prepare; }
 };
 
-test('GRAY 123 registry: the flag is the last of 123 GRAY entries, after GRAY 122, and the pack stays under the cap', async () => {
+test('GRAY 123 registry: the flag is at index 122, after GRAY 122 (later flags append after it), and the pack stays under the cap', async () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.equal(gray.indexOf(FLAG), gray.length - 1, 'appended at the tip');
   assert.equal(gray.indexOf(FLAG), 122, 'GRAY 123 is zero-based index 122');
   assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED'), 'after #1662 (GRAY 122)');
   assert.equal(gray.indexOf(FLAG), gray.lastIndexOf(FLAG), 'listed once');
