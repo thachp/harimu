@@ -1,7 +1,8 @@
 /** #1677: explicit docs §7.5 order for Aurelle ceremony items that share one instant: Coronation Day, then Hearth Night, then Charter Fair.
  *  Before this the order came only from push order in lib/national-news.ts plus a stable sort (#1637 / #1654 / #1660).
  *  Only these three ceremony items are reordered, and only among themselves inside a run of equal `occurredAt`.
- *  Every other item keeps its slot, so all other edition ordering is unchanged. Pure, no flag, no migration. */
+ *  Every other item keeps its slot, so all other edition ordering is unchanged. Pure, no flag, no migration.
+ *  #1682: lib/national-news.ts applies this helper for every nation. Outside Aurelle it is a no-op, because only Aurelle items carry the three ceremony id prefixes. */
 export const AURELLE_CEREMONY_ID_PREFIXES = ['aurelle:coronation-day:', 'aurelle:hearth-night:', 'aurelle:charter-fair:'] as const;
 
 function ceremonyRank(id: string): number {
