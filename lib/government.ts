@@ -128,8 +128,10 @@ export type GovernmentSnapshot = {
   presidentialTerms?: { incumbentId: string; incumbentName: string; terms: number; maxConsecutiveTerms: 2; mustSitOut: boolean; line: string; proposal: true };
   /** #1639 Kindle: the docs' §9.1 election-cycle phase today. Present only while HARIMU_KINDLE_CYCLE_PHASE_ENABLED is on and the cycle start is set and reached. `line` is the proposal wording. */
   cyclePhase?: { phase: string; name: string; cycleDay: number; cycleDays: number; startedAt: number; nextPhase: string; nextPhaseAt: number; line: string; proposal: true };
-  /** #1662 Kindle: the next mid-term Assembly election open (the existing nextAssemblyOpen), in UTC ms. Present only while HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED and HARIMU_KINDLE_ASSEMBLY_ENABLED are on and a next date exists. Display only. */
+  /** #1662 Kindle-only (any other nation has no key): the next mid-term Assembly election open (the existing nextAssemblyOpen), in UTC ms. Present only while HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED and HARIMU_KINDLE_ASSEMBLY_ENABLED are on and a next date exists. Display only. */
   assemblyDeadline?: { nextAt: number };
+  /** #1678 Kindle-only: the next presidential vote open strictly after now (the following cycle's open while the 72-hour window runs), in UTC ms. Present only while HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED is on and the cycle start is set. Display only. */
+  presidentialDeadline?: { nextAt: number };
   policyLedger?: { id: string; publishedAt: number; office: string; title: string; brief: string }[];
   /** #1117 Kindle: presidential term end and the next Ballot Night. Present only while HARIMU_KINDLE_ELECTION_CLOCK_ENABLED is on and the cycle start is set. */
   electionClock?: KindleElectionClock;

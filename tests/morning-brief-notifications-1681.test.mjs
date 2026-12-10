@@ -19,10 +19,12 @@ const petition = (id, createdAt, extra = {}) => ({ id, title: `Petition ${id}`, 
 const open = { id: 'kindle-presidential-1', status: 'open', privacyReady: true, voted: false };
 const now = new Date(2026, 11, 10, 8, 0).getTime();
 
-test('GRAY 125 registry: the flag is after GRAY 123 in pack 2, listed once, preview true and production false', () => {
+test('GRAY 125 registry: the flag is at index 124, after GRAY 124 in pack 2, listed once, preview true and production false', () => {
   assert.equal(BRIEF_NOTIFICATIONS_FLAG, FLAG);
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED'), 'after #1674 (GRAY 123)');
+  assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED'), 'after #1678 (GRAY 124)');
+  assert.equal(gray.indexOf(FLAG), 124, 'GRAY 125 is zero-based index 124');
   assert.ok(gray.indexOf(FLAG) >= 90, 'pack 2 side of GRAY_PACK_SPLIT');
   assert.equal(gray.indexOf(FLAG), gray.lastIndexOf(FLAG));
   const preview = read('wrangler.jsonc'), prod = read('wrangler.prod.jsonc');
