@@ -143,7 +143,7 @@ test('brief: the snapshot list is used as is, capped at 3, and falls back to the
  *  which the rendered test below imports and calls directly. A source pin only checks that the page calls it once, with the snapshot's briefPetitions. */
 test('page keeps the snapshot field: hydrate stores briefPetitions and the brief input reads it', () => {
   const page = read('app/page.tsx');
-  assert.notEqual(page.indexOf("if ('briefPetitions' in snapshot) setBriefPetitions(snapshot.briefPetitions ?? null); // #1694"), -1);
+  assert.notEqual(page.indexOf("if ('briefPetitions' in snapshot) setBriefPetitions(filterSignedBriefPetitions(snapshot.briefPetitions ?? null, signedBriefPetitionIds.current)); // #1694, #1710"), -1);
   assert.notEqual(page.indexOf('const [briefPetitions, setBriefPetitions] = useState<{ id: string; title: string }[] | null>(null); // #1694'), -1);
 });
 
