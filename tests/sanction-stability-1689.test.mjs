@@ -189,7 +189,7 @@ for (const backend of backends) {
     const sameDirection = await localRuntime({ backend });
     const boundary = await localRuntime({ backend });
     try {
-      setFlags(r); setFlags(sameDirection); setFlags(boundary);
+      for (const x of [r, sameDirection, boundary]) setFlags(x, { embargo: true });
       await runTick(r, async ({ epoch }) => {
         await insertSanction(r, { id: 'k-vs-o', actor: 'kindle', target: 'korund', at: epoch + 1 });
         await insertEmbargo(r, { id: 'o-vs-k', actor: 'korund', target: 'kindle', at: epoch + 1 });
@@ -302,6 +302,63 @@ for (const backend of backends) {
       }
     } finally { await r.close(); }
   });
+
+  test(`#1689 follow-up: an in-force embargo row while the embargo term is not charging (HARIMU_EMBARGO_ENABLED off) leaves the sanction at its full value (${backend})`, async () => {
+    const r = await localRuntime({ backend });
+    try {
+      setFlags(r, { embargo: false });
+      const { world } = await runTick(r, async ({ epoch }) => {
+        await insertSanction(r, { id: 'k-vs-o', actor: 'kindle', target: 'korund', at: epoch + 1 });
+        await insertEmbargo(r, { id: 'o-vs-k', actor: 'korund', target: 'kindle', at: epoch + 1 });
+      });
+      assert.equal(world.status, 200);
+      const korund = await nationRow(r, 'korund');
+      const kindle = await nationRow(r, 'kindle');
+      assert.equal(embargoTerm(korund), undefined, 'the #1526 embargo term is not charging');
+      assert.equal(embargoTerm(kindle), undefined);
+      assert.equal(korund.inputs.sanctionsAgainstUs, 1);
+      assert.deepEqual(sanctionTerm(korund), { input: 'sanctions', points: -2, detail: 'Targeted sanctions: −2' }, 'target: full −2');
+      assert.equal(kindle.inputs.sanctionsWeImpose, 1);
+      assert.deepEqual(sanctionTerm(kindle), { input: 'sanctions', points: -1, detail: 'Lost exports (our sanctions): −1' }, 'sanctioner: full −1');
+    } finally { await r.close(); }
+  });
+
+  // [ARC 7583478514 on #1689] For a pair that has both an in-force targeted sanction and an in-force embargo, across every combination of the three flags,
+  // the pair is never charged by neither term; and the sanction counts 0 only when the embargo term charges.
+  const combos = [];
+  for (const sanctions of [false, true]) for (const stability of [false, true]) for (const embargo of [false, true]) combos.push({ sanctions, stability, embargo });
+  for (const flags of combos) {
+    const label = `TARGETED=${flags.sanctions ? 'on' : 'off'}, EMBARGO_STABILITY=${flags.stability ? 'on' : 'off'}, EMBARGO=${flags.embargo ? 'on' : 'off'}`;
+    test(`#1689 follow-up: never charged by neither — in-force sanction plus in-force embargo on Kindle–Korund (${label}) (${backend})`, async () => {
+      const r = await localRuntime({ backend });
+      try {
+        setFlags(r, flags);
+        await runTick(r, async ({ epoch }) => {
+          await insertSanction(r, { id: 'k-vs-o', actor: 'kindle', target: 'korund', at: epoch + 1 });
+          await insertEmbargo(r, { id: 'o-vs-k', actor: 'korund', target: 'kindle', at: epoch + 1 });
+        });
+        const korund = await nationRow(r, 'korund');
+        const kindle = await nationRow(r, 'kindle');
+        const { embargoStabilityTermCharging } = await import('../lib/embargo-stability-gate.ts');
+        // Expected gates stated from ARC's rulings, not from the predicate; the last line checks the predicate agrees with them.
+        const embargoTermOn = flags.stability && flags.embargo;
+        const sanctionTermOn = flags.sanctions && flags.stability;
+        assert.equal(embargoStabilityTermCharging({ HARIMU_EMBARGO_STABILITY_ENABLED: flags.stability ? 'true' : undefined, HARIMU_EMBARGO_ENABLED: flags.embargo ? 'true' : undefined }), embargoTermOn);
+        const ks = sanctionTerm(korund)?.points ?? 0, ke = embargoTerm(korund)?.points ?? 0;
+        const ss = sanctionTerm(kindle)?.points ?? 0, se = embargoTerm(kindle)?.points ?? 0;
+        assert.equal(ke, embargoTermOn ? -1 : 0, 'Korund imposed the embargo: −1 under the embargo term\'s two gates');
+        assert.equal(se, embargoTermOn ? -4 : 0, 'Kindle is the embargo target: −4 under the embargo term\'s two gates');
+        if (sanctionTermOn) {
+          assert.ok(ks + ke < 0, `Korund (target) must be charged by one term: sanctions ${ks}, embargo ${ke}`);
+          assert.ok(ss + se < 0, `Kindle (sanctioner) must be charged by one term: sanctions ${ss}, embargo ${se}`);
+          assert.equal(ks, embargoTermOn ? 0 : -2, 'the sanction counts 0 only when the embargo term charges');
+          assert.equal(ss, embargoTermOn ? 0 : -1, 'the sanction counts 0 only when the embargo term charges');
+        } else {
+          assert.equal(ks, 0); assert.equal(ss, 0);
+        }
+      } finally { await r.close(); }
+    });
+  }
 }
 
 test('#1689 a missing goods_sanctions table adds no term and does not throw; a missing embargoes table covers no pair (sqlite)', async () => {
@@ -316,7 +373,7 @@ test('#1689 a missing goods_sanctions table adds no term and does not throw; a m
     assert.equal(sanctionTerm(korund), undefined);
     assert.equal(korund.inputs.sanctionsAgainstUs, undefined);
 
-    setFlags(missingEmbargoes);
+    setFlags(missingEmbargoes, { embargo: true });
     await missingEmbargoes.db.prepare('DROP TABLE embargoes').run();
     const { world: second } = await runTick(missingEmbargoes, ({ epoch }) => insertSanction(missingEmbargoes, { id: 'k-vs-o', actor: 'kindle', target: 'korund', at: epoch + 1 }));
     assert.equal(second.status, 200);
@@ -341,7 +398,17 @@ test('#1689 readSanctionStabilityAt returns null on a missing goods_sanctions re
     const embargoMissing = await readSanctionStabilityAt(fake(Object.assign(new Error('relation "embargoes" does not exist'), { code: '42P01' }), 'embargoes'), 1_000);
     assert.deepEqual(embargoMissing.kindle, { sanctionsAgainstUs: 0, sanctionsWeImpose: 0 });
     await assert.rejects(readSanctionStabilityAt(fake(new Error('boom'), 'goods_sanctions'), 1_000), /boom/);
+    await assert.rejects(readSanctionStabilityAt(fake(new Error('boom'), 'embargoes'), 1_000, { embargoTermCharging: true }), /boom/);
   } finally { await r.close(); }
+});
+
+test('#1689 shared predicate: embargoStabilityTermCharging is on only while both HARIMU_EMBARGO_STABILITY_ENABLED and HARIMU_EMBARGO_ENABLED are on', async () => {
+  const { embargoStabilityTermCharging } = await import('../lib/embargo-stability-gate.ts');
+  assert.equal(embargoStabilityTermCharging({ HARIMU_EMBARGO_STABILITY_ENABLED: 'true', HARIMU_EMBARGO_ENABLED: 'true' }), true);
+  assert.equal(embargoStabilityTermCharging({ HARIMU_EMBARGO_STABILITY_ENABLED: 'true' }), false);
+  assert.equal(embargoStabilityTermCharging({ HARIMU_EMBARGO_ENABLED: 'true' }), false);
+  assert.equal(embargoStabilityTermCharging({}), false);
+  assert.equal(embargoStabilityTermCharging(undefined), false);
 });
 
 test('#1689 mutants of the target, sanctioner, cap, embargo overlap, as-of bounds and either flag gate are caught in a scratch tree', () => {
@@ -358,7 +425,15 @@ test('#1689 mutants of the target, sanctioner, cap, embargo overlap, as-of bound
     { file: 'lib/sanction-stability.ts', find: "FROM embargoes WHERE imposed_at<=? AND (lifted_at IS NULL OR lifted_at>?)';", replace: "FROM embargoes WHERE imposed_at<=? AND (lifted_at IS NULL OR lifted_at>=?)';", pattern: '#1689 an in-force embargo on the same pair' },
     { file: 'lib/world-simulation.ts', find: gate, replace: "const sanctionStabilityOn = flagOn(options.atlasEnv, 'HARIMU_EMBARGO_STABILITY_ENABLED');", pattern: '#1689 flag off, only HARIMU_EMBARGO_STABILITY_ENABLED on' },
     { file: 'lib/world-simulation.ts', find: gate, replace: "const sanctionStabilityOn = flagOn(options.atlasEnv, 'HARIMU_TARGETED_SANCTIONS_ENABLED');", pattern: '#1689 flag off, only HARIMU_TARGETED_SANCTIONS_ENABLED on' },
-    { file: 'lib/world-simulation.ts', find: 'sanctionStabilityOn ? readSanctionStabilityAt(db, Number(row.scheduled_at)) : undefined', replace: 'undefined', pattern: '#1689 flags on: a targeted sanction' },
+    { file: 'lib/world-simulation.ts', find: 'sanctionStabilityOn ? readSanctionStabilityAt(db, Number(row.scheduled_at), { embargoTermCharging: embargoStabilityOn }) : undefined', replace: 'undefined', pattern: '#1689 flags on: a targeted sanction' },
+    // ARC 7583478514 on #1689: the shared predicate decides the overlap.
+    { file: 'lib/world-simulation.ts', find: '{ embargoTermCharging: embargoStabilityOn }', replace: '{ embargoTermCharging: true }', pattern: '#1689 follow-up: an in-force embargo row while the embargo term is not charging' },
+    { file: 'lib/world-simulation.ts', find: '{ embargoTermCharging: embargoStabilityOn }', replace: '{}', pattern: '#1689 an in-force embargo on the same pair' },
+    { file: 'lib/world-simulation.ts', find: '{ embargoTermCharging: embargoStabilityOn }', replace: '{ embargoTermCharging: !embargoStabilityOn }', pattern: '#1689 follow-up: never charged by neither' },
+    { file: 'lib/sanction-stability.ts', find: 'options.embargoTermCharging === true ? readEmbargoPairs(db, at) : Promise.resolve([] as PairRow[])', replace: 'readEmbargoPairs(db, at)', pattern: '#1689 follow-up: an in-force embargo row while the embargo term is not charging' },
+    { file: 'lib/sanction-stability.ts', find: 'options.embargoTermCharging === true ? readEmbargoPairs(db, at) : Promise.resolve([] as PairRow[])', replace: 'Promise.resolve([] as PairRow[])', pattern: '#1689 an in-force embargo on the same pair' },
+    { file: 'lib/embargo-stability-gate.ts', find: "flagOn(env, 'HARIMU_EMBARGO_STABILITY_ENABLED') && flagOn(env, 'HARIMU_EMBARGO_ENABLED')", replace: "flagOn(env, 'HARIMU_EMBARGO_STABILITY_ENABLED')", pattern: '#1689 follow-up: an in-force embargo row while the embargo term is not charging' },
+    { file: 'lib/embargo-stability-gate.ts', find: "flagOn(env, 'HARIMU_EMBARGO_STABILITY_ENABLED') && flagOn(env, 'HARIMU_EMBARGO_ENABLED')", replace: "false", pattern: '#1689 an in-force embargo on the same pair' },
   ];
   const tree = mutantTree();
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';

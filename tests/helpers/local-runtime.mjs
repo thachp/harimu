@@ -181,6 +181,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/labor-bureau-rules.ts','lib/labor-bureau-text.ts','lib/labor-bureau-copy.ts','lib/labor-bureau.ts','lib/korund-wallet.ts','lib/gray-market.ts','lib/gray-seizure.ts','lib/gray-market-rules.ts','lib/korund-medals-rules.ts','lib/korund-standing-rules.ts','lib/market-fee.ts','lib/wallet-street-rate.ts','lib/gray-market-text.ts','lib/gray-market-copy.ts','lib/nation-work.ts','lib/confluence-price-band.ts','lib/diplomacy.ts','lib/diplomacy-rules.ts','lib/diplomacy-copy.ts','lib/game-time.ts', // #308
     'lib/embargo.ts','lib/embargo-rules.ts','lib/embargo-copy.ts','lib/embargo-stability.ts','lib/embargo-stability-rules.ts','lib/goods-sanction-rules.ts','lib/goods-sanctions.ts', // #363, #601
     'lib/sanction-stability.ts','lib/sanction-stability-rules.ts', // #1689
+    'lib/embargo-stability-gate.ts', // #1689 follow-up
     'lib/border-incidents.ts', // #1527
     'lib/account-export.ts','app/api/account/export/route.ts', // #1538
     'lib/crown-debasement.ts','lib/crown-debasement-rules.ts','lib/press-templates.ts', // #362

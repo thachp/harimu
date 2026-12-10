@@ -36,6 +36,7 @@ import { runKorundRaids } from './korund-underground'; // #295
 import { stabilityStatements, stabilityNations, readPublicStability, isMissingStabilityTable, type PublicStability } from './stability';
 import { readCrownConfidenceAt } from './crown-debasement'; // #1506
 import { readEmbargoStabilityAt } from './embargo-stability'; // #1526
+import { embargoStabilityTermCharging } from './embargo-stability-gate.ts'; // #1689 follow-up
 import { readSanctionStabilityAt } from './sanction-stability.ts'; // #1689
 import { korundRationCutCities, korundRationRecoveryCities, korundRationStabilityEnabled, korundStabilityRecoveryEnabled } from './korund-coupons'; // #967, #983
 import { nextDividendDayAt } from './veldwood-wallet-dividend.ts'; // #1063
@@ -210,7 +211,7 @@ export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()
       // #1506: Currency Confidence as of the tick's scheduled_at, only while both flags are on (flag off: no read, inputs unchanged).
       const confidenceOn = flagOn(options.atlasEnv, 'HARIMU_CROWN_CONFIDENCE_STABILITY_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_CROWN_DEBASEMENT_ENABLED');
       // #1526: in-force embargo counts as of the tick's scheduled_at, only while both flags are on (flag off: no read, inputs unchanged).
-      const embargoStabilityOn = flagOn(options.atlasEnv, 'HARIMU_EMBARGO_STABILITY_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_EMBARGO_ENABLED');
+      const embargoStabilityOn = embargoStabilityTermCharging(options.atlasEnv); // shared #1526 gate (ARC 7583478514 on #1689)
       // #1689: in-force targeted goods sanction counts as of the tick's scheduled_at, only while both flags are on (either off: no read, inputs unchanged).
       const sanctionStabilityOn = flagOn(options.atlasEnv, 'HARIMU_TARGETED_SANCTIONS_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_EMBARGO_STABILITY_ENABLED');
       const [weariness, harmony, rationCuts, rationRecovery, crownConfidence, embargoCounts, sanctionCounts] = await Promise.all([options.warWeariness ? readWarWeariness(db,Number(row.scheduled_at),{ losses: options.warWearinessLosses }) : undefined,
@@ -219,7 +220,7 @@ export async function advanceWorld(db: GameDatabase, now = Math.floor(Date.now()
         rationRecoveryOn ? korundRationRecoveryCities(db, epoch, Number(row.scheduled_at)) : undefined,
         confidenceOn ? readCrownConfidenceAt(db, Number(row.scheduled_at), { warLoss: flagOn(options.atlasEnv, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(options.atlasEnv, 'HARIMU_WAR_ENDINGS_ENABLED') }) : undefined,
         embargoStabilityOn ? readEmbargoStabilityAt(db, Number(row.scheduled_at)) : undefined,
-        sanctionStabilityOn ? readSanctionStabilityAt(db, Number(row.scheduled_at)) : undefined]);
+        sanctionStabilityOn ? readSanctionStabilityAt(db, Number(row.scheduled_at), { embargoTermCharging: embargoStabilityOn }) : undefined]);
       return stabilityStatements(db,Number(row.tick),Number(row.scheduled_at),now,{...(harmony?{harmony}:{}),...(rationCuts?{rationCuts}:{}),...(rationRecovery?{rationRecovery}:{}),...(live?{dormantBefore:dormantAt(Number(row.scheduled_at))}:{}),...(options.faithFestivals?{holidayNations:holidayNationsOn(Math.floor(Number(row.scheduled_at)/tickSeconds),tickSeconds)}:{}),...(weariness?{warWeariness:weariness}:{}),...(crownConfidence!=null?{crownConfidence}:{}),...(embargoCounts?{embargo:embargoCounts}:{}),...(sanctionCounts?{sanctions:sanctionCounts}:{})});
     });
     if (statements.length) await db.batch(statements.flat());
