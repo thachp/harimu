@@ -55,9 +55,9 @@ test('pure: the wrapper adds one key for Kindle with the flag on and reads once;
   assert.equal(lib.kindlePledgeTrackerEnabled({ HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true' }) }), true, 'read out of the second GRAY binding');
 });
 
-test('flag: GRAY 126 at index 124 after #1678 (GRAY 124), in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
+test('flag: GRAY 126 at index 125 after #1686 (GRAY 125, index 124), in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
   const reg = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.equal(reg.indexOf(FLAG), reg.lastIndexOf(FLAG)); assert.ok(reg.indexOf(FLAG) > reg.indexOf('HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED')); assert.equal(reg.indexOf(FLAG), 124, 'zero-based index; #1686 (GRAY 125) takes index 124 if it lands first and this moves to 125, by indexOf');
+  assert.equal(reg.indexOf(FLAG), reg.lastIndexOf(FLAG)); assert.ok(reg.indexOf(FLAG) > reg.indexOf('HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED')); assert.equal(reg.indexOf(FLAG), 125, 'zero-based dense index; #1686 (GRAY 125) is at index 124, this is at the tip');
   assert.ok(FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK_2.includes(FLAG)); assert.ok(!FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK.includes(FLAG));
   for (const [file, want] of [['wrangler.jsonc', 'true'], ['wrangler.prod.jsonc', 'false']]) {
     const text = readFileSync(file, 'utf8'), i = text.indexOf('"HARIMU_GRAY_PACK_2"');
