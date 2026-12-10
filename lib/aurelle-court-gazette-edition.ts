@@ -9,6 +9,7 @@ type GazetteRow = { id: number | string; headline: string; detail: string; occur
 
 /** The newest stored Court Gazette rows as edition items. A row whose time does not parse is skipped, so no item carries a non-finite instant. */
 export async function aurelleCourtGazetteNewsItems(db: GameDatabase) {
+  // The writers store occurred_at as ISO text only, which is why the LIMIT is applied before the parse below.
   const rows = await db.prepare("SELECT id, headline, detail, occurred_at FROM world_events WHERE kind = 'court-gazette' ORDER BY occurred_at DESC, id DESC LIMIT ?")
     .bind(AURELLE_COURT_GAZETTE_EDITION_LIMIT).all<GazetteRow>();
   return rows.results.flatMap((row) => {
