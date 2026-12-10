@@ -120,10 +120,10 @@ test('#1578 empty or malformed var: no behavior change and no auth call', async 
   assert.equal(refusal.reason, 'account_suspended');
 });
 
-test('#1578 wiring: the gate runs in worker/entry.ts before vinext.fetch and after the auth and World ID branches; lib/auth.ts and production config are untouched', () => {
+test('#1578 wiring: the gate runs in worker/entry.ts before vinext.fetch and after the auth branch; lib/auth.ts and production config are untouched', () => {
   const entry = readFileSync('worker/entry.ts', 'utf8');
-  const gate = entry.indexOf('accountSuspensionGate(request'), vinext = entry.indexOf('return vinext.fetch'), worldId = entry.indexOf('isWorldIdPath(url.pathname)');
-  assert.ok(worldId > 0 && gate > worldId && vinext > gate, 'order: world-id branch, then the gate, then vinext');
+  const gate = entry.indexOf('accountSuspensionGate(request'), vinext = entry.indexOf('return vinext.fetch'), betterAuth = entry.indexOf('isBetterAuthPath(url.pathname)');
+  assert.ok(betterAuth > 0 && gate > betterAuth && vinext > gate, 'order: Better Auth branch, then the gate, then vinext'); // #469: the World ID branch was removed
   assert.match(entry, /HARIMU_ACCOUNT_SUSPENSION\?: string/);
   assert.match(entry, /accountSuspensionGate\(request, \(env as unknown as \{ HARIMU_ACCOUNT_SUSPENSION\?: string \}\)\.HARIMU_ACCOUNT_SUSPENSION, /, 'the property read is the var name (a typo would silently disable suspension)');
   assert.equal([...entry.matchAll(/HARIMU_ACCOUNT_SUSPENSION\w*/g)].every(m => m[0] === 'HARIMU_ACCOUNT_SUSPENSION'), true);
