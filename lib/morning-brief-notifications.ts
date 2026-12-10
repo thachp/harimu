@@ -40,3 +40,8 @@ export const briefPetitionsSql = `SELECT p.id, p.title FROM civic_petitions p
 export async function readBriefPetitions(db: GameDatabase, userId: string, now: number): Promise<{ id: string; title: string }[]> {
   return (await db.prepare(briefPetitionsSql).bind(now, userId, briefPetitionCap).all<{ id: string; title: string }>()).results.map((p) => ({ id: p.id, title: p.title }));
 }
+
+/** #1698 (ARC A2): after a successful sign, drop that petition from the brief's own list. Local only: no refetch, and no lookup in the panel's newest-50 list. Null stays null. */
+export function dropSignedBriefPetition<T extends { id: string }>(list: readonly T[] | null, petitionId: string): T[] | null {
+  return list === null ? null : list.filter((p) => p.id !== petitionId);
+}
