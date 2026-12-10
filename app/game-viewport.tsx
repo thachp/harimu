@@ -12,6 +12,7 @@ import { nationSymbolElement } from './nation-symbol';
 import { dressCityPill } from './city-pill';
 import { uiV2CityEnabled } from '../lib/ui-v2-city';
 import { MapOverlaysControl } from './map-overlays';
+import { GlobeUnknownLand } from './globe-unknown-land';
 import { nationPlaces, projectOwnershipCells, WORLD_GRID } from '../lib/globe-mapping';
 import { mapFitRules, nationOpenings } from '../lib/nation-openings';
 import { globeLight, globeRimEnabled } from '../lib/globe-rim';
@@ -216,7 +217,7 @@ export function GameViewport({ mode, nationId, visitor = false, cityName, market
         labels.forEach(({ button }) => { if (button.hidden || !button.offsetWidth) return; const bw = button.offsetWidth, bh = button.offsetHeight; // translate(-50%,-100%): left is the centre, top is the bottom edge
           button.style.left = `${Math.min(Math.max(parseFloat(button.style.left), bw / 2), Math.max(bw / 2, w - bw / 2))}px`; button.style.top = `${Math.min(Math.max(parseFloat(button.style.top), bh), h)}px`; });
       }
-      const layers = mode === 'world' ? container.closest('.game-viewport')?.querySelectorAll<HTMLElement>('.map-ownership, .map-resources') ?? [] : []; // #82: Ownership and Resources cells ride the globe squares
+      const layers = mode === 'world' ? container.closest('.game-viewport')?.querySelectorAll<HTMLElement>('.map-ownership, .map-resources, .map-unknown') ?? [] : []; // #82 Ownership and Resources; #1666 Unknown land. Same projectOwnershipCells placement.
       for (const owned of layers) { const spans = [...owned.querySelectorAll<HTMLElement>('span[data-x]')];
         projectOwnershipCells({ width: Number(owned.dataset.width), height: Number(owned.dataset.height) }, spans.map(s => [Number(s.dataset.x), Number(s.dataset.y)]), world.group, camera, { w, h }, new THREE.Vector3(), facing)
           .forEach((spot, i) => { spans[i].hidden = spot.hidden; spans[i].style.left = `${spot.left}px`; spans[i].style.top = `${spot.top}px`; }); }
@@ -341,6 +342,7 @@ export function GameViewport({ mode, nationId, visitor = false, cityName, market
         if (key === 'Enter' && mode === 'city') callback.current(locationSelection(selectedLocation || 'square', nationId, visitor));
       }} />
     {fallback && <p className="viewport-fallback">3D unavailable. Use the bottom strip to continue.</p>}
+    {mode === 'world' ? <GlobeUnknownLand /> : null}
     <div className="viewport-controls" aria-label="Camera controls">
       <MapOverlaysControl enabled={overlays} lowGraphics={graphics === 'low'} mapLayer={mode === 'world'} armies={armyMap} />
       <button type="button" onClick={() => controls.current?.zoom(.15)} aria-label="Zoom in">+</button>

@@ -212,7 +212,7 @@ test('anchoring rule: square (x, y) maps to latitude/longitude equirectangularly
 test('GameViewport places the cells from its draw loop in world mode only, and the city view hides the layer', async () => {
   const vp = await readFile(new URL('../app/game-viewport.tsx', import.meta.url), 'utf8');
   const draw = vp.slice(vp.indexOf('const draw = () => {'), vp.indexOf('renderer.render(scene, camera);'));
-  assert.match(draw, /const layers = mode === 'world' \? container\.closest\('\.game-viewport'\)\?\.querySelectorAll<HTMLElement>\('\.map-ownership, \.map-resources'\) \?\? \[\] : \[\];/);
+  assert.match(draw, /const layers = mode === 'world' \? container\.closest\('\.game-viewport'\)\?\.querySelectorAll<HTMLElement>\('\.map-ownership, \.map-resources, \.map-unknown'\) \?\? \[\] : \[\];/);
   assert.match(draw, /projectOwnershipCells\([^;]*world\.group, camera, \{ w, h \}/);
   assert.match(vp, /new MutationObserver\(render\)/, 'a layer that mounts later is placed');
   window.sessionStorage.setItem('harimu.mapOverlays', JSON.stringify(['ownership'])); const calls = spyFetch();
