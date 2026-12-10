@@ -39,7 +39,7 @@ test('flag parsing: only "true" turns the legend on', () => {
 
 test('flag on: four zones with their §6.1 line, plus capital and outpost keys', () => {
   const html = render(true);
-  for (const z of labels.zoneOrder) { assert.ok(html.includes(esc(labels.zoneLabels[z]))); assert.ok(html.includes(esc(landCopy.zoneTooltips[z].text)), z); }
+  for (const z of labels.listedZoneOrder(false)) { assert.ok(html.includes(esc(labels.zoneLabels[z]))); assert.ok(html.includes(esc(landCopy.zoneTooltips[z].text)), z); }
   assert.ok(html.includes(esc("Heartland: a nation's core. It can never be captured.")));
   assert.match(html, /★<\/b><strong>Capital<\/strong>/);
   assert.match(html, /▲<\/b><strong>Border outpost<\/strong>/);
@@ -63,6 +63,17 @@ test('flag off: the #66 legend, names only, no keys', () => {
   assert.equal((html.match(/<li>/g) || []).length, 4);
   assert.ok(!html.includes('Capital') && !html.includes('never be captured') && !html.includes('legendExplained'));
   assert.ok(html.startsWith('<ul class="legend" aria-label="Zone legend">'));
+});
+
+test('sea lanes flag on: the legend lists Sea lanes; off, it stays four zones', () => {
+  const { ZoneLegend: Legend } = mod.exports;
+  const on = renderToStaticMarkup(React.createElement(Legend, { explained: true, seaLanes: true }));
+  assert.ok(on.includes('Sea lanes'));
+  assert.ok(on.includes(esc(landCopy.zoneTooltips.sea_lanes.text)));
+  assert.equal((on.match(/<li>/g) || []).length, 7);
+  const off = render(true);
+  assert.equal(off.includes('Sea lanes'), false);
+  assert.equal((off.match(/<li>/g) || []).length, 6);
 });
 
 test('preview on, production off', async () => {
