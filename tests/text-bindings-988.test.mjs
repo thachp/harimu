@@ -67,7 +67,8 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.ok(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED') > FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_CYCLE_PHASE_ENABLED')); // #1644 is GRAY 120, appended at the tip after #1639 (GRAY 119) in HARIMU_GRAY_PACK_2. indexOf only.
   assert.ok(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED') > FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED')); // #1655 is GRAY 121, appended at the tip after #1644 (GRAY 120) in HARIMU_GRAY_PACK_2. indexOf only.
   assert.ok(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED') > FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED')); // #1662 is GRAY 122, appended at the tip after #1655 (GRAY 121) in HARIMU_GRAY_PACK_2. indexOf only.
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.length, 122);
+  assert.ok(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED') > FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED')); // #1678 is GRAY 124, appended at the tip after #1662 (GRAY 122). indexOf only. #1676 (GRAY 123) is not on dev yet, so the real length is 123 here.
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.length, 123);
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-1), 'HARIMU_WAR_EVACUATION_ENABLED'); // #1324 entry 10, after national service. Pack length is not pinned.
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-2), 'HARIMU_VARKAND_NATIONAL_SERVICE_ENABLED'); // #1095 stays entry 9
   assert.equal(FLAG_PACKS.HARIMU_CITY_PACK.length, 13); // #1034 sea lanes and #1028 capture history stay inside the pack. #1285 festival host note is last
@@ -625,7 +626,8 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(grayPackOf(preview.vars).HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED, 'true'); // #1644
   assert.equal(grayPackOf(preview.vars).HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED, 'true'); // #1655
   assert.equal(grayPackOf(preview.vars).HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED, 'true'); // #1662
-  assert.equal(Object.keys(grayPackOf(preview.vars)).length, 122);
+  assert.equal(grayPackOf(preview.vars).HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED, 'true'); // #1678
+  assert.equal(Object.keys(grayPackOf(preview.vars)).length, 123);
   assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_SPARK_CONFIDENCE_ENABLED'), 111);
   assert.equal(grayPackOf(prod.vars).HARIMU_SPARK_CONFIDENCE_ENABLED, 'false');
   assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_CATCH_UP_ENABLED'), 112);
@@ -641,7 +643,8 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(grayPackOf(prod.vars).HARIMU_KINDLE_ASSEMBLY_NEXT_OPEN_ENABLED, 'false'); // #1644
   assert.equal(grayPackOf(prod.vars).HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED, 'false'); // #1655
   assert.equal(grayPackOf(prod.vars).HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED, 'false'); // #1662
-  assert.equal(Object.keys(grayPackOf(prod.vars)).length, 122);
+  assert.equal(grayPackOf(prod.vars).HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED, 'false'); // #1678
+  assert.equal(Object.keys(grayPackOf(prod.vars)).length, 123);
   assert.equal(preview.vars.HARIMU_VARKAND_RED_ALERT_CANCELS_ENABLED, undefined, 'Varkand red-alert cancels is not its own binding');
   assert.equal(prod.vars.HARIMU_VARKAND_RED_ALERT_CANCELS_ENABLED, undefined);
   assert.equal(grayPackOf(preview.vars).HARIMU_VARKAND_RED_ALERT_CANCELS_ENABLED, 'true');
