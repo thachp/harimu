@@ -21,6 +21,7 @@ import { bindBrasswellPortEnv, bindCorvelIslesEnv, bindDaoWorksEnv, bindDunkarPa
 import { readAurelle, validAurelleCommand, executeAurelle } from '@/lib/aurelle';
 import { charterMealSeconds } from '@/lib/aurelle-charters'; // #531
 import { readCrownMint } from '@/lib/crown-debasement';
+import { crownSanctionConfidenceGates } from '@/lib/crown-sanction-confidence'; // #1700
 import { readKorund, validKorundCommand, executeKorund } from '@/lib/korund';
 import { korundRationStabilityEnabled, korundStabilityRecoveryEnabled } from '@/lib/korund-coupons'; // #967, #983
 import { korundStandingEnabled } from '@/lib/korund-standing-rules'; // #994
@@ -97,7 +98,7 @@ async function readAurelleView(database: Awaited<ReturnType<typeof getDatabase>>
   const plan = await readAurelle(database, userId, { ...(decayOn ? { favorDecayAt: Math.floor(Date.now() / 1000) } : {}), ...(mealSeconds === undefined ? {} : { mealSeconds }) });
   const mintOn = crownMintOn(), tsrOn = aurelleTsrViewOn();
   if (!plan.available || (!mintOn && !tsrOn)) return plan;
-  const mint = await readCrownMint(database, Math.floor(Date.now() / 1000), { warLoss: mintOn && flagOn(env, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(env, 'HARIMU_WAR_ENDINGS_ENABLED') });
+  const mint = await readCrownMint(database, Math.floor(Date.now() / 1000), { warLoss: mintOn && flagOn(env, 'HARIMU_CROWN_CONFIDENCE_WAR_LOSS_ENABLED') && flagOn(env, 'HARIMU_WAR_ENDINGS_ENABLED'), sanctions: mintOn ? crownSanctionConfidenceGates(env) : undefined }); // #1700
   return { ...plan, ...(mintOn ? { mint } : {}), ...(tsrOn ? { crownRateMilli: mint.officialRate.tesseraMilliPerCrown } : {}) };
 }
 /** #490: the generic nation wage plan, only while HARIMU_NATION_WORK_ENABLED is on and the citizen's nation has a wage ledger and is playable for the account. Otherwise no key at all. */
