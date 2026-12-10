@@ -198,6 +198,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/kindle-presidential-next-open.ts', // #1655
     'lib/kindle-assembly-deadline.ts', // #1662
     'lib/aurelle-court-gazette-edition.ts', // #1674
+    'lib/kindle-presidential-deadline.ts', // #1678
     'lib/kindle-ballot-night-ceremony.ts', // #1645
     'lib/kindle-founders-forge-ceremony.ts', // #1663
     'lib/kindle-market-bell-ceremony.ts', // #1671
