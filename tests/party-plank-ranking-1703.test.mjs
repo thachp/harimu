@@ -1,4 +1,4 @@
-/** #1703 (docs politics/elections §9.4, ai-leadership §8.8; follow-up to #831 and #1687): HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED (GRAY 128, HARIMU_GRAY_PACK_2), and only while HARIMU_PLANK_VOTES_ENABLED is on too (ARC A3).
+/** #1703 (docs politics/elections §9.4, ai-leadership §8.8; follow-up to #831 and #1687): HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED (GRAY 127, HARIMU_GRAY_PACK_2), and only while HARIMU_PLANK_VOTES_ENABLED is on too (ARC A3).
  *  The Kindle government read gains `partyPlankRanking: { partyName, planks: [{ key, card, votes }] }`: the sitting President's party's catalog planks with at least one up-vote from a CURRENT member, most votes first then catalog order,
  *  at most 5, counts only. The leader panel lists them under "Party plank up-votes". Either flag off, non-Kindle, no closed cycle, no roster match or no up-vote: no key, no section; gated off adds no read.
  *  SQLite + PGlite for the route. Mutants in mutantTree() copies only. */
@@ -55,7 +55,7 @@ test('wrapper: both flags on adds one key with two reads; either flag off, other
   assert.equal((await lib.withPartyPlankRanking(stub([row('mara-quell')], counts), kindle, both)).partyPlankRanking.partyName, 'Dockside Builders');
 });
 
-test('flag: GRAY 128 at index 126 after #1687 (GRAY 126), in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
+test('flag: GRAY 127 at index 126 after #1687 (GRAY 126), in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
   const reg = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.equal(reg.indexOf(FLAG), reg.lastIndexOf(FLAG)); assert.ok(reg.indexOf(FLAG) > reg.indexOf('HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED')); assert.equal(reg.indexOf(FLAG), 126, 'zero-based dense index at the real tip while #1700 (GRAY 127) is not on dev; it becomes 127 when #1700 lands first (renumber or rematch)');
   assert.ok(FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK_2.includes(FLAG)); assert.ok(!FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK.includes(FLAG));
@@ -181,9 +181,9 @@ test('mutants die: both flags, nation, roster match, cap, order, zero filter, me
     { file: P, find: "{snapshot.partyPlankRanking && snapshot.nationId==='kindle' &&", replace: '{snapshot.partyPlankRanking &&', pattern: 'panel:' },
     { file: P, find: '<h4>Party plank up-votes</h4>', replace: '<h4>Plank Ranking</h4>', pattern: 'panel:' },
     { file: P, find: "item.votes === 1 ? 'up-vote' : 'up-votes'", replace: "'up-votes'", pattern: 'panel:' },
-    { file: R, find: '    government: await withPartyPlankRanking(database, ', replace: '    government: await ((db, value) => value)(database, ', pattern: G },
-    { file: R, find: 'ok:true, government: await withPartyPlankRanking(database, ', replace: 'ok:true, government: await ((db, value) => value)(database, ', pattern: G },
-    { file: R, find: 'government:await withPartyPlankRanking(database, ', replace: 'government:await ((db, value) => value)(database, ', pattern: G },
+    { file: R, find: '    government: withCycleCalendar(await withPartyPlankRanking(database, ', replace: '    government: await ((db, value) => value)(database, ', pattern: G },
+    { file: R, find: 'ok:true, government: withCycleCalendar(await withPartyPlankRanking(database, ', replace: 'ok:true, government: await ((db, value) => value)(database, ', pattern: G },
+    { file: R, find: 'government:withCycleCalendar(await withPartyPlankRanking(database, ', replace: 'government:await ((db, value) => value)(database, ', pattern: G },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();

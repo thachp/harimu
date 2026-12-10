@@ -95,5 +95,8 @@ export function governmentDeadlineRows(snapshot: GovernmentSnapshot): Government
   if (snapshot.assemblyDeadline) push(rows, seen, 'Mid-term Assembly election', snapshot.assemblyDeadline.nextAt);
   // #1678: the next Kindle presidential vote open, in ms. Own label: Ballot Night is the close and Presidential term end is the term.
   if (snapshot.presidentialDeadline) push(rows, seen, 'Presidential vote', snapshot.presidentialDeadline.nextAt);
+  // #1720: the next Kindle Candidacy, Primaries and Campaign starts (docs §9.1), in ms, from the #1639 phase table. Own labels: Voting is the row above, Certification is Ballot Night.
+  const cycleLabels = { candidacy: 'Candidacy opens', primaries: 'Primaries open', campaign: 'Campaign begins' } as const;
+  for (const phase of snapshot.cycleCalendar?.phases ?? []) push(rows, seen, cycleLabels[phase.key], phase.at);
   return rows;
 }

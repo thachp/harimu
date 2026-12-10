@@ -135,6 +135,8 @@ export type GovernmentSnapshot = {
   /** #1687 Kindle-only: the sitting AI President's platform pledges (the roster's, with the catalog's card text), no kept/broken status. Present only while HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED is on and the latest closed presidential cycle's winner is on the roster. */
   pledgeTracker?: { presidentName: string; partyName: string; pledges: { key: string; card: string }[] };
   /** #1703 Kindle-only: the sitting AI President's party's up-voted platform planks (#831 up-votes by current members, counts only, most first, at most 5). Present only while HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED and HARIMU_PLANK_VOTES_ENABLED are both on and at least one plank has an up-vote. */
+  /** #1720 Kindle-only: the next Candidacy, Primaries and Campaign starts strictly after now (docs §9.1 days 90, 97 and 101), UTC ms, cycle order. Present only while HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED is on and the cycle start is set and reached. */
+  cycleCalendar?: { phases: { key: 'candidacy' | 'primaries' | 'campaign'; name: string; at: number }[] };
   partyPlankRanking?: { partyName: string; planks: { key: string; card: string; votes: number }[] };
   policyLedger?: { id: string; publishedAt: number; office: string; title: string; brief: string }[];
   /** #1117 Kindle: presidential term end and the next Ballot Night. Present only while HARIMU_KINDLE_ELECTION_CLOCK_ENABLED is on and the cycle start is set. */
