@@ -26,6 +26,7 @@ new Function('exports', 'require', 'module', js)(mod.exports, name => {
   if (name === '@/lib/map-zones') return {};
   if (name === '@/lib/map-ownership') return require('../lib/map-ownership.ts');
   if (name === './report-button') return { ReportButton: () => null };
+  if (name === '@clerk/nextjs') return { useAuth: () => ({ isSignedIn: false }) };
   return require(name);
 }, mod);
 

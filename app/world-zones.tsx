@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import { useAuth } from '@clerk/nextjs';
 import { ReportButton } from './report-button';
 import { acquisitionRules, CLIMATE_BIOME_FLAG, listedZoneOrder, SEA_LANES_FLAG, seaLanesListed, zoneLabels, type Zone } from '@/lib/map-zone-labels';
 import type { WorldSquare } from '@/lib/map-zones';
@@ -83,6 +84,7 @@ export function squareInspection(square: InspectedSquare, names: Record<string, 
 }
 
 export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, string> }) {
+  const { isSignedIn } = useAuth();
   const [show, setShowState] = useState(false);
   // #189: remember the Zone overlay choice for the session so it survives leaving and returning to Country.
   useEffect(() => { try { if (sessionStorage.getItem(zoneOverlayKey) === '1') queueMicrotask(() => setShowState(true)); } catch {} }, []);
@@ -101,14 +103,15 @@ export function WorldZones({ nationNames = {} }: { nationNames?: Record<string, 
   }, [selected, war]);
   type PosterListing = { poster?: { text: string; mine?: boolean } | null; reportsEnabled?: boolean };
   const [listing, setListing] = useState<PosterListing | null>(null);
+  // #1699: visitors have no session. The registry read 401s, so skip it and leave listing null.
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !isSignedIn) return;
     let live = true;
     fetch(`/api/world/registry?x=${selected.x}&y=${selected.y}`, { cache: 'no-store' })
       .then(r => r.ok ? r.json() as Promise<PosterListing> : null)
       .then(v => { if (live) setListing(v); }, () => { if (live) setListing(null); });
     return () => { live = false; };
-  }, [selected]);
+  }, [selected, isSignedIn]);
   useEffect(() => {
     if (!show || data) return;
     let active = true;
