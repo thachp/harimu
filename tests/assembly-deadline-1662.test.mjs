@@ -58,9 +58,9 @@ test('pure: the deadlines list gets one labelled row at the end, deduped, and no
   for (const bad of [NaN, Infinity, 1.5, undefined, null]) assert.deepEqual(governmentDeadlineRows({ assemblyDeadline: { nextAt: bad } }), [], String(bad));
 });
 
-test('flag: GRAY 122 appended at the tip of the registry and of HARIMU_GRAY_PACK_2; preview on, production off; pack length 122', () => {
+test('flag: GRAY 122 appended after the #1655 flag in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
   const reg = FLAG_PACKS.HARIMU_GRAY_PACK, f = 'HARIMU_KINDLE_ASSEMBLY_DEADLINE_ENABLED';
-  assert.equal(reg.indexOf(f), reg.lastIndexOf(f)); assert.ok(reg.indexOf(f) > reg.indexOf('HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED')); assert.equal(reg.at(-1), f);
+  assert.equal(reg.indexOf(f), reg.lastIndexOf(f)); assert.ok(reg.indexOf(f) > reg.indexOf('HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED'));
   assert.ok(FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK_2.includes(f)); assert.ok(!FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK.includes(f));
   for (const [file, want] of [['wrangler.jsonc', 'true'], ['wrangler.prod.jsonc', 'false']]) {
     const text = readFileSync(file, 'utf8'), i = text.indexOf('"HARIMU_GRAY_PACK_2"');
@@ -130,8 +130,8 @@ test('mutants die: flag, nation, feature gate, date source, safe-integer guard, 
     { file: D, find: 'if (snapshot.assemblyDeadline) push(', replace: 'if (false) push(', pattern: 'pure:' },
     { file: D, find: "'Mid-term Assembly election', snapshot.assemblyDeadline.nextAt", replace: "'Assembly election', snapshot.assemblyDeadline.nextAt", pattern: 'pure:' },
     { file: D, find: 'snapshot.assemblyDeadline.nextAt)', replace: 'Math.floor(snapshot.assemblyDeadline.nextAt / 1000))', pattern: `pure:|${G}` },
-    { file: R, find: 'government: withAssemblyDeadline(withCyclePhase(', replace: 'government: ((value) => value)(withCyclePhase(', pattern: G },
-    { file: R, find: 'government:withAssemblyDeadline(withCyclePhase(', replace: 'government:((value) => value)(withCyclePhase(', pattern: G },
+    { file: R, find: '    government: withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(', replace: '    government: withPresidentialDeadline(((value) => value)(withCyclePhase(', pattern: G }, // #1678 wraps the #1662 wrapper
+    { file: R, find: 'government:withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(', replace: 'government:withPresidentialDeadline(((value) => value)(withCyclePhase(', pattern: G },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();

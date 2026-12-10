@@ -12,8 +12,8 @@ export function korundChairmanBirthdayAtOrBefore(nowMs: number): number {
 }
 
 export function korundChairmanBirthdayDayAt(nowMs: number): number | null {
-  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
   if (!Number.isFinite(nowMs)) return null; // #1643 non-finite clock: no ceremony
+  const now = Math.trunc(nowMs);
   const day = utcDayStartMs(now);
   const last = korundChairmanBirthdayAtOrBefore(now);
   const next = korundNextChairmanBirthdayAt(now);
