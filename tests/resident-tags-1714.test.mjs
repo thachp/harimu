@@ -4,7 +4,7 @@ import { capitalProfiles } from '../lib/game-art.ts';
 import { notableProfiles } from '../lib/notable-profiles.ts';
 import { additionalNotableProfiles } from '../lib/notable-roster.ts';
 import { landmarkBlock, landmarkPieces, poleBlock } from '../lib/place-kits.ts';
-import { nearestResident, residentCard, residentSpots, stepWalk, walkHint, walkTagPositions, walkTagText, walkTagY, walkTalkPrompt } from '../lib/neighborhood-walk.ts';
+import { nearestResident, residentCard, residentSpots, stepWalk, walkHint, walkTagHidden, walkTagPositions, walkTagText, walkTagY, walkTalkPrompt } from '../lib/neighborhood-walk.ts';
 const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8'), root = fileURLToPath(new URL('..', import.meta.url));
 const mara = notableProfiles.kindle, aelis = additionalNotableProfiles.aurelle[0], corwen = additionalNotableProfiles.aurelle[1];
 const person = (profile, kind, you) => ({ key: `${kind}:${profile.id}`, name: profile.name, nationId: 'kindle', kind, status: kind === 'ai' ? 'working' : 'idle', you });
@@ -83,6 +83,15 @@ test('walking into the pole from the side records the z drift and stays outside 
   const drift = pose.z - start.z; t.diagnostic(`pole side z drift ${drift.toFixed(4)} final ${pose.x.toFixed(4)},${pose.z.toFixed(4)}`);
   assert.ok(Math.abs(Math.hypot(pose.x - poleBlock.x, pose.z - poleBlock.z) - poleBlock.reach) < 1e-6); assert.ok(drift !== 0 && Math.abs(drift) < 0.05, String(drift));
 });
+test('walkTagHidden hides only the farther pill of an overlapping pair', () => {
+  const at = (depth, show = true) => ({ x: 0, y: 0, show, depth });
+  const rect = (left, top, right, bottom) => ({ left, top, right, bottom });
+  const placed = [at(5), at(9), at(7), at(3, false)];
+  const rects = [rect(0, 0, 100, 20), rect(50, 0, 150, 20), rect(300, 0, 400, 20), rect(0, 0, 100, 20)];
+  assert.deepEqual([...walkTagHidden(placed, rects)], [1]);
+  assert.deepEqual([...walkTagHidden([at(9), at(5)], [rect(0, 0, 100, 20), rect(90, 10, 200, 30)])], [0]);
+  assert.deepEqual([...walkTagHidden([at(5), at(9)], [rect(0, 0, 100, 20), rect(100, 0, 200, 20)])], []);
+});
 const [onBuilt, offBuilt] = await Promise.all([bundle('"true"'), bundle('"false"')]);
 test('tags and the hint stay clear of the World preview and the card, and flag off renders nothing', async t => {
   let chromium; try { ({ chromium } = await import('playwright')); } catch { return t.skip('playwright is not installed'); }
@@ -131,5 +140,32 @@ test('tags and the hint stay clear of the World preview and the card, and flag o
     assert.equal(await off.locator('.neighborhood-walk-tag').count(), 0); assert.equal(await off.locator('.neighborhood-walk-hint').count(), 0); assert.equal(await off.locator('.neighborhood-walk-layer').count(), 0);
     assert.equal(await off.evaluate(() => document.getElementById('root').innerHTML), '');
     await page.close(); await off.close();
+  } finally { await browser.close(); }
+});
+test('with 12 residents the visible pills do not overlap each other at 100% and 150% text', async t => {
+  let chromium; try { ({ chromium } = await import('playwright')); } catch { return t.skip('playwright is not installed'); }
+  let browser; try { browser = await chromium.launch({ args: ['--disable-gpu', '--disable-dev-shm-usage'] }); } catch { return t.skip('headless chromium is not installed'); }
+  const [css, concept] = await Promise.all(['app/neighborhood-walk.css', 'app/concept-chrome.css'].map(read));
+  const many = Array.from({ length: 12 }, (_, i) => ({ key: `r${i}`, name: `Resident Number ${i}`, nationId: 'kindle', kind: i % 3 === 0 ? 'ai' : 'human', status: 'idle', you: i === 0 }));
+  const shell = `<!doctype html><html><head><style>*{box-sizing:border-box}html,body{height:100%;margin:0}${css}${concept}</style></head><body><main class="harimu-game game-concept-chrome game-neighborhood-walk game-rail-on" style="position:relative;height:100%;--text-scale:1;--context-height:calc(148px * var(--text-scale));--sidebar-width:30%;--rail-width:calc(78px * var(--text-scale))"><div id="root"></div></main></body></html>`;
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    await page.setContent(shell, { waitUntil: 'load' }); await page.addScriptTag({ content: onBuilt.outputFiles[0].text });
+    await page.evaluate(next => window.__mount({ ...next, onCity() {} }), { nationId: 'kindle', cityName: 'Forgehaven', slots: 8, search: '?view=neighborhood&district=6', residents: many });
+    await page.waitForFunction(() => [...document.querySelectorAll('.neighborhood-walk-tag')].some(node => getComputedStyle(node).visibility === 'visible'));
+    for (const scale of [1, 1.5]) {
+      await page.evaluate(value => document.querySelector('main').style.setProperty('--text-scale', String(value)), scale);
+      await page.evaluate(() => new Promise(resolve => { let n = 0; const step = () => (++n > 6 ? resolve() : requestAnimationFrame(step)); requestAnimationFrame(step); }));
+      const laid = await page.evaluate(() => {
+        const meets = (a, b) => !(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top);
+        const all = [...document.querySelectorAll('.neighborhood-walk-tag')], shown = all.filter(node => getComputedStyle(node).visibility !== 'hidden').map(node => node.getBoundingClientRect());
+        let pairs = 0; for (let i = 0; i < shown.length; i++) for (let j = i + 1; j < shown.length; j++) if (meets(shown[i], shown[j])) pairs++;
+        const hint = document.querySelector('.neighborhood-walk-hint').getBoundingClientRect();
+        return { total: all.length, visible: shown.length, pairs, hintOverlap: shown.some(tag => meets(tag, hint)) };
+      });
+      t.diagnostic(`${scale * 100}% 12 residents ${JSON.stringify(laid)}`);
+      assert.equal(laid.total, 12); assert.ok(laid.visible >= 3, JSON.stringify(laid)); assert.equal(laid.pairs, 0, JSON.stringify(laid)); assert.equal(laid.hintOverlap, false, JSON.stringify(laid));
+    }
+    await page.close();
   } finally { await browser.close(); }
 });
