@@ -16,6 +16,7 @@ import {presidentialCycle,presidentialWindow,type CalendarBindings} from '@/lib/
 import {candidateIds,electionIdFor,openPreviewElection,readElection,voteReceiptStatement,anonymousBallotSql,markBallotWrittenSql,type ElectionSnapshot} from '@/lib/elections';
 import {kindleVoidVoteRefusal} from '@/lib/kindle-void-votes';
 import {kindleCertification,kindleCertificationEnabled} from '@/lib/kindle-certification-rules';
+import {withPresidentialNextOpen} from '@/lib/kindle-presidential-next-open'; // #1655
 import {presidentialTurnoutDenominator,turnoutShare,type TurnoutBindings} from '@/lib/kindle-presidential-turnout';
 export const dynamic='force-dynamic';
 const json=(body:unknown,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store'}});
@@ -26,7 +27,9 @@ const kindle=async(db:GameDatabase,userId:string)=>(await db.prepare('SELECT nat
 // #1016: flag off returns the snapshot unchanged (no certification key). A closed count with no confirmed result stays unchanged too.
 // #1025: a certified count inside the transition week also carries certification.transition. Same object, no extra write.
 // #1576: flag off returns the snapshot unchanged (no turnout key, no citizen scan). Flag on: closed results gain a derived turnout share on read; stored result_json is unchanged. Open ballots stay byte-identical (result stays null).
-async function published(snapshot:ElectionSnapshot,now:number,db:GameDatabase){
+// #1655: flag off returns the snapshot from publishedBase unchanged (same object, no nextOpen key). Flag on: a waiting or closed ballot with no vote window running gains nextOpen; GET and the POST responses share this helper.
+const published=async(snapshot:ElectionSnapshot,now:number,db:GameDatabase)=>withPresidentialNextOpen(await publishedBase(snapshot,now,db),env,now);
+async function publishedBase(snapshot:ElectionSnapshot,now:number,db:GameDatabase){
  if(!kindleCertificationEnabled(env))return snapshot;
  const winnerId=snapshot.result?.winner??null;
  const winnerName=winnerId?snapshot.candidates.find(candidate=>candidate.id===winnerId)?.name??null:null;
