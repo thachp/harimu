@@ -71,7 +71,7 @@ test("the item uses the 209 founders-forge-day festival entry verbatim", () => {
   assert.equal('kind' in kindleFoundersForgeNewsItems(MORNING)[0], false, 'no kind, so no State Media or decree label');
   const src = readFileSync(new URL('../lib/kindle-founders-forge-ceremony.ts', import.meta.url), 'utf8');
   assert.equal(src.includes(TEXT), false, 'no copy is duplicated in the ceremony module');
-  assert.equal(src.includes('Market Bell'), true, 'Market Bell is named only as out of scope in the header');
+  assert.equal(src.includes("item.id === 'market-bell'"), false, 'the market-bell festival entry is not used');
 });
 
 async function seed(t, backend, { flag = true, now = MORNING } = {}) {
