@@ -139,7 +139,7 @@ test('page wiring: the flag comes from the snapshot, off passes the default sour
   const at = (text) => { const i = page.indexOf(text); assert.notEqual(i, -1, text); return i; };
   const set = at('setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)');
   assert.ok(set > at('setAccountExportFlag(snapshot.flags?.accountExport === true)'), 'read beside the other snapshot flags');
-  const use = at('...(briefNotificationsFlag ? briefNotifications({ nationId: citizenNationId, petitions: collectivePetitions, election }) : {})');
+  const use = at('...(briefNotificationsFlag ? briefNotifications({ nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }) : {})');
   const sources = at('briefNotificationsFlag ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources');
   assert.ok(use < sources && sources > at('const briefSections ='), 'inside the briefSections call');
   assert.equal(page.indexOf("fetch('/api/petitions'"), -1, 'no new fetch for petitions');
@@ -176,9 +176,9 @@ test('mutants die: petition filter, cap, order, nation gate, ballot conditions, 
     { file: lib, find: "'Presidential election · PoC'", replace: "'Election'", pattern: 'presidential ballot' },
     { file: lib, find: 'input.petitions?.petitions ?? []', replace: 'input.petitions?.petitions ?? [petition]', pattern: 'did not load' },
     { file: lib, find: "'HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED'", replace: "'HARIMU_KINDLE_BRIEF_NOTIFICATION_ENABLED'", pattern: 'GRAY 125 registry' },
-    { file: route, find: "briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: "profile?.nation_id === 'kindle'", pattern: 'citizen snapshot' },
-    { file: route, find: "briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'briefNotificationsEnabled(env)', pattern: 'citizen snapshot' },
-    { file: route, find: "briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'true', pattern: 'citizen snapshot' },
+    { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: "profile?.nation_id === 'kindle'", pattern: 'citizen snapshot' },
+    { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'briefNotificationsEnabled(env)', pattern: 'citizen snapshot' },
+    { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'true', pattern: 'citizen snapshot' },
     { file: page, find: 'briefNotificationsFlag ? briefNotifications(', replace: 'true ? briefNotifications(', pattern: 'page wiring' },
     { file: page, find: 'briefNotificationsFlag ? { ...morningBriefSources', replace: 'true ? { ...morningBriefSources', pattern: 'page wiring' },
     { file: page, find: 'setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)', replace: 'setBriefNotificationsFlag(true)', pattern: 'page wiring' },

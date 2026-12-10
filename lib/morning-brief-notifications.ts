@@ -5,6 +5,7 @@
  *  privacyReady and not yet voted. The Assembly mid-term ballot is not here: neither the snapshot nor GET /api/election carries it (see the #1681 follow-up).
  *  Flag off: the page never calls this, so the brief renders exactly as before. */
 import { flagOn } from './flag-pack.mjs';
+import type { GameDatabase } from './database-contract';
 
 export const BRIEF_NOTIFICATIONS_FLAG = 'HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED';
 export const briefNotificationsEnabled = (env: unknown) => flagOn(env, BRIEF_NOTIFICATIONS_FLAG);
@@ -16,9 +17,10 @@ type BriefPetition = { id: string; title: string; status: string; signed: boolea
 type BriefElection = { id: string; status: string; privacyReady: boolean; voted: boolean };
 
 /** Items for morningBriefSections' `petitions` and `ballots`. Empty for any nation but Kindle; a source that did not load (null) adds nothing and leaves the other alone. */
-export function briefNotifications(input: { nationId?: string | null; petitions?: { petitions: readonly BriefPetition[] } | null; election?: BriefElection | null }) {
+export function briefNotifications(input: { nationId?: string | null; petitions?: { petitions: readonly BriefPetition[] } | null; briefPetitions?: readonly { id: string; title: string }[] | null; election?: BriefElection | null }) {
   if (input.nationId !== 'kindle') return { petitions: [], ballots: [] };
-  const petitions = (input.petitions?.petitions ?? [])
+  // #1694: the snapshot's own list is already filtered in SQL (collecting, not signed, newest 3), so it is used as is; without it the #1681 filter of the shared list applies.
+  const petitions = input.briefPetitions ? input.briefPetitions.slice(0, briefPetitionCap).map((p) => ({ id: p.id, title: p.title })) : (input.petitions?.petitions ?? [])
     .filter((p) => p.status === 'collecting' && !p.signed)
     .sort((a, b) => b.createdAt - a.createdAt)
     .slice(0, briefPetitionCap)
@@ -26,4 +28,15 @@ export function briefNotifications(input: { nationId?: string | null; petitions?
   const e = input.election;
   const ballots = e && e.status === 'open' && e.privacyReady === true && e.voted === false ? [{ id: e.id, title: briefBallotTitle }] : [];
   return { petitions, ballots };
+}
+
+/** #1694 (`QA1` nit on #1686): the shared petitions read stops at the newest 50, so filtering it in code can miss older unsigned petitions.
+ *  This read applies the same "collecting" and "not signed by this citizen" conditions in SQL and takes the newest 3, so the brief's list is not capped before the filter.
+ *  Collecting, as the code derives it: no response, the threshold not reached, and not expired. The caller runs it only for a Kindle citizen with the flag on, so flag off adds no query. */
+export const briefPetitionsSql = `SELECT p.id, p.title FROM civic_petitions p
+ WHERE p.nation_id = 'kindle' AND p.response_text IS NULL AND p.reached_at IS NULL AND p.expires_at > ?
+ AND NOT EXISTS (SELECT 1 FROM civic_petition_signatures s WHERE s.petition_id = p.id AND s.clerk_user_id = ?)
+ ORDER BY p.created_at DESC, p.id LIMIT ?`;
+export async function readBriefPetitions(db: GameDatabase, userId: string, now: number): Promise<{ id: string; title: string }[]> {
+  return (await db.prepare(briefPetitionsSql).bind(now, userId, briefPetitionCap).all<{ id: string; title: string }>()).results.map((p) => ({ id: p.id, title: p.title }));
 }
