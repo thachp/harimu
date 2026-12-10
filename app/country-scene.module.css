@@ -43,6 +43,8 @@
   /* #1653. With the dock open the stage is 544px and the map is already on the 120px floor, so the destination card's 12px margin and padding drop to 4px. The 44px targets stay. The grid footnote is the zones section after the bleed, so the bleed's min-content never reaches it; the same clearance (min-content plus the clock padding, no spacer) applies to .world-zones-open while the zone grid is open. */
   :global(.harimu-game):has(:global(.citizen-dock)) .destination{margin-top:4px;padding:4px}
   :global(.harimu-game.game-concept-chrome.game-place-nav) :global(.game-country-stage):has(:global(.nation-map-bleed))>:global(.nation-map-bleed)+:global(.world-zones-open){min-height:min-content;padding-bottom:var(--nation-clock-clear)}
+  /* #1669. 125% and 150% text already overflow. Raise the stage bottom by --nation-clock-clear (the pill sits 14px above the stage, so this is the pill height + 8px) and the Zone toggle cannot rest under the World preview pill. End padding only lengthens the scroll. 100% text is unchanged, so the dock-open stage stays flush. */
+  :global(html[data-harimu-text-scale="125"]) :global(.harimu-game.game-concept-chrome.game-place-nav) :global(.game-country-stage):has(:global(.nation-map-bleed)),:global(html[data-harimu-text-scale="150"]) :global(.harimu-game.game-concept-chrome.game-place-nav) :global(.game-country-stage):has(:global(.nation-map-bleed)){bottom:calc(var(--context-height) + var(--nation-clock-clear))}
 }
 /* #1651. The bleed is position:relative, so its clock padding paints over the zone toggle the negative margin pulls underneath. z-index on the following flex item is enough. */
 :global(.nation-map-bleed)+*{z-index:1}
