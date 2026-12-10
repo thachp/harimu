@@ -228,7 +228,8 @@ test('mutants die: UTC-day window, genuine instants, finite guard, template, Kin
     for (const pattern of new Set(cases.map((c) => c.pattern))) {
       const base = tree.run([unit], pattern);
       assert.equal(base.status, 0, `baseline for "${pattern}" must pass:\n${base.stdout}\n${base.stderr}`);
-      assert.match(base.stdout, /ℹ pass [1-9]/, `baseline for "${pattern}" must run at least one test`);
+      // The summary prefix depends on the default reporter: "ℹ pass N" (spec, Node 24) but "# pass N" (TAP, Node 22, as in CI).
+      assert.match(base.stdout, /^(?:ℹ|#) pass [1-9]/m, `baseline for "${pattern}" must run at least one test`);
     }
     for (const c of cases) {
       const restore = tree.mutate(c.file, c.find, c.replace);
