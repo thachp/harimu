@@ -566,7 +566,9 @@
       // #1617: square inspector population capacity (docs §6.2). Dense on a city square, Sparse on rural land. "true" in preview, "false" in production.
       "NEXT_PUBLIC_HARIMU_POPULATION_CAPACITY": "false",
       // #1632: square inspector climate / biome (docs §6.2). The nation's phrase on a heartland or frontier block square. "true" in preview, "false" in production.
-      "NEXT_PUBLIC_HARIMU_CLIMATE_BIOME": "false"
+      "NEXT_PUBLIC_HARIMU_CLIMATE_BIOME": "false",
+      // #1675: Sea lanes in the zone legend and GET /api/world/squares zones and rules. "true" in preview, "false" in production. Migration 0142 is not gated.
+      "NEXT_PUBLIC_HARIMU_SEA_LANES": "false"
     },
     // #969: top-bar countdown to the nation's next scheduled event (docs §23.1). "true" in preview, "false" in production.
     "NEXT_PUBLIC_HARIMU_TOPBAR_COUNTDOWN": "false",

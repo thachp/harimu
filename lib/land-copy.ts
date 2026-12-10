@@ -23,7 +23,7 @@ export const LAND_LABEL_MAX=40;
 export const LAND_LINE_MAX=80;
 
 export type Line={text:string;proposal:true};
-export type Zone='heartland'|'frontier'|'wildlands'|'commons';
+export type Zone='heartland'|'frontier'|'wildlands'|'commons'|'sea_lanes';
 export type LandNation='kindle'|'korund'|'aurelle';
 export type PurchaseReason='out_of_bounds'|'map_unavailable'|'heartland'|'commons'|'frontier'|'owned'|'not_adjacent'|'disabled'|'no_nation'|'no_capital'|'request_reused'|'insufficient_tessera'|'square_taken';
 export type FoundingReason='disabled'|'no_authority'|'wrong_authority'|'out_of_bounds'|'map_unavailable'|'centre_heartland'|'centre_commons'|'centre_frontier'|'centre_owned'|'too_close'|'block_off_map'|'block_commons'|'block_claimed'|'request_reused'|'site_taken'|'expedition_short'|'expedition_en_route';
@@ -34,7 +34,7 @@ export type LandNationCopy={nationId:LandNation;byline:{name:string;proposal:boo
 const L=(text:string):Line=>({text,proposal:true});
 const V=(text:string):VoicedLine=>({text,aiBadge:/^Be it known/.test(text),proposal:true});
 
-export const ZONES:readonly Zone[]=['heartland','frontier','wildlands','commons'];
+export const ZONES:readonly Zone[]=['heartland','frontier','wildlands','commons','sea_lanes'];
 export const LAND_NATIONS:readonly LandNation[]=['kindle','korund','aurelle'];
 export const PURCHASE_REASONS:readonly PurchaseReason[]=['out_of_bounds','map_unavailable','heartland','commons','frontier','owned','not_adjacent','disabled','no_nation','no_capital','request_reused','insufficient_tessera','square_taken'];
 export const FOUNDING_REASONS:readonly FoundingReason[]=['disabled','no_authority','wrong_authority','out_of_bounds','map_unavailable','centre_heartland','centre_commons','centre_frontier','centre_owned','too_close','block_off_map','block_commons','block_claimed','request_reused','site_taken','expedition_short','expedition_en_route'];
@@ -45,6 +45,7 @@ export const zoneTooltips:Readonly<Record<Zone,Line>>={
  frontier:L('Frontier: claimed land. It can be traded by treaty or won in war.'),
  wildlands:L('Wildlands: unclaimed. The World Registry sells squares next to your land.'),
  commons:L('The Commons: shared, not for sale. Only war, treaty or joint development.'),
+ sea_lanes:L('Sea lanes: ocean squares. Not ownable.'),
 };
 
 /** World Registry purchase (a system-run institution, so the voice is a plain system notice). */

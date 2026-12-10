@@ -61,7 +61,7 @@ test('flag is index 79, pack length 83, on only for the exact string "true", and
     assert.equal(vehicleLook('no-such').id, 'kindle'); assert.equal(geom(vehicleLook('no-such')), geom(vehicleLook('kindle')));
     assert.deepEqual(driveStep(0, 0, 0, 1, 0.5, []), { x: Math.sin(-0.025) * 0.26, z: Math.cos(-0.025) * 0.26, yaw: -0.025 });
   } finally { if (previous === undefined) delete process.env[key]; else process.env[key] = previous; }
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 84); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_KITS'), 78);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(key), 79); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 85); assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CITY_KITS'), 78);
   const preview = strip(await read('wrangler.jsonc')), prod = strip(await read('wrangler.prod.jsonc'));
   assert.equal(preview.vars[key], undefined); assert.equal(prod.vars[key], undefined); assert.equal(preview.vars.HARIMU_UI_PACK[key], 'true'); assert.equal(prod.vars.HARIMU_UI_PACK[key], 'false');
   assert.match(await read('lib/city-vehicle.ts'), /try \{ return process\.env\.NEXT_PUBLIC_HARIMU_CITY_VEHICLE/);
