@@ -65,7 +65,7 @@ test('flag off matches a missing flag and today\'s head; flag on shows crest, ti
     const on = view(onMod), off = view(offMod), stats = html => html.match(/<dl class="panel-v2-stats">[\s\S]*?<\/dl>/)?.[0], family = html => html.match(/<ul class="household-v2-family"[\s\S]*?<\/ul>/)?.[0];
     assert.equal(view(missingMod), off, 'a missing flag matches flag off'); assert.equal(view(onMod, { identity: false }), off, 'the prop turns identity off');
     assert.match(off, /<div class="household-v2"><section class="panel-v2" aria-label="Household"><header class="panel-v2-summary"><div><h2>Household<\/h2><p>Aurelle<\/p><\/div><\/header>/);
-    assert.doesNotMatch(off, /household-v2-head|household-v2-motto|nation-crest|panel-v2-city|Your household/);
+    assert.doesNotMatch(off.replace(family(off) ?? '', ''), /household-v2-head|household-v2-motto|nation-crest|panel-v2-city|Your household/, 'no identity crest outside the #1718 self card');
     assert.match(on, /<section class="panel-v2" aria-label="Your household">/); assert.match(on, /<header class="panel-v2-summary household-v2-head">/);
     assert.match(on, /data-nation-crest="aurelle"/); assert.match(on, /--crest-size:44px/); assert.doesNotMatch(on, /panel-v2-city/);
     assert.match(on, /<h2>Your household<\/h2><p>Highspire · Aurelle<\/p>/); assert.match(on, new RegExp(`<p class="household-v2-motto">${mottoHtml.source}</p>`));
@@ -76,7 +76,7 @@ test('flag off matches a missing flag and today\'s head; flag on shows crest, ti
     assert.match(view(onMod, { nation: { ...aurelle, name: '  ' } }), /<h2>Your household<\/h2><p>Highspire<\/p>/);
     assert.match(view(onMod, { nation: { ...aurelle, name: '' }, residence: null }), /<h2>Your household<\/h2><\/div>/);
     const bare = view(onMod, { nation: { ...aurelle, id: 'no-such-nation', motto: '' } });
-    assert.match(bare, /<h2>Your household<\/h2>/); assert.doesNotMatch(bare, /nation-crest|household-v2-motto/);
+    assert.match(bare, /<h2>Your household<\/h2>/); assert.doesNotMatch(bare.replace(family(bare) ?? '', ''), /nation-crest|household-v2-motto/);
     assert.equal(stats(on), stats(off)); assert.equal(family(on), family(off));
     for (const row of ['<dt>Wallet</dt><dd>1.50 Crown (CRN) · gold-backed</dd>', '<dt>Food</dt><dd>3</dd>', '<dt>Residence</dt><dd>Highspire</dd>', '<dt>Pantry</dt><dd>3 food · 1 materials</dd>']) assert.ok(stats(on).includes(row), row);
     const paint = mod => ['WorldSummary', 'CitySummary', 'WorkSummary', 'MarketSummary', 'GovernmentSummary'].map(name => renderToStaticMarkup(React.createElement(mod[name], name === 'WorldSummary' ? { nation: aurelle, population: '924k', onView() {} } : name === 'CitySummary' ? { cityName: 'Highspire', city: { capital: true, description: 'The royal cliff capital, connected by gilded bridges above a gorge.' }, nation: aurelle, destinations: cityDestinations('aurelle', true), onView() {} } : name === 'WorkSummary' ? { capacity: 8, contributions: 2, onMarket() {} } : name === 'MarketSummary' ? { nation: aurelle, walletMinor: 100, food: 1, board: true, listings: false, onHousehold() {} } : { nation: aurelle, account: true })));

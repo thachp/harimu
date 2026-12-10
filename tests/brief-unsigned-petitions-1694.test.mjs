@@ -168,7 +168,7 @@ test('rendered page wiring: flag on renders the snapshot petition list in Notifi
   assert.equal(JSON.stringify(off), JSON.stringify(morningBriefSections(input)), 'flag off: the helper is exactly morningBriefSections with the default sources');
   const page = read('app/page.tsx');
   assert.equal(page.split('briefSectionsFor(').length - 1, 1, 'one call site in app/page.tsx');
-  assert.notEqual(page.indexOf('enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election })'), -1, 'the page passes the flag and the snapshot list');
+  assert.notEqual(page.indexOf('enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }'), -1, 'the page passes the flag and the snapshot list');
   assert.equal(page.indexOf('morningBriefSections('), -1, 'the page no longer builds the brief itself');
   const offHtml = renderToStaticMarkup(React.createElement(MorningBrief, { nationName: 'Kindle', sections: off, onNavigate() {}, onClose() {} }));
   assert.equal(offHtml.indexOf('Notifications'), -1, 'flag off: no Notifications section');

@@ -4,6 +4,16 @@ import type {CollectivePetitions} from './collective-petitions';
 import type { WorkShift } from './work-shifts';
 import type { GovernmentSnapshot } from './government';
 export type InboxItem={id:string;title:string;text:string;at:number;atLabel?:string;view:'workplace'|'government'|'market'};
+/** The Korund "Check the state ration counter" notice, or null. Shared by the dock inbox and (#1713) the Morning brief, so both use one condition and one copy. */
+export function rationCounterNotice(nationId:string|null,korund:KorundPlan|null|undefined,now:number):InboxItem|null{
+ if(!Number.isFinite(now)||now<=0)return null;
+ const rationExpiry=korund?Date.parse(korund.couponExpiresAt):NaN;
+ if(nationId==='korund'&&korund?.available&&Number.isFinite(rationExpiry)&&rationExpiry>now&&korund.couponFoodRemaining>0&&korund.publicFoodRemaining>=korund.couponFoodRemaining&&korund.queue?.requestId&&korund.queue.position===1&&korund.queue.waiting>0){
+  const id=`ration:${korund.gameWeek}:${korund.queue.requestId}`;
+  return {id,title:'Check the state ration counter',text:'Your recorded request is at the front and state food covers your ration. Open Market and refresh to confirm with the server. This notice does not reserve stock or redeem coupons.',at:Math.min(now,rationExpiry-50400000),atLabel:'Coupon week began',view:'market'};
+ }
+ return null;
+}
 /** Read-only guidance. Reaching a displayed deadline never claims or grants a reward. */
 export function civicInbox(shifts:readonly WorkShift[],government:GovernmentSnapshot|null,nationId:string|null,now:number,collective?:CollectivePetitions|null,election?:ElectionSnapshot|null,korund?:KorundPlan|null):InboxItem[]{
  if(!nationId||!Number.isFinite(now)||now<=0)return[];
@@ -25,11 +35,7 @@ export function civicInbox(shifts:readonly WorkShift[],government:GovernmentSnap
  if(nationId==='kindle'&&election?.nationId===nationId&&election.privacyReady&&election.status==='open'&&!election.voted&&election.closesAt!==null&&election.closesAt*1000>now&&election.opensAt!==null&&election.opensAt*1000<=now){
   const id=`ballot:${election.id}`;entries.set(id,{id,title:'Kindle ranked ballot is open',text:'Open Civic to check your verified voting eligibility and the recorded closing deadline. Voting is optional; this alert submits nothing.',at:election.opensAt*1000,view:'government'});
  }
- const rationExpiry=korund?Date.parse(korund.couponExpiresAt):NaN;
- if(nationId==='korund'&&korund?.available&&Number.isFinite(rationExpiry)&&rationExpiry>now&&korund.couponFoodRemaining>0&&korund.publicFoodRemaining>=korund.couponFoodRemaining&&korund.queue?.requestId&&korund.queue.position===1&&korund.queue.waiting>0){
-  const id=`ration:${korund.gameWeek}:${korund.queue.requestId}`;
-  entries.set(id,{id,title:'Check the state ration counter',text:'Your recorded request is at the front and state food covers your ration. Open Market and refresh to confirm with the server. This notice does not reserve stock or redeem coupons.',at:Math.min(now,rationExpiry-50400000),atLabel:'Coupon week began',view:'market'});
- }
+ const ration=rationCounterNotice(nationId,korund,now);if(ration)entries.set(ration.id,ration);
  return [...entries.values()].sort((a,b)=>b.at-a.at);
 }
 export function unreadInbox(items:readonly InboxItem[],readIds:readonly string[]){const seen=new Set(readIds);return items.filter(item=>!seen.has(item.id)).length;}
