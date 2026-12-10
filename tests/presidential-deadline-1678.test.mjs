@@ -62,10 +62,10 @@ test('pure: the deadlines list gets one labelled row after the Mid-term Assembly
   for (const bad of [NaN, Infinity, 1.5, undefined, null]) assert.deepEqual(governmentDeadlineRows({ presidentialDeadline: { nextAt: bad } }), [], String(bad));
 });
 
-test('flag: GRAY 124 appended at the tip of the registry and of HARIMU_GRAY_PACK_2; preview on, production off', () => {
+test('flag: GRAY 124 at index 123, after #1674 (GRAY 123), in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
   assert.equal(KINDLE_PRESIDENTIAL_DEADLINE_FLAG, 'HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED');
   const reg = FLAG_PACKS.HARIMU_GRAY_PACK, f = KINDLE_PRESIDENTIAL_DEADLINE_FLAG;
-  assert.equal(reg.indexOf(f), reg.lastIndexOf(f)); assert.ok(reg.indexOf(f) > reg.indexOf('HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED')); assert.equal(reg.at(-1), f);
+  assert.equal(reg.indexOf(f), reg.lastIndexOf(f)); assert.ok(reg.indexOf(f) > reg.indexOf('HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED')); assert.equal(reg.indexOf(f), 123, 'GRAY 124 is zero-based index 123 (later flags may append after it)');
   assert.ok(FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK_2.includes(f)); assert.ok(!FLAG_PACK_BINDINGS.HARIMU_GRAY_PACK.includes(f));
   for (const [file, want] of [['wrangler.jsonc', 'true'], ['wrangler.prod.jsonc', 'false']]) {
     const text = readFileSync(file, 'utf8'), i = text.indexOf('"HARIMU_GRAY_PACK_2"');
