@@ -26,6 +26,7 @@ import { peoplesCongressNewsItems } from './korund-peoples-congress-day.ts'; // 
 import { aurelleCoronationDayNewsItems } from './aurelle-coronation-day-ceremony.ts'; // #1637
 import { aurelleHearthNightNewsItems } from './aurelle-hearth-night-ceremony.ts'; // #1654
 import { aurelleCharterFairNewsItems } from './aurelle-charter-fair-ceremony.ts'; // #1660
+import { orderAurelleCeremonies } from './aurelle-ceremony-order.ts'; // #1677 explicit docs §7.5 order for same-instant Aurelle ceremonies
 import { kindleBallotNightNewsItems } from './kindle-ballot-night-ceremony.ts'; // #1645
 import { kindleFoundersForgeNewsItems } from './kindle-founders-forge-ceremony.ts'; // #1663
 import { kindleMarketBellNewsItems } from './kindle-market-bell-ceremony.ts'; // #1671
@@ -99,7 +100,7 @@ export async function readNationalNews(db:GameDatabase,nationId:string,now:numbe
  if(nationId==='kindle'&&options.kindleNewspapers&&options.readerId)items.push(...await readPlayerArticles(db,'kindle',options.readerId,options.shadowMute)); // #1453 flag off never queries
  if(nationId==='aurelle'&&options.aurelleBroadsheets&&options.readerId)items.push(...await readPlayerArticles(db,'aurelle',options.readerId,options.shadowMute)); // #1475 flag off never queries
  if(nationId==='korund'&&options.korundStateMedia&&options.readerId)items.push(...await readKorundStateMediaArticles(db,options.readerId,now,options.shadowMute)); // #1469 flag off never queries
- return {nationId,...edition,fetchedAt:now,statistics:{citizens:register?.citizens??0,completedShifts:totals?.shifts??0,food:totals?.food??0},...(planStat ? {planStat} : {}),items:items.sort((a,b)=>b.occurredAt-a.occurredAt).slice(0,12)};
+ return {nationId,...edition,fetchedAt:now,statistics:{citizens:register?.citizens??0,completedShifts:totals?.shifts??0,food:totals?.food??0},...(planStat ? {planStat} : {}),items:orderAurelleCeremonies(items.sort((a,b)=>b.occurredAt-a.occurredAt)).slice(0,12)};
 }
 
 

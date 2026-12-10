@@ -139,7 +139,7 @@ test('newsEditionOptions passes hearthNight when the Hearth Night flag is on', a
   assert.deepEqual(hearthItems(korund), []);
 });
 
-test('mutants die: UTC-day Hearth Night clock, verbatim copy, Aurelle-only, flag-off, non-finite guard, shared-day order (mutantTree copies only, never lib/)', () => {
+test('mutants die: UTC-day Hearth Night clock, verbatim copy, Aurelle-only, flag-off, non-finite guard (shared-day order mutants live in tests/ceremony-cleanup-1677.test.mjs) (mutantTree copies only, never lib/)', () => {
   const cases = [
     { file: 'lib/aurelle-hearth-night-ceremony.ts', find: 'if (utcDayStartMs(last) === day) return last;', replace: 'if (last <= now) return last;', pattern: 'after the Hearth Night UTC day the ceremony is closed' },
     { file: 'lib/aurelle-hearth-night-ceremony.ts', find: 'if (utcDayStartMs(next) === day) return next;', replace: 'if (utcDayStartMs(next - 1) === day) return next;', pattern: 'after the Hearth Night UTC day the ceremony is closed' },
@@ -149,25 +149,16 @@ test('mutants die: UTC-day Hearth Night clock, verbatim copy, Aurelle-only, flag
     { file: 'lib/national-news.ts', find: "nationId==='aurelle'&&options.hearthNight", replace: "nationId==='aurelle'", pattern: 'flag off: Aurelle edition stays byte-identical' },
     { file: 'lib/national-news.ts', find: "nationId==='aurelle'&&options.hearthNight", replace: 'options.hearthNight', pattern: 'Kindle and Korund editions have none' },
     { file: 'lib/national-news.ts', find: '{ hearthNight: true }', replace: '{ }', pattern: 'newsEditionOptions passes hearthNight' },
-    { file: 'lib/national-news.ts', swap: [" if(nationId==='aurelle'&&options.coronationDay)items.push(...aurelleCoronationDayNewsItems(now)); // #1637 aurelle-coronation Gazette template on the #1191 Coronation Day UTC day\n", " if(nationId==='aurelle'&&options.hearthNight)items.push(...aurelleHearthNightNewsItems(now)); // #1654 aurelle-hearth-night Gazette template on the #1146 Hearth Night UTC day, after Coronation Day\n"], pattern: 'shared day: Hearth Night and Coronation Day both appear' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS;
   process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
   try {
     for (const c of cases) {
-      let restore;
-      if (c.swap) {
-        const [a, b] = c.swap;
-        const src = readFileSync(new URL(`../${c.file}`, import.meta.url), 'utf8');
-        assert.equal(src.split(a + b).length - 1, 1, 'Coronation Day push sits right before the Hearth Night push');
-        restore = tree.mutate(c.file, a + b, b + a);
-      } else {
-        restore = tree.mutate(c.file, c.find, c.replace);
-      }
+      const restore = tree.mutate(c.file, c.find, c.replace);
       try {
         const result = tree.run(['tests/aurelle-hearth-night-1654.test.mjs'], c.pattern);
-        assert.notEqual(result.status, 0, `mutant survived (${c.file}: ${c.replace ?? 'swap order'}):\n${result.stdout}\n${result.stderr}`);
+        assert.notEqual(result.status, 0, `mutant survived (${c.file}: ${c.replace}):\n${result.stdout}\n${result.stderr}`);
       } finally { restore(); }
     }
   } finally {

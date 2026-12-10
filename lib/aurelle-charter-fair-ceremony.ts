@@ -13,8 +13,8 @@ export function aurelleCharterFairAtOrBefore(nowMs: number): number {
 
 /** The Charter Fair instant whose real UTC day contains `nowMs`, or null on any other day (and for a non-finite clock, #1643). */
 export function aurelleCharterFairAt(nowMs: number): number | null {
-  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
   if (!Number.isFinite(nowMs)) return null; // #1643 non-finite clock: no ceremony
+  const now = Math.trunc(nowMs);
   const day = utcDayStartMs(now);
   const last = aurelleCharterFairAtOrBefore(now);
   const next = aurelleNextCharterFairAt(now);
