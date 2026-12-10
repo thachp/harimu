@@ -202,6 +202,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/aurelle-court-gazette-edition.ts', // #1674
     'lib/kindle-presidential-deadline.ts', // #1678
     'lib/morning-brief-notifications.ts', // #1681
+    'lib/korund-brief-rations.ts', // #1713
     'lib/kindle-pledge-tracker.ts', // #1687
     'lib/kindle-ballot-night-ceremony.ts', // #1645
     'lib/kindle-founders-forge-ceremony.ts', // #1663

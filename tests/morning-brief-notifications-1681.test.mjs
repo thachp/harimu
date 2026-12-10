@@ -140,7 +140,7 @@ test('page wiring: the flag comes from the snapshot, off passes the default sour
   const set = at('setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)');
   assert.ok(set > at('setAccountExportFlag(snapshot.flags?.accountExport === true)'), 'read beside the other snapshot flags');
   // #1698 (ARC A3): the flag gate moved into the exported helper briefSectionsFor() in lib/morning-brief.ts; the page's one brief call site passes the flag as `enabled`.
-  const use = at('}, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election })');
+  const use = at('}, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }');
   assert.ok(use > at('const briefSections = citizenNation && !guestActive ? briefSectionsFor('), 'the page passes the flag to the helper');
   assert.equal(page.split('briefSectionsFor(').length - 1, 1, 'one call site');
   const lib = read('lib/morning-brief.ts');
@@ -185,7 +185,7 @@ test('mutants die: petition filter, cap, order, nation gate, ballot conditions, 
     { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'briefNotificationsEnabled(env)', pattern: 'citizen snapshot' },
     { file: route, find: "/* #1538: only when on, so flag-off JSON is unchanged */ ...(briefNotificationsEnabled(env) && profile?.nation_id === 'kindle'", replace: 'true', pattern: 'citizen snapshot' },
     { file: 'lib/morning-brief.ts', find: 'const lists = notifications.enabled ? briefNotifications(notifications) : {};', replace: 'const lists = true ? briefNotifications(notifications) : {};', pattern: 'page wiring' },
-    { file: 'lib/morning-brief.ts', find: 'morningBriefSections({ ...input, ...lists }, notifications.enabled ? { ...morningBriefSources', replace: 'morningBriefSections({ ...input, ...lists }, true ? { ...morningBriefSources', pattern: 'page wiring' },
+    { file: 'lib/morning-brief.ts', find: 'const base = notifications.enabled ? { ...morningBriefSources', replace: 'const base = true ? { ...morningBriefSources', pattern: 'page wiring' },
     { file: page, find: '{ enabled: briefNotificationsFlag, nationId: citizenNationId', replace: '{ enabled: true, nationId: citizenNationId', pattern: 'page wiring' },
     { file: page, find: 'setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)', replace: 'setBriefNotificationsFlag(true)', pattern: 'page wiring' },
     { file: 'lib/aurelle-court-gazette-edition.ts', find: '  // The writers store occurred_at as ISO text only, which is why the LIMIT is applied before the parse below.\n', replace: '', pattern: 'one-line ISO comment' },

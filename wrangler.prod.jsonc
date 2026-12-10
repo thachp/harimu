@@ -317,7 +317,9 @@
       // #1681: the Kindle Morning brief gains a Notifications section: collecting collective petitions the citizen has not signed (newest 3) and the open presidential ballot they have not voted in (docs §11.2). Reads state the page already holds, no request, no write. Flag off: the brief and the citizen snapshot are unchanged. GRAY 125.
       "HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED": "false",
       // #1687: the Kindle government read gains pledgeTracker, the sitting AI President's platform pledges (roster by stored winner name, catalog cards; no kept/broken status), and the leader panel one "Platform pledges" section. One civic_elections read, Kindle only. Off, non-Kindle, no closed cycle or no roster match: no key, no section. GRAY 126 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
-      "HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED": "false"
+      "HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED": "false",
+      // #1713: the Korund Morning brief gains the "Check the state ration counter" notice in Notifications (docs §11.2), the same notice and conditions as the dock inbox, opening Market. Reads the page's korundPlan only: no request, no write. Flag off: the brief and the citizen snapshot are unchanged. GRAY 129 (HARIMU_GRAY_PACK_2)
+      "HARIMU_KORUND_BRIEF_RATIONS_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",
