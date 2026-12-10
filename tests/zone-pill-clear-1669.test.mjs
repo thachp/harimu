@@ -107,19 +107,24 @@ test('the Zone toggle stays clear of the World preview pill, and 100% text does 
     const fit = await page.evaluate(reach);
     assert.equal(fit.scroll, 0, JSON.stringify(fit));
     t.diagnostic(`100% dock-open scroll ${fit.scroll}`);
+    const scalesRun = new Map();
     for (const [w, h] of [[1280, 800], [1440, 900]]) {
+      const viewport = `${w}x${h}`, ran = new Set();
+      scalesRun.set(viewport, ran);
       await page.setViewportSize({ width: w, height: h });
       for (const scale of [1, 1.25, 1.5]) {
+        ran.add(scale);
         await page.setContent(pageHtml(scale, on, false), { waitUntil: 'load' });
         const laid = await page.evaluate(reach);
         assert.equal(laid.open, true, JSON.stringify({ w, scale }));
         assert.equal(laid.hit, true, JSON.stringify({ w, scale, tag: laid.tag, laid }));
         assert.equal(laid.tag === 'LABEL' || laid.tag === 'INPUT', true, laid.tag);
-        assert.equal(laid.intersects, false, JSON.stringify({ w, scale, laid }));
         if (w === 1280 && h === 800 && scale === 1) assert.equal(laid.inputMeets, false, `input ${JSON.stringify(laid.input)} pill ${JSON.stringify(laid.pill)}`);
+        assert.equal(laid.intersects, false, JSON.stringify({ w, scale, laid }));
         t.diagnostic(`${w}x${h} ${scale} scroll ${laid.scroll} top ${laid.scrollTop} pillH ${laid.pillH} gap ${laid.gap} stageBottom ${laid.stageBottom} label ${JSON.stringify(laid.label)} input ${JSON.stringify(laid.input)} pill ${JSON.stringify(laid.pill)}`);
       }
     }
+    for (const viewport of ['1280x800', '1440x900']) assert.deepEqual(scalesRun.get(viewport), new Set([1, 1.25, 1.5]), viewport);
     await page.close();
   } finally { await browser.close(); }
 });

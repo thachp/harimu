@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { briefNotifications, readBriefPetitions } from '../lib/morning-brief-notifications.ts';
-import { morningBriefSections, morningBriefSources } from '../lib/morning-brief.ts';
+import { briefSectionsFor, morningBriefSections, morningBriefSources } from '../lib/morning-brief.ts';
 import { localRuntime } from './helpers/local-runtime.mjs';
 import { mutantTree } from './helpers/mutant-tree.mjs';
 import { createRequire } from 'node:module';
@@ -139,23 +139,8 @@ test('brief: the snapshot list is used as is, capped at 3, and falls back to the
   for (const nationId of ['korund', 'aurelle']) assert.deepEqual(briefNotifications({ nationId, petitions: shared, briefPetitions: [{ id: 'n1', title: 'N1' }], election: null }).petitions, [], nationId);
 });
 
-/** Page wiring, rendered (replaces the source-text pin of the #1681 page-wiring test). The brief's input expression is taken from app/page.tsx and evaluated
- *  against page-state values, then the MorningBrief component is rendered to HTML. */
-function pageBriefInput() {
-  const page = read('app/page.tsx');
-  const start = page.indexOf('const briefSections = ');
-  assert.notEqual(start, -1);
-  const end = page.indexOf(';\n', start);
-  const stmt = page.slice(start, end);
-  const call = stmt.indexOf('morningBriefSections(');
-  const open = call + 'morningBriefSections('.length;
-  let depth = 1, i = open;
-  for (; i < stmt.length && depth > 0; i += 1) { if (stmt[i] === '(') depth += 1; else if (stmt[i] === ')') depth -= 1; }
-  const args = stmt.slice(open, i - 1);
-  const NAMES = ['citizenNation', 'citizenNationId', 'guestActive', 'briefInventory', 'capacity', 'guideNow', 'marketShown', 'activeShift', 'government', 'briefHeadlines', 'briefNotificationsFlag', 'briefNotifications', 'collectivePetitions', 'briefPetitions', 'election', 'morningBriefSources', 'morningBriefSections'];
-  return (values) => new Function(...NAMES, `return morningBriefSections(${args});`)(...NAMES.map((n) => values[n]));
-}
-
+/** #1698 (ARC A3): the parenthesis-matching cut of the page's brief expression is gone. The page's one brief call site is the exported helper briefSectionsFor(),
+ *  which the rendered test below imports and calls directly. A source pin only checks that the page calls it once, with the snapshot's briefPetitions. */
 test('page keeps the snapshot field: hydrate stores briefPetitions and the brief input reads it', () => {
   const page = read('app/page.tsx');
   assert.notEqual(page.indexOf("if ('briefPetitions' in snapshot) setBriefPetitions(snapshot.briefPetitions ?? null); // #1694"), -1);
@@ -163,7 +148,6 @@ test('page keeps the snapshot field: hydrate stores briefPetitions and the brief
 });
 
 test('rendered page wiring: flag on renders the snapshot petition list in Notifications with Government links; flag off renders no Notifications', async () => {
-  const run = pageBriefInput();
   const require = createRequire(import.meta.url);
   const React = require('react');
   const { renderToStaticMarkup } = require('react-dom/server');
@@ -172,13 +156,20 @@ test('rendered page wiring: flag on renders the snapshot petition list in Notifi
   const { MorningBrief } = exports;
   const base = { citizenNation: { id: 'kindle' }, guestActive: false, briefHeadlines: null, citizenNationId: 'kindle', guestActive: false, briefInventory: 2, capacity: 12, guideNow: NOW * 1000, marketShown: true, activeShift: null, government: null, briefHeadlines: null, briefNotifications, collectivePetitions: { petitions: [] }, election: null, morningBriefSources, morningBriefSections };
   const list = [{ id: 'n1', title: 'Unsigned one' }, { id: 'n2', title: 'Unsigned two' }];
-  const on = run({ ...base, briefNotificationsFlag: true, briefPetitions: list });
+  const input = { food: base.briefInventory, capacity: base.capacity, now: base.guideNow, nationId: base.citizenNation.id, marketOpen: base.marketShown, shift: null, leaderOrder: null, headlines: [] };
+  const lists = (enabled) => ({ enabled, nationId: base.citizenNationId, petitions: base.collectivePetitions, briefPetitions: list, election: base.election });
+  const on = briefSectionsFor(input, lists(true));
   const html = renderToStaticMarkup(React.createElement(MorningBrief, { nationName: 'Kindle', sections: on, onNavigate() {}, onClose() {} }));
   const at = (text) => { const i = html.indexOf(text); assert.notEqual(i, -1, text); return i; };
   assert.ok(at('<h3>Notifications</h3>') < at('Unsigned one'));
   assert.ok(at('Unsigned one') < at('Unsigned two'));
   assert.notEqual(html.indexOf('Open petition'), -1);
-  const off = run({ ...base, briefNotificationsFlag: false, briefPetitions: list });
+  const off = briefSectionsFor(input, lists(false));
+  assert.equal(JSON.stringify(off), JSON.stringify(morningBriefSections(input)), 'flag off: the helper is exactly morningBriefSections with the default sources');
+  const page = read('app/page.tsx');
+  assert.equal(page.split('briefSectionsFor(').length - 1, 1, 'one call site in app/page.tsx');
+  assert.notEqual(page.indexOf('enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election })'), -1, 'the page passes the flag and the snapshot list');
+  assert.equal(page.indexOf('morningBriefSections('), -1, 'the page no longer builds the brief itself');
   const offHtml = renderToStaticMarkup(React.createElement(MorningBrief, { nationName: 'Kindle', sections: off, onNavigate() {}, onClose() {} }));
   assert.equal(offHtml.indexOf('Notifications'), -1, 'flag off: no Notifications section');
   assert.equal(offHtml.indexOf('Unsigned one'), -1);

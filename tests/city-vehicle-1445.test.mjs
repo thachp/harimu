@@ -49,7 +49,8 @@ test('flag is index 79, pack length 83, on only for the exact string "true", and
     const gable = vehicleLook('confluence').pieces.filter(p => p.color === cabin), stepped = vehicleLook('korund').pieces.filter(p => p.color === cabin), flat = vehicleLook('kindle').pieces.find(p => p.color === cabin);
     assert.equal(gable.length, 2); assert.ok(gable[1].sy > gable[0].sy && gable[1].sx < gable[0].sx); assert.equal(vehicleLook('confluence', true).pieces.filter(p => p.color === cabin).length, 1);
     assert.equal(stepped.length, 2); assert.ok(stepped[1].sx < stepped[0].sx && stepped[1].y > stepped[0].y); assert.equal(vehicleLook('korund', true).pieces.filter(p => p.color === cabin).length, 1);
-    assert.ok(flat.sy <= 0.1 && flat.sx > 0.6); assert.equal(vehicleLook('ilmar').pieces.filter(p => p.shape === 'sphere').length, 1);
+    assert.ok(flat.sy <= 0.1 && flat.sx > 0.6);
+    for (const low of [false, true]) { const spheres = vehicleLook('ilmar', low).pieces.filter(p => p.shape === 'sphere'); assert.equal(spheres.length, 1, low ? 'low' : 'full'); assert.deepEqual(spheres[0], { shape: 'sphere', x: 0, y: 0.78, z: -0.1, sx: 0.52, sy: 0.36, sz: 0.52, color: cabin }); }
     for (const id of placeNationIds) if (id !== 'aurelle') { const body = vehicleLook(id).pieces[0]; assert.equal(body.color, vehicleLook(id).body); assert.deepEqual([body.x, body.z, body.sx, body.sz], [0, 0, 0.9, 1.7]); assert.ok(Math.abs(body.y + body.sy / 2 - 0.6) < 1e-9 && Math.abs(body.sy - 0.28) < 1e-9, id); assert.equal(vehicleLook(id).cart, false); }
     const cart = vehicleLook('aurelle'), horse = cart.pieces.find(p => p.shape === 'box' && p.z > 0), bed = cart.pieces.find(p => p.sz > 0.8);
     assert.equal(cart.cart, true); assert.equal(cart.pieces.filter(p => p.shape === 'cylinder').length, 2); assert.ok(cart.pieces.filter(p => p.shape === 'cylinder').every(wheel => wheel.color === brown)); assert.equal(cart.pieces.filter(p => p.shape === 'sphere').length, 0);
