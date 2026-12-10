@@ -4,7 +4,7 @@ import { flagOn } from './flag-pack.mjs';
 
 /** #1700 (docs §12.4 "Currency Confidence … falls with … sanctions"): Aurelle's Crown Currency Confidence loses points for embargoes and targeted goods sanctions
  *  that are in force AGAINST Aurelle, as of `at` (imposed_at ≤ at, and lifted_at is null or > at), derived on read like #1515's lost wars. Read-only; no write, no migration.
- *  GATES (ARC on #1700): the dedicated flag HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED (GRAY 127) ANDed with HARIMU_CROWN_DEBASEMENT_ENABLED and, per measure, with that
+ *  GATES (ARC on #1700): the dedicated flag HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED (GRAY 128) ANDed with HARIMU_CROWN_DEBASEMENT_ENABLED and, per measure, with that
  *  measure's own flag (HARIMU_EMBARGO_ENABLED for embargoes, HARIMU_TARGETED_SANCTIONS_ENABLED for targeted sanctions). One predicate per measure, used both to decide what
  *  is read and what is counted, so the overlap below follows exactly the embargoes this term counts.
  *  OVERLAP (ARC on #1700, option B, mirroring #1689): a targeted sanction counts 0 when an embargo this term is counting covers the same pair. Only embargoes against Aurelle

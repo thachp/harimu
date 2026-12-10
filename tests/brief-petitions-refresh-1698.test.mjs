@@ -129,14 +129,14 @@ test('A2: the panel reports the signed petition id only after a successful sign,
 
 test('A1: the citizen reset path clears briefPetitions next to collectivePetitions', () => {
   const page = read('app/page.tsx');
-  assert.notEqual(page.indexOf('setCollectivePetitions(null);setBriefPetitions(null);setElection(null);'), -1);
-  const hydrate = page.indexOf("if ('briefPetitions' in snapshot) setBriefPetitions(snapshot.briefPetitions ?? null); // #1694");
+  assert.notEqual(page.indexOf('setCollectivePetitions(null);setBriefPetitions(null);signedBriefPetitionIds.current.clear();setElection(null);'), -1);
+  const hydrate = page.indexOf("if ('briefPetitions' in snapshot) setBriefPetitions(filterSignedBriefPetitions(snapshot.briefPetitions ?? null, signedBriefPetitionIds.current)); // #1694, #1710");
   assert.notEqual(hydrate, -1, 'the snapshot still hydrates it');
 });
 
 test('A2 wiring: the page passes onSigned to the panel, which drops that id from briefPetitions with the helper', () => {
   const page = read('app/page.tsx');
-  assert.notEqual(page.indexOf('onSigned={(petitionId)=>setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId))}'), -1);
+  assert.notEqual(page.indexOf('onSigned={(petitionId)=>{signedBriefPetitionIds.current.add(petitionId);setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId));}}'), -1);
   assert.equal(page.indexOf("fetch('/api/petitions'"), -1, 'no refetch');
 });
 
@@ -169,7 +169,7 @@ test('mutants die: reset clear, sign report, local drop, helper gate and call si
     { file: lib, find: 'list.filter((p) => p.id !== petitionId)', replace: 'list.filter((p) => p.id === petitionId)', pattern: 'A2: dropSignedBriefPetition' },
     { file: lib, find: 'list.filter((p) => p.id !== petitionId)', replace: '[...list]', pattern: 'A2: signing a petition outside' },
     { file: lib, find: 'return list === null ? null : list.filter', replace: 'return list === null ? [] : list.filter', pattern: 'A2: dropSignedBriefPetition' },
-    { file: page, find: 'onSigned={(petitionId)=>setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId))}', replace: '', pattern: 'A2 wiring' },
+    { file: page, find: 'onSigned={(petitionId)=>{signedBriefPetitionIds.current.add(petitionId);setBriefPetitions(current=>dropSignedBriefPetition(current,petitionId));}}', replace: '', pattern: 'A2 wiring' },
     { file: brief, find: 'const lists = notifications.enabled ? briefNotifications(notifications) : {};', replace: 'const lists = true ? briefNotifications(notifications) : {};', pattern: 'A3: the exported helper' },
     { file: brief, find: 'notifications.enabled ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources', replace: '{ ...morningBriefSources, petitions: true, ballots: true }', pattern: 'A3: the exported helper' },
   ];

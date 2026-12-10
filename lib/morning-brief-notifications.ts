@@ -45,3 +45,11 @@ export async function readBriefPetitions(db: GameDatabase, userId: string, now: 
 export function dropSignedBriefPetition<T extends { id: string }>(list: readonly T[] | null, petitionId: string): T[] | null {
   return list === null ? null : list.filter((p) => p.id !== petitionId);
 }
+
+/** #1710 (ARC ruling 7588542643): a full citizen GET that started before a sign can resolve after it. Signing cannot be undone, so a snapshot's briefPetitions list is
+ *  filtered through the ids signed this session (page-local set, cleared on the citizen reset path). Null stays null; an unchanged list keeps its reference. */
+export function filterSignedBriefPetitions<T extends { id: string }>(list: T[] | null, signedIds: ReadonlySet<string>): T[] | null {
+  if (list === null || signedIds.size === 0) return list;
+  const kept = list.filter((p) => !signedIds.has(p.id));
+  return kept.length === list.length ? list : kept;
+}

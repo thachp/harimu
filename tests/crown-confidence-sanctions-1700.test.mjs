@@ -1,5 +1,5 @@
 /** #1700 (ARC on #1700, docs §12.4 "Currency Confidence … falls with … sanctions"): in-force embargoes (−5 each) and targeted goods sanctions (−3 each) imposed ON Aurelle lower Crown Currency
- *  Confidence at read time, combined cap −15, separate from the −30 lost-war cap. Dedicated flag HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED (GRAY 127) ANDed with HARIMU_CROWN_DEBASEMENT_ENABLED
+ *  Confidence at read time, combined cap −15, separate from the −30 lost-war cap. Dedicated flag HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED (GRAY 128) ANDed with HARIMU_CROWN_DEBASEMENT_ENABLED
  *  and each measure's own flag. Overlap option B: a sanction counts 0 where an embargo counted here covers its pair. Confidence only; derived on read; no migration. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

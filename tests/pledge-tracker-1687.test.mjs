@@ -144,9 +144,9 @@ test('mutants die: flag, nation, roster match, catalog guard, payload, party, re
     { file: P, find: "{snapshot.pledgeTracker && snapshot.nationId==='kindle' &&", replace: '{snapshot.pledgeTracker &&', pattern: 'panel:' },
     { file: P, find: '<h4>Platform pledges</h4>', replace: '<h4>Pledge Tracker</h4>', pattern: 'panel:' },
     { file: P, find: '<li key={item.key}>{item.card}</li>', replace: '<li key={item.key}>{item.key}</li>', pattern: 'panel:' },
-    { file: R, find: '    government: await withPledgeTracker(database, ', replace: '    government: await ((db, value) => value)(database, ', pattern: G },
-    { file: R, find: 'ok:true, government: await withPledgeTracker(database, ', replace: 'ok:true, government: await ((db, value) => value)(database, ', pattern: G },
-    { file: R, find: 'government:await withPledgeTracker(database, ', replace: 'government:await ((db, value) => value)(database, ', pattern: G },
+    { file: R, find: '    government: await withPartyPlankRanking(database, await withPledgeTracker(database, ', replace: '    government: await withPartyPlankRanking(database, await ((db, value) => value)(database, ', pattern: G },
+    { file: R, find: 'ok:true, government: await withPartyPlankRanking(database, await withPledgeTracker(database, ', replace: 'ok:true, government: await withPartyPlankRanking(database, await ((db, value) => value)(database, ', pattern: G },
+    { file: R, find: 'government:await withPartyPlankRanking(database, await withPledgeTracker(database, ', replace: 'government:await withPartyPlankRanking(database, await ((db, value) => value)(database, ', pattern: G },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
