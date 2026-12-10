@@ -1,6 +1,8 @@
 import type {GameDatabase} from './database-contract';
 import { embargoStabilityDetail, embargoStabilityPoints } from './embargo-stability-rules.ts'; // #1526
 import type { EmbargoStabilityMap } from './embargo-stability.ts'; // #1526
+import { sanctionStabilityDetail, sanctionStabilityPoints } from './sanction-stability-rules.ts'; // #1689
+import type { SanctionStabilityMap } from './sanction-stability.ts'; // #1689
 /** Mirrors world-simulation tickSeconds (one game day); duplicated to avoid an import cycle. */
 export const tickSeconds = 7200;
 
@@ -41,8 +43,11 @@ export type StabilityInputs = {
  /** #1526: in-force embargo counts as of the tick, only while HARIMU_EMBARGO_STABILITY_ENABLED and HARIMU_EMBARGO_ENABLED are on. Absent when zero, so flag-off inputs_json is unchanged. */
  embargoesAgainstUs?: number;
  embargoesWeImpose?: number;
+ /** #1689: in-force targeted goods sanction counts as of the tick (an embargo-covered pair counts 0), only while HARIMU_TARGETED_SANCTIONS_ENABLED and HARIMU_EMBARGO_STABILITY_ENABLED are on. Absent when zero, so flag-off inputs_json is unchanged. */
+ sanctionsAgainstUs?: number;
+ sanctionsWeImpose?: number;
 };
-export type StabilityInputId = 'baseline'|'food'|'work'|'promises'|'petitions'|'festival'|'war'|'harmony'|'ration'|'rationRecovery'|'currency'|'embargo';
+export type StabilityInputId = 'baseline'|'food'|'work'|'promises'|'petitions'|'festival'|'war'|'harmony'|'ration'|'rationRecovery'|'currency'|'embargo'|'sanctions';
 export type ScoreTerm = {input: StabilityInputId; points: number; detail: string};
 export type StabilityScore = {stability: number; unrest: number; breakdown: {stability: ScoreTerm[]; unrest: ScoreTerm[]}};
 export type StabilityRecord = StabilityScore & {nationId: StabilityNation; tick: number; scheduledAt: number; inputs: StabilityInputs};
@@ -129,6 +134,11 @@ export function computeStability(raw: Partial<StabilityInputs>): StabilityScore 
   const rawPts = embargoStabilityPoints(counts);
   if (rawPts !== 0) { const base = stability.reduce((t, x) => t+x.points, 0), pts = Math.max(-base, Math.min(0, rawPts));
    if (pts !== 0) stability.push({input:'embargo',points:pts,detail:embargoStabilityDetail(counts)}); } }
+ // #1689 [ARC on #1689, citing docs §13.3 Feedback]: a separate targeted-sanctions term (target −2, sanctioner −1 per in-force sanction, capped at −4), Stability only, fitted like the embargo term.
+ { const counts = { sanctionsAgainstUs: raw.sanctionsAgainstUs, sanctionsWeImpose: raw.sanctionsWeImpose };
+  const rawPts = sanctionStabilityPoints(counts);
+  if (rawPts !== 0) { const base = stability.reduce((t, x) => t+x.points, 0), pts = Math.max(-base, Math.min(0, rawPts));
+   if (pts !== 0) stability.push({input:'sanctions',points:pts,detail:sanctionStabilityDetail(counts)}); } }
  const unrest: ScoreTerm[] = [
   {input:'baseline',points:unrestBaseline,detail:'Baseline'},
   {input:'food',points:food.unrest,detail:foodDetail},{input:'work',points:work.unrest,detail:workDetail},
@@ -169,8 +179,8 @@ export async function readStabilityInputs(db: GameDatabase, nationId: StabilityN
 }
 
 /** Statements that record one game day's scores. INSERT OR IGNORE makes retries no-ops. */
-export async function stabilityStatements(db: GameDatabase, tick: number, scheduledAt: number, now: number, options: {holidayNations?: ReadonlySet<string>; warWeariness?: Readonly<Record<string, number>>; dormantBefore?: string; harmony?: Readonly<Record<string, number>>; rationCuts?: number; rationRecovery?: number; crownConfidence?: number; embargo?: EmbargoStabilityMap | null} = {}) {
- return Promise.all(stabilityNations.map(async nationId => { const inputs = await readStabilityInputs(db, nationId, scheduledAt, options); if (nationId === 'korund' && options.rationCuts) inputs.rationCuts = options.rationCuts; if (nationId === 'korund' && options.rationRecovery) inputs.rationRecovery = options.rationRecovery; if (nationId === 'aurelle' && options.crownConfidence !== undefined) inputs.crownConfidence = options.crownConfidence; const embargo = options.embargo?.[nationId]; if (embargo && (embargo.embargoesAgainstUs > 0 || embargo.embargoesWeImpose > 0)) { inputs.embargoesAgainstUs = embargo.embargoesAgainstUs; inputs.embargoesWeImpose = embargo.embargoesWeImpose; } const score = computeStability(inputs);
+export async function stabilityStatements(db: GameDatabase, tick: number, scheduledAt: number, now: number, options: {holidayNations?: ReadonlySet<string>; warWeariness?: Readonly<Record<string, number>>; dormantBefore?: string; harmony?: Readonly<Record<string, number>>; rationCuts?: number; rationRecovery?: number; crownConfidence?: number; embargo?: EmbargoStabilityMap | null; sanctions?: SanctionStabilityMap | null} = {}) {
+ return Promise.all(stabilityNations.map(async nationId => { const inputs = await readStabilityInputs(db, nationId, scheduledAt, options); if (nationId === 'korund' && options.rationCuts) inputs.rationCuts = options.rationCuts; if (nationId === 'korund' && options.rationRecovery) inputs.rationRecovery = options.rationRecovery; if (nationId === 'aurelle' && options.crownConfidence !== undefined) inputs.crownConfidence = options.crownConfidence; const embargo = options.embargo?.[nationId]; if (embargo && (embargo.embargoesAgainstUs > 0 || embargo.embargoesWeImpose > 0)) { inputs.embargoesAgainstUs = embargo.embargoesAgainstUs; inputs.embargoesWeImpose = embargo.embargoesWeImpose; } const sanction = options.sanctions?.[nationId]; if (sanction && (sanction.sanctionsAgainstUs > 0 || sanction.sanctionsWeImpose > 0)) { inputs.sanctionsAgainstUs = sanction.sanctionsAgainstUs; inputs.sanctionsWeImpose = sanction.sanctionsWeImpose; } const score = computeStability(inputs);
   return db.prepare('INSERT OR IGNORE INTO nation_stability_scores (nation_id,tick,scheduled_at,computed_at,stability,unrest,inputs_json,breakdown_json) VALUES (?,?,?,?,?,?,?,?)')
    .bind(nationId, tick, scheduledAt, now, score.stability, score.unrest, JSON.stringify(inputs), JSON.stringify(score.breakdown)); }));
 }
