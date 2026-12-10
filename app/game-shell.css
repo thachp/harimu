@@ -446,6 +446,12 @@ html[data-harimu-reduced-motion] .game-countdown{animation:none;transition:none}
 .map-ownership[data-low-graphics]>span{outline:0}
 /* #1597 (docs §23.2): contested and occupied glyphs sit above the nation symbol. No fill in either graphics mode. */
 .map-ownership>span[data-status]{width:auto;height:auto;background:none;outline:0;color:#f3ecd6;transform:translate(-50%,-150%);z-index:1;white-space:nowrap}
+/* #1666: Unknown land on the globe. Same 14px cell as Ownership. The words do not fit, so the cell is the fill and the legend is the line. Not a toggle. */
+.map-unknown{position:absolute;z-index:1;inset:0;overflow:hidden;pointer-events:none}
+.map-unknown>span[hidden]{display:none}
+.map-unknown>span{position:absolute;transform:translate(-50%,-50%);width:calc(14px * var(--text-scale, 1));height:calc(14px * var(--text-scale, 1));border-radius:2px;background:#d8d4cc;pointer-events:none}
+.map-unknown-legend{position:absolute;z-index:2;top:12px;right:12px;display:flex;align-items:center;gap:6px;margin:0;padding:4px 8px;background:#0b2631e8;border:1px solid #365c69;border-radius:3px;color:#f3ecd6;font-size:calc(12px * var(--text-scale, 1));line-height:1.2;pointer-events:none}
+.map-unknown-legend>span{width:14px;height:14px;border-radius:2px;flex:none}
 .map-resources{position:absolute;z-index:1;inset:0;overflow:hidden;pointer-events:none}
 .map-resources>span[hidden]{display:none}
 .map-resources>span{position:absolute;transform:translate(15%,-115%);font-size:calc(11px * var(--text-scale, 1));line-height:1;color:#f3ecd6;text-shadow:0 0 2px #0b2631,0 0 2px #0b2631}
