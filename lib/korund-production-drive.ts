@@ -14,8 +14,8 @@ export function korundQuotaRallyAtOrBefore(nowMs: number): number {
 
 /** Rally instant whose real UTC day covers `nowMs`, or null when that day is not a Rally day. */
 export function korundProductionDriveRallyAt(nowMs: number): number | null {
-  const now = Number.isFinite(nowMs) ? Math.trunc(nowMs) : 0;
   if (!Number.isFinite(nowMs)) return null; // #1643 non-finite clock: no ceremony
+  const now = Math.trunc(nowMs);
   const day = utcDayStartMs(now);
   const last = korundQuotaRallyAtOrBefore(now);
   const next = korundNextQuotaRallyAt(now);
