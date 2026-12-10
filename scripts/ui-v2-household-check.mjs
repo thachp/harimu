@@ -1,6 +1,6 @@
 /** #392 S9 check: the Household panel (NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD) in the real GameShell side panel, Household view, S3 panel, S4 rail and S8 mobile on as in preview,
- *  flag off and on, at 1280x800, 390x844, 320x700 and 320x640, 100/125/150% text. Flag on: Wallet, Food, Residence and Pantry stats and four family cards sit inside the
- *  panel; no text is clipped or splits mid-word; portraits load and are decorative; cards never overflow. Flag off: no Household panel. Both: no sideways scroll.
+ *  flag off and on, at 1280x800, 390x844, 320x700 and 320x640, 100/125/150% text. Flag on: Wallet, Food, Residence and Pantry stats and one self-only household card (#1718) sit inside the
+ *  panel; no text is clipped or splits mid-word; the nation's crest is in the portrait slot and is decorative (aria-hidden); the card never overflows. Flag off: no Household panel. Both: no sideways scroll.
  *  With LAYOUT_SHOTS_DIR, panel shots go to docs/screenshots/392-s9. Used by hud-layout-check.mjs; runs on its own too. */
 import { readFile } from 'node:fs/promises';
 import { bundleShell, shellProps } from './hud-tooltip-check.mjs';
@@ -10,7 +10,7 @@ const entry = `
   import React from 'react'; import { createRoot } from 'react-dom/client'; import { GameShell } from './app/game-shell.tsx'; import { HouseholdSummary } from './app/scene-panels-v2.tsx';
   window.mount = props => { window.__root?.unmount(); window.__root = createRoot(document.getElementById('root'));
     window.__root.render(<GameShell {...props} onNavigate={() => {}} onSelectNation={() => {}} accountControls={null}
-      panel={<HouseholdSummary nation={{ name: 'Kindle Republic', currency: 'Spark' }} walletMinor={4000} inventory={[{ item: 'food', quantity: 6 }, { item: 'materials', quantity: 2 }]} residence="Forgehaven" />} />); };`;
+      panel={<HouseholdSummary nation={{ id: 'kindle', name: 'Kindle Republic', currency: 'Spark' }} walletMinor={4000} inventory={[{ item: 'food', quantity: 6 }, { item: 'materials', quantity: 2 }]} residence="Forgehaven" />} />); };`;
 
 /** Runs in the page. */
 const probe = on => {
@@ -47,7 +47,6 @@ export async function checkUiV2Household({ browser, css, preflight, failures, ro
       await page.setContent(`<!doctype html><html style="--text-scale:${scale}"><head><base href="https://harimu.test/"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${preflight}${css}${panelCss}</style></head><body><div id="root"></div></body></html>`);
       await page.addScriptTag({ content: script }); await page.evaluate(p => window.mount(p), { ...shellProps, view: 'household' });
       await page.waitForSelector('.game-inspector', { state: 'attached' });
-      
       await page.waitForTimeout(150);
       const issues = await page.evaluate(probe, on); for (const i of issues) failures.push(`${id}: ${i}`);
       rows.push(`${id}${issues.length ? ' ✗' : ''}`);

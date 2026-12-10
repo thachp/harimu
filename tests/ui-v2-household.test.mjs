@@ -126,9 +126,9 @@ test('#1718 flag off: the Household panel renders nothing at all, so the self ca
 });
 
 test('#1718 the four Vale portrait files are gone and nothing references them', async () => {
-  const { execFileSync } = await import('node:child_process');
-  const listed = execFileSync('git', ['ls-files', 'public/assets/household'], { cwd: new URL('..', import.meta.url).pathname }).toString().trim();
-  assert.equal(listed, '', 'no household portrait asset is tracked');
+  let files = [];
+  try { files = await readdir(new URL('../public/assets/household', import.meta.url)); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+  assert.deepEqual(files, [], 'no household portrait asset remains (works without a .git directory)');
   for (const f of ['app/scene-panels-v2.tsx', 'lib/ui-v2-household.ts', 'wrangler.jsonc', 'wrangler.prod.jsonc', 'scripts/ui-v2-household-check.mjs', 'app/panel-v2.css']) {
     assert.doesNotMatch(await read(f), /valeFamily|assets\/household|-vale\.webp/, f);
   }
