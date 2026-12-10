@@ -22,10 +22,12 @@ const probe = on => {
   const box = root.getBoundingClientRect(), inside = r => r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
   const dts = [...root.querySelectorAll('.panel-v2-stats dt')].map(d => d.textContent).join();
   if (dts !== 'Wallet,Food,Residence,Pantry') issues.push(`stats are ${dts}`);
-  const cards = [...root.querySelectorAll('.household-v2-family li')]; if (cards.length !== 4) issues.push(`${cards.length} family cards`);
-  for (const c of cards) { const img = c.querySelector('img'), r = c.getBoundingClientRect(), name = c.querySelector('strong')?.textContent;
+  const cards = [...root.querySelectorAll('.household-v2-family li')]; if (cards.length !== 1) issues.push(`${cards.length} household cards, expected the one self card`); // #1718
+  for (const c of cards) { const crest = c.querySelector('.nation-crest'), r = c.getBoundingClientRect(), name = c.querySelector('strong')?.textContent;
     if (!inside(r)) issues.push(`${name}: card overflows the panel`);
-    if (!img || !img.complete || img.naturalWidth === 0) issues.push(`${name}: portrait did not load`); else if (img.getAttribute('alt') !== '') issues.push(`${name}: portrait is not decorative`); }
+    if (name !== 'You') issues.push(`card text is "${name}", expected "You"`);
+    if (c.querySelector('img') || root.querySelector('img[src*="-vale"]')) issues.push(`${name}: a Vale portrait is still shown`);
+    if (!crest) issues.push(`${name}: no nation crest in the portrait slot`); else if (crest.querySelector('svg')?.getAttribute('aria-hidden') !== 'true') issues.push(`${name}: crest is not decorative`); }
   for (const el of root.querySelectorAll('h2, dt, dd, strong, small')) {
     if (!inside(el.getBoundingClientRect()) || el.scrollWidth > el.clientWidth + 1) issues.push(`"${el.textContent}" is clipped or overflows`);
     for (const node of [...el.childNodes].filter(n => n.nodeType === 3)) for (const m of node.textContent.matchAll(/\S+/g)) {
@@ -39,14 +41,13 @@ const probe = on => {
 export async function checkUiV2Household({ browser, css, preflight, failures, rows }) {
   const shots = process.env.LAYOUT_SHOTS_DIR, panelCss = await readFile(new URL('../app/panel-v2.css', import.meta.url), 'utf8');
   for (const flag of ['false', 'true']) {
-    const script = await bundleShell(entry, { NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD: flag, NEXT_PUBLIC_HARIMU_UI_V2_PANEL: 'true', NEXT_PUBLIC_HARIMU_UI_V2_RAIL: 'true', NEXT_PUBLIC_HARIMU_UI_V2_MOBILE: 'true' }), on = flag === 'true';
+    const script = await bundleShell(entry, { NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD: flag, NEXT_PUBLIC_HARIMU_UI_V2_PANEL: 'true', NEXT_PUBLIC_HARIMU_UI_V2_RAIL: 'true', NEXT_PUBLIC_HARIMU_UI_V2_MOBILE: 'true', NEXT_PUBLIC_HARIMU_UI_V2_CREST: 'true' }), on = flag === 'true';
     for (const [w, h] of [[1280, 800], [390, 844], [320, 700], [320, 640]]) for (const scale of [1, 1.25, 1.5]) {
       const id = `${w}x${h} @${scale * 100}% S9 household (flag ${on ? 'on' : 'off'})`, context = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: w <= 760 }), page = await context.newPage(); page.setDefaultTimeout(90000);
-      await page.route('**/assets/household/*', r => r.fulfill({ path: new URL(`../public/assets/household/${r.request().url().split('/').pop()}`, import.meta.url).pathname }));
       await page.setContent(`<!doctype html><html style="--text-scale:${scale}"><head><base href="https://harimu.test/"><meta name="viewport" content="width=device-width,initial-scale=1"><style>${preflight}${css}${panelCss}</style></head><body><div id="root"></div></body></html>`);
       await page.addScriptTag({ content: script }); await page.evaluate(p => window.mount(p), { ...shellProps, view: 'household' });
       await page.waitForSelector('.game-inspector', { state: 'attached' });
-      if (on) await page.waitForFunction(() => [...document.querySelectorAll('.household-v2-family img')].every(i => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {});
+      
       await page.waitForTimeout(150);
       const issues = await page.evaluate(probe, on); for (const i of issues) failures.push(`${id}: ${i}`);
       rows.push(`${id}${issues.length ? ' ✗' : ''}`);

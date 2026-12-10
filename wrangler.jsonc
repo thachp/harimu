@@ -486,7 +486,7 @@
     "NEXT_PUBLIC_HARIMU_UI_V2_CITY": "true",
     // #392 S8: phone layout for UI v2 (rail and tabs as a bottom tab bar, panel as a bottom sheet); needs UI_V2_RAIL.
     "NEXT_PUBLIC_HARIMU_UI_V2_MOBILE": "true",
-    // #392 S9: Household panel in the v2 shape (Wallet, Food, Residence, Pantry rows; family cards with the Vale portraits); existing data only.
+    // #392 S9: Household panel in the v2 shape (Wallet, Food, Residence, Pantry rows; one self-only household card with the nation crest (#1718)); existing data only.
     "NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD": "true",
     // #988/#1008/#1009/#1039/#1040/#1041/#1042/#1048/#1050/#1055/#1063/#1076/#1082/#1088/#1089/#1091/#1100/#1104/#1064/#1124/#1152/#1158/#1166/#1174/#392: UI flags share one JSON binding (Cloudflare text-binding limit). Preview on, production off.
     // The client build expands each NEXT_PUBLIC_* name. HARIMU_WORLD_AGES_ENABLED, HARIMU_FAITH_FESTIVAL_HUD_ENABLED and HARIMU_HOARVALE_ASSENT_ENABLED stay in the pack and are read with flagOn. A direct string binding still wins.
