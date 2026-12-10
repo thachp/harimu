@@ -1,5 +1,5 @@
 /** #1689: in-force targeted goods sanctions (#601) lower Stability on both sides (target −2, sanctioner −1, combined cap −4), a separate term from the #1526 embargo term.
- *  ARC on #1689: an in-force embargo on the same pair makes the sanction count 0; the term needs HARIMU_TARGETED_SANCTIONS_ENABLED and HARIMU_EMBARGO_STABILITY_ENABLED. */
+ *  ARC on #1689, follow-up 7583478514: a sanction on a pair counts 0 only while the #1526 embargo term is charging that pair's embargo (HARIMU_EMBARGO_STABILITY_ENABLED and HARIMU_EMBARGO_ENABLED both on); the term itself needs HARIMU_TARGETED_SANCTIONS_ENABLED and HARIMU_EMBARGO_STABILITY_ENABLED. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { localRuntime } from './helpers/local-runtime.mjs';
