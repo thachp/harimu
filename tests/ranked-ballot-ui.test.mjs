@@ -87,6 +87,18 @@ test('#1416 a closed ballot shows each district with the #609 caption; an open b
  assert.doesNotMatch(renderToStaticMarkup(harness(snapshot()).render()),/Forgehaven: 2 ballots|Kolt Savanna: 1 ballots/);
 });
 
+test('#1655 next presidential vote line renders once, only when the snapshot carries nextOpen (waiting or closed)',async()=>{
+ const nextOpen={at:1800000000000,line:'The next presidential vote opens 2027-01-15 08:00 UTC.',proposal:true};
+ for(const status of ['waiting','closed']){
+  const base={...snapshot(),status,opensAt:null,closesAt:null};
+  const plain=renderToStaticMarkup(harness(base).render()),shown=renderToStaticMarkup(harness({...base,nextOpen}).render());
+  assert.doesNotMatch(plain,/next presidential vote/i);
+  assert.match(shown,/aria-label="Next presidential vote"[^>]*>The next presidential vote opens 2027-01-15 08:00 UTC\.</);
+  assert.equal(shown.match(/next presidential vote opens/g).length,1);
+  assert.equal(shown.replace(/<p role="status" aria-label="Next presidential vote">.*?<\/p>/,''),plain,'the line is the only difference');
+ }
+});
+
 if(process.env.HARIMU_BALLOT_FIXTURE){
  const css=(await Promise.all(['globals.css','game-shell.css'].map(file=>readFile(new URL(`../app/${file}`,import.meta.url),'utf8')))).join('\n');const data={...snapshot(),privacyReady:false,status:'waiting',opensAt:null,closesAt:null};
  await writeFile(process.env.HARIMU_BALLOT_FIXTURE,`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Harimu isolated ballot fixture</title><style>${css}\nbody{background:#0b1c24;color:#dce7e8;padding:16px;font-family:Inter,system-ui,sans-serif}main{max-width:420px;margin:auto}.game-inspector-body{padding:0;overflow:visible}</style><main><h1>Isolated ballot fixture</h1><p>Fixture characters and records only. No live ballot or authentication requests.</p><div class="game-inspector-body">${renderToStaticMarkup(harness(data).render())}</div></main></html>`);
