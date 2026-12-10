@@ -28,4 +28,6 @@ html[data-harimu-reduced-motion] .game-zoom-on .game-stage{animation:none}
   .harimu-game.game-zoom-on:is(.game-zoom-world,.game-zoom-square,.game-zoom-neighborhood) .game-stage{top:calc(var(--hud-height) + var(--zoom-crumb))}
   .harimu-game.game-zoom-on:is(.game-zoom-world,.game-zoom-square,.game-zoom-neighborhood) .game-stage-overlay{top:var(--hud-height);z-index:6;left:calc(var(--rail-width, 0px) + 12px);right:calc(var(--sidebar-width) + 12px);padding:6px 0 0}
   .game-zoom-on.game-city-drive .city-drive-layer,.game-zoom-on.game-neighborhood-walk .neighborhood-walk-layer{top:calc(var(--hud-height) + var(--zoom-crumb))}
+  /* #1714. The resident tag box is projected into the walk layer's pixels, so it starts where the layer starts. */
+  .game-zoom-on.game-neighborhood-walk .neighborhood-walk-tags{top:calc(var(--hud-height) + var(--zoom-crumb))}
 }
