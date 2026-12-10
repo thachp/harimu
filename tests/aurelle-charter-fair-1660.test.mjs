@@ -12,6 +12,7 @@ import { utcDayStartMs } from '../lib/korund-production-drive.ts';
 import { pressPack } from '../lib/press-templates.ts';
 import { localRuntime } from './helpers/local-runtime.mjs';
 import { mutantTree } from './helpers/mutant-tree.mjs';
+import { orderAurelleCeremonies } from '../lib/aurelle-ceremony-order.ts';
 
 const DAY = 86_400_000;
 const FLAG = 'HARIMU_AURELLE_CHARTER_FAIR_ENABLED';
@@ -148,7 +149,21 @@ test('newsEditionOptions passes charterFair when the Charter Fair flag is on', a
 });
 
 
-test('mutants die: UTC-day Charter Fair clock, verbatim copy, Aurelle-only, flag-off, non-finite guard, (shared-day order mutants live in tests/ceremony-cleanup-1677.test.mjs) (mutantTree copies only, never lib/)', () => {
+test('§7.5 comparator, Charter Fair vs Hearth Night: same instant reads Hearth Night then Charter Fair; different instants stay newest first (#1677)', () => {
+  const C = (at) => ({ id: `aurelle:coronation-day:${at}`, occurredAt: at });
+  const H = (at) => ({ id: `aurelle:hearth-night:${at}`, occurredAt: at });
+  const F = (at) => ({ id: `aurelle:charter-fair:${at}`, occurredAt: at });
+  assert.deepEqual(orderAurelleCeremonies([F(FAIR), H(FAIR)]), [H(FAIR), F(FAIR)]);
+  assert.deepEqual(orderAurelleCeremonies([H(FAIR), F(FAIR)]), [H(FAIR), F(FAIR)]);
+  // All three at one instant: Coronation Day, Hearth Night, Charter Fair.
+  assert.deepEqual(orderAurelleCeremonies([F(FAIR), H(FAIR), C(FAIR)]), [C(FAIR), H(FAIR), F(FAIR)]);
+  // Different instants (newest first): the ceremony order must not be re-ranked across instants.
+  assert.deepEqual(orderAurelleCeremonies([F(30), H(10)]), [F(30), H(10)]);
+  assert.deepEqual(orderAurelleCeremonies([F(40), H(30), C(10)]), [F(40), H(30), C(10)]);
+});
+
+
+test('mutants die: UTC-day Charter Fair clock, verbatim copy, Aurelle-only, flag-off, non-finite guard, §7.5 comparator rank swaps and equal-instant run (mutantTree copies only, never lib/)', () => {
   const cases = [
     { file: 'lib/aurelle-charter-fair-ceremony.ts', find: 'if (utcDayStartMs(last) === day) return last;', replace: 'if (last <= now) return last;', pattern: 'after the Charter Fair UTC day the ceremony is closed' },
     { file: 'lib/aurelle-charter-fair-ceremony.ts', find: 'if (utcDayStartMs(next) === day) return next;', replace: 'if (utcDayStartMs(next - 1) === day) return next;', pattern: 'after the Charter Fair UTC day the ceremony is closed' },
@@ -158,6 +173,10 @@ test('mutants die: UTC-day Charter Fair clock, verbatim copy, Aurelle-only, flag
     { file: 'lib/national-news.ts', find: "nationId==='aurelle'&&options.charterFair", replace: "nationId==='aurelle'", pattern: 'flag off: Aurelle edition stays byte-identical' },
     { file: 'lib/national-news.ts', find: "nationId==='aurelle'&&options.charterFair", replace: 'options.charterFair', pattern: 'Kindle and Korund editions have none' },
     { file: 'lib/national-news.ts', find: '{ charterFair: true }', replace: '{ }', pattern: 'newsEditionOptions passes charterFair' },
+    // #1677 comparator mutants, replacing the removed Hearth / Fair and three-way push-swap mutants (ARC OK on #1677).
+    { file: 'lib/aurelle-ceremony-order.ts', find: "'aurelle:hearth-night:', 'aurelle:charter-fair:'", replace: "'aurelle:charter-fair:', 'aurelle:hearth-night:'", pattern: '§7.5 comparator, Charter Fair vs Hearth Night' },
+    { file: 'lib/aurelle-ceremony-order.ts', find: "'aurelle:coronation-day:', 'aurelle:hearth-night:',", replace: "'aurelle:hearth-night:', 'aurelle:coronation-day:',", pattern: '§7.5 comparator, Charter Fair vs Hearth Night' },
+    { file: 'lib/aurelle-ceremony-order.ts', find: 'out[end]!.occurredAt === out[start]!.occurredAt', replace: 'out[end] !== undefined', pattern: '§7.5 comparator, Charter Fair vs Hearth Night' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS;
   process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
