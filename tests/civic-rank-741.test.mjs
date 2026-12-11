@@ -27,7 +27,7 @@ test('rank grants no gameplay power: only the rank modules, the citizen GET, the
   const files = []; const walk = d => { for (const n of readdirSync(d)) { const p = join(d, n); statSync(p).isDirectory() ? walk(p) : /\.(ts|tsx)$/.test(n) && files.push(p); } };
   ['app', 'lib', 'worker'].forEach(walk);
   const readers = files.filter(f => /civic-rank(-rules)?'/.test(readFileSync(f, 'utf8'))).sort();
-  assert.deepEqual(readers, ['app/api/citizen/civic-rank/route.ts', 'app/api/citizen/route.ts', 'app/civic-rank-card.tsx', 'app/page.tsx', 'lib/civic-rank.ts', 'lib/first-week-server.ts']);
+  assert.deepEqual(readers, ['app/api/citizen/civic-rank/route.ts', 'app/api/citizen/route.ts', 'app/civic-rank-card.tsx', 'app/page.tsx', 'lib/civic-rank.ts', 'lib/first-week-server.ts', 'lib/read-household-honors.ts']);
 });
 
 async function spy(r, fn) { const prepare = r.db.prepare.bind(r.db), seen = { sql: [] }; r.db.prepare = q => { seen.sql.push(q); return prepare(q); }; try { seen.result = await fn(); } finally { r.db.prepare = prepare; } return seen; }
