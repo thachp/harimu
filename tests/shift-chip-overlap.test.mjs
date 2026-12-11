@@ -37,7 +37,7 @@ async function load(rel) {
     if (name === './square-chat') return { SquareChat: () => null };
     if (name === './wellbeing-reminder') return { WellbeingReminder: () => null, WellbeingSettings: () => null }; // #1584: flag-gated card; pinned in wellbeing-reminders-1584
     if (name === '@phosphor-icons/react') return new Proxy({}, { get: () => () => null });
-    if (name === '@clerk/nextjs') return { useClerk: () => ({ mountUserButton() {}, unmountUserButton() {} }) };
+    if (name === '@clerk/nextjs') return { useAuth: () => ({ isSignedIn: false }), useClerk: () => ({ mountUserButton() {}, unmountUserButton() {} }) };
     if (name === '@/lib/land-copy') return landCopy;
     if (name.startsWith('@/lib/')) return require(`../lib/${name.slice(6)}.ts`);
     if (name.startsWith('../lib/')) return require(`${name}.ts`);
