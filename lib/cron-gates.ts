@@ -14,6 +14,7 @@ export const cronJobFlags = {
   tesseraRewards: ['HARIMU_TESSERA_REWARDS_ENABLED'],
   rallies: ['HARIMU_KINDLE_RALLIES_ENABLED'],
   cityTier: ['HARIMU_CITY_TIER_GROWTH_ENABLED'], // #952 tier up, #966 tier down (same flag)
+  worldTick: ['HARIMU_SCHEDULED_WORLD_TICK_ENABLED'], // #1733: advance the world clock on the existing */15 cron
 } as const;
 export type CronJob = keyof typeof cronJobFlags;
 

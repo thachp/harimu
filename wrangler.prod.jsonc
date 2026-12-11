@@ -327,7 +327,9 @@
       // #1720: the Kindle government read gains cycleCalendar, the next Candidacy, Primaries and Campaign starts (docs politics/elections §9.1, derived from the #1639 phase table, display only, no read and no write), and the deadlines list three rows. Needs HARIMU_KINDLE_CYCLE_START_AT. GRAY 130.
       "HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED": "false",
       // #1728: GET /api/world/snapshot, the public read-only World Dashboard snapshot (stored state, no advanceWorld, no auth, public s-maxage=60; Korund fogged). Off: 404 before any read. GRAY 131 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
-      "HARIMU_WORLD_SNAPSHOT_ENABLED": "false"
+      "HARIMU_WORLD_SNAPSHOT_ENABLED": "false",
+      // #1733: the world clock advances on the existing */15 cron (at most 3 due ticks). Flag on, GET /api/world and POST /api/market/orders skip advanceWorld. Off: those routes keep today's advanceWorld calls and open no extra reads. GRAY 132 (HARIMU_GRAY_PACK_2, dense index 131). Preview-on, production-off.
+      "HARIMU_SCHEDULED_WORLD_TICK_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",
