@@ -53,9 +53,10 @@ for (const backend of ['sqlite', 'postgres']) test(`GET /api/citizen reads run t
   assert.equal(plain.status, 200); assert.deepEqual(writes, [], 'GET stays read-only');
   assert.deepEqual(Object.keys(plain.data), ['aurellePlan', 'election', 'collectivePetitions', 'korundPlan', 'firstWeek', 'flags', 'simulation', 'verification', 'economy', 'market', 'playerMarket', 'government', 'shifts', 'profile', 'plan', 'decision'].filter(k => k in plain.data), 'key order is unchanged');
   assert.equal(plain.data.shifts[0].id, shift.id); assert.equal(plain.data.shifts[0].claimedAt, null);
-  const slow = slowDatabase(r, 15), started = Date.now(), again = await r.call('citizen', 'alice'); slow.restore();
+  // 35 ms (was 15): 47 statements × 15 ms × 0.6 = 423 ms left no room for PGlite jitter (#1739).
+  const delayMs = 35, slow = slowDatabase(r, delayMs), started = Date.now(), again = await r.call('citizen', 'alice'); slow.restore();
   const elapsed = Date.now() - started;
   assert.equal(JSON.stringify(again.data), JSON.stringify(plain.data), 'the same bytes with and without latency');
   assert.ok(slow.stats.maxInFlight >= 6, `reads overlap (max in flight ${slow.stats.maxInFlight})`);
-  assert.ok(elapsed < slow.stats.statements * 15 * 0.6, `${slow.stats.statements} statements at 15 ms took ${elapsed} ms: concurrent, not serial`);
+  assert.ok(elapsed < slow.stats.statements * delayMs * 0.6, `${slow.stats.statements} statements at ${delayMs} ms took ${elapsed} ms: concurrent, not serial`);
 });
