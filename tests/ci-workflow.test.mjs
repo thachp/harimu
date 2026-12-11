@@ -26,15 +26,20 @@ test('required check rejects failed, cancelled, skipped and absent prerequisite 
   }
 });
 
-test('CI retains all validations and uses three native Node shards without fail-fast', () => {
-  assert.match(workflow, /fail-fast: false/);
-  assert.match(workflow, /max-parallel: 3/);
-  assert.match(workflow, /shard: \[1, 2, 3\]/);
-  assert.match(workflow, /node --experimental-strip-types --test --test-shard=\$\{\{ matrix\.shard \}\}\/3 tests\/\*\.test\.mjs/);
+test('CI retains all validations and uses six native Node shards without fail-fast', () => {
+  // #1737: Node tests moved from 3 shards to 6, with the cap raised from 30 to 45 min.
+  // Scope the Node pins to the node-tests job so the Postgres 6-shard lines cannot satisfy them.
+  const nodeJob = workflow.slice(workflow.indexOf('\n  node-tests:\n'), workflow.indexOf('\n  postgres-tests:\n'));
+  assert.ok(nodeJob.length > 0, 'node-tests job present');
+  assert.match(nodeJob, /fail-fast: false/);
+  assert.match(nodeJob, /name: Node tests \(\$\{\{ matrix\.shard \}\}\/6\)/);
+  assert.match(nodeJob, /max-parallel: 6/);
+  assert.match(nodeJob, /shard: \[1, 2, 3, 4, 5, 6\]/);
+  assert.match(nodeJob, /node --experimental-strip-types --test --test-shard=\$\{\{ matrix\.shard \}\}\/6 tests\/\*\.test\.mjs/);
+  assert.match(nodeJob, /timeout-minutes: 45/);
   // #949: caps sit above the slow shards. 20/30 min was cancelling suites that were passing.
   // #1061: 45 min cancelled Postgres shards that were still passing (run 40962877232).
   // 60 min cancelled Postgres 3/4 on cac08ade (run 46894589309 attempt 1) and 27b8ba53.
-  assert.match(workflow, /timeout-minutes: 30/);
   assert.match(workflow, /timeout-minutes: 90/);
   assert.match(workflow, /name: Postgres tests \(\$\{\{ matrix\.shard \}\}\/6\)/);
   assert.match(workflow, /shard: \[1, 2, 3, 4, 5, 6\]/);

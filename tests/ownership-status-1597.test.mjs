@@ -68,6 +68,7 @@ new Function('exports', 'require', 'module', zoneJs)(zoneMod.exports, name => {
   if (name === './world-zones.module.css') return { __esModule: true, default: new Proxy({}, { get: (_, k) => String(k) }) };
   if (name === '@/lib/map-zones') return {};
   if (name === './report-button') return { ReportButton: () => null };
+  if (name === '@clerk/nextjs') return { useAuth: () => ({ isSignedIn: false }) };
   return require(name);
 }, zoneMod);
 const { WorldZones, squareInspection } = zoneMod.exports;

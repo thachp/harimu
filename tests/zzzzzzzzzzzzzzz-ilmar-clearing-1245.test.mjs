@@ -1,5 +1,5 @@
 /** #1245: Ilmar next Clearing (Lumen Canon new year). Once per game year = realDaysPerGameYear (30 real days), offset 0.
- *  Flag HARIMU_ILMAR_CLEARING_ENABLED in HARIMU_GRAY_PACK (index 71). Better Auth is index 81. World ID is index 82. Flag off: no clearing key. Date only.
+ *  Flag HARIMU_ILMAR_CLEARING_ENABLED in HARIMU_GRAY_PACK (index 71). Better Auth is index 81. The retired #469 placeholder (HARIMU_RETIRED_GRAY_83) is index 82. Flag off: no clearing key. Date only.
  *  [ASSUMPTION] "new-year" is the game-year boundary. [ASSUMPTION] Ilmar's government read only, own flag only.
  *  Accepted on #1245. On the world atlas nextFestival list (#1268). Date only. */
 import assert from 'node:assert/strict';
