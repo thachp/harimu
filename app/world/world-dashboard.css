@@ -1,0 +1,15 @@
+/* #1728 World Dashboard: ink #0b1c24, panel #0d2530, cream #f6ead3, gold #f1d58a, crest edge #d0ad54. No break-all; long names wrap at spaces. */
+.world-dash { min-height: 100vh; background: #0b1c24; color: #f6ead3; font-family: Inter, 'Noto Sans', Arial, sans-serif; }
+.world-dash-skip { position: absolute; left: -999px; } .world-dash-skip:focus { left: 8px; top: 8px; background: #f1d58a; color: #0b1c24; padding: 8px; }
+.world-dash-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; border-bottom: 1px solid #d0ad54; letter-spacing: 2px; }
+.world-dash-head a, .world-dash button { color: #f1d58a; }
+.world-dash main { display: grid; gap: 16px; padding: 16px 28px; max-width: 1440px; margin: 0 auto; }
+.world-dash h1, .world-dash h2 { font-family: Georgia, 'Noto Serif', serif; margin: 0 0 8px; }
+.world-dash-panel { background: #0d2530; border: 1px solid #d0ad54; border-radius: 8px; padding: 16px; }
+.world-dash-muted { color: #a9bcc0; }
+.world-dash button { min-height: 44px; min-width: 44px; background: #f1d58a; color: #0b1c24; border: 0; border-radius: 6px; font-weight: 700; }
+.world-dash button:focus-visible, .world-dash a:focus-visible { outline: 2px solid #f1d58a; outline-offset: 2px; }
+.world-dash-map { display: grid; gap: 1px; max-width: 880px; }
+.world-dash-map span { aspect-ratio: 1; background: #16323d; } .world-dash-map span[data-capital] { outline: 2px solid #f1d58a; outline-offset: -2px; }
+.world-dash-nations { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; list-style: none; padding: 0; }
+.world-dash-nations li { display: grid; gap: 4px; border-left: 4px solid; padding-left: 8px; }
