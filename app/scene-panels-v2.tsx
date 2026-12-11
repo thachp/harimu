@@ -7,6 +7,7 @@ import { cityStatusStat, uiV2PanelEnabled } from '@/lib/ui-v2-panel';
 import { countryWord } from '@/lib/ui-v2-rail';
 import type { CityDestination } from '@/lib/city-destinations';
 import { itemCount, uiV2HouseholdEnabled } from '@/lib/ui-v2-household';
+import { householdHonorsEnabled, type HouseholdHonor } from '@/lib/household-honors';
 import { householdIdentityEnabled, householdIdentityMotto, householdIdentitySubtitle, householdIdentityTitle } from '@/lib/household-identity';
 import { householdFactIcon, householdFactIconsEnabled } from '@/lib/household-fact-icons';
 import { householdFactValueAlignEnabled } from '@/lib/household-fact-value-align';
@@ -127,22 +128,24 @@ export function NeighborhoodSummary({ cityName, nation, destinations, residents,
 
 /** #392 S9 (NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD): the Household panel head, existing data only. Wallet, Food, Residence, and Pantry (food and materials from the
  *  inventory); one self-only household card with the nation crest in the portrait slot (#1718, replaces the shared Vale family);
- *  no needs or mood are shown because no per-member data exists. The crest in the portrait slot is decorative (aria-hidden): the card's name is its text. #392 UI 66: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_IDENTITY, the nation's crest, a citizen's "Your household" (a visitor's "Household", #379), residence and nation, and the nation's motto. Flag off keeps the head above. #392 UI 67: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_ICONS, those four facts get a decorative gold icon. Flag off keeps them bare. #392 UI 68: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_VALUE_ALIGN, those fact-row values align to the trailing edge. Flag off keeps them left. Icons off keeps today's wrapping stats. */
+ *  no needs or mood are shown because no per-member data exists. The crest in the portrait slot is decorative (aria-hidden): the card's name is its text. #392 UI 66: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_IDENTITY, the nation's crest, a citizen's "Your household" (a visitor's "Household", #379), residence and nation, and the nation's motto. Flag off keeps the head above. #392 UI 67: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_ICONS, those four facts get a decorative gold icon. Flag off keeps them bare. #392 UI 68: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_VALUE_ALIGN, those fact-row values align to the trailing edge. Flag off keeps them left. Icons off keeps today's wrapping stats.
+ *  #1721: a read-only Honors list below the facts when NEXT_PUBLIC_HARIMU_HOUSEHOLD_HONORS is exactly "true" and the list is non-empty. Flag off, or an empty list, leaves this panel byte-identical. No button, no expander, no write. */
 /** #1718 (ARC ruling on #1718, H1, Q7 (b)): one self-only card until the partner feature ships. No sample partner, no authored household member, no relation.
  *  The portrait slot holds the nation's crest (Q8), the existing placeholder vector (#392 S1). No new art. Behind NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD like the head. */
 export const householdSelf = { id: 'self', name: 'You' } as const;
 const factMarks = { Coins, Bread, House, Cube } as const;
-export function HouseholdSummary({ nation, walletMinor, inventory, pantry = true, residence, visitor = false, identity = householdIdentityEnabled(), factIcons = householdFactIconsEnabled(), factValueAlign = householdFactValueAlignEnabled(), enabled = uiV2HouseholdEnabled() }: { nation: Pick<Nation, 'name' | 'currency' | 'id'> & { motto?: string | null }; walletMinor?: number | null; inventory?: readonly { item: string; quantity: number }[] | null; pantry?: boolean; residence?: string | null; visitor?: boolean; identity?: boolean; factIcons?: boolean; factValueAlign?: boolean; enabled?: boolean }) {
+export function HouseholdSummary({ nation, walletMinor, inventory, pantry = true, residence, visitor = false, identity = householdIdentityEnabled(), factIcons = householdFactIconsEnabled(), factValueAlign = householdFactValueAlignEnabled(), honors = null, honorsOn = householdHonorsEnabled(), enabled = uiV2HouseholdEnabled() }: { nation: Pick<Nation, 'name' | 'currency' | 'id'> & { motto?: string | null }; walletMinor?: number | null; inventory?: readonly { item: string; quantity: number }[] | null; pantry?: boolean; residence?: string | null; visitor?: boolean; identity?: boolean; factIcons?: boolean; factValueAlign?: boolean; honors?: readonly HouseholdHonor[] | null; honorsOn?: boolean; enabled?: boolean }) {
   if (!enabled) return null;
   // #861: Food and Pantry show only the nation's own stock (inventory missing: both hide; pantry false: no materials count, Pantry hides).
   const food = itemCount(inventory, 'food'), materials = itemCount(inventory, 'materials');
   const title = identity ? householdIdentityTitle(visitor) : 'Household';
   const subtitle = identity ? householdIdentitySubtitle(residence, nation.name) : nation.name;
   const factIcon = (label: string) => { const name = factIcons ? householdFactIcon(label) : null; const Icon = name ? factMarks[name] : null; return Icon ? <Icon size="1em" /> : null; };
+  const shown = honorsOn && honors?.length ? honors : [];
   return <div className={factValueAlign ? 'household-v2 household-v2-fact-value-align' : 'household-v2'}>
     <PanelV2 title={title} subtitle={subtitle} household={identity ? { lead: nation.id ? <NationCrest id={nation.id} size={44} /> : null, motto: householdIdentityMotto(nation.motto) } : undefined} rowsLabel="Household" rows={[]}
       stats={[...(walletMinor == null ? [] : [{ label: 'Wallet', value: `${(walletMinor / 100).toFixed(2)} ${nation.currency}`, icon: factIcon('Wallet') }]), ...(inventory ? [{ label: 'Food', value: String(food), icon: factIcon('Food') }] : []), ...(residence ? [{ label: 'Residence', value: residence, icon: factIcon('Residence') }] : []), ...(inventory && pantry ? [{ label: 'Pantry', value: `${food} food · ${materials} materials`, icon: factIcon('Pantry') }] : [])]} />
-    <ul className="household-v2-family" aria-label="Household members"><li>{nation.id ? <NationCrest id={nation.id} size={48} /> : null}<strong>{householdSelf.name}</strong></li></ul>
+    <ul className="household-v2-family" aria-label="Household members"><li>{nation.id ? <NationCrest id={nation.id} size={48} /> : null}<strong>{householdSelf.name}</strong></li></ul>{shown.length > 0 && <section className="household-v2-honors" aria-label="Honors"><h3>Honors</h3><ul>{shown.map(item => <li key={item.source}>{item.label}</li>)}</ul></section>}
   </div>;
 }
 

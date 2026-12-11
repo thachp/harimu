@@ -9,6 +9,8 @@ export type IVotedBadge = { kind: VoteKind; electionId: string; votedAt: number 
 export const iVotedFlagOn = (env: unknown) => (env as { HARIMU_I_VOTED_BADGE_ENABLED?: string } | null)?.HARIMU_I_VOTED_BADGE_ENABLED === 'true';
 /** [ASSUMPTION] Labels per election kind; the docs only name the badge. */
 export const voteKindLabels: Readonly<Record<VoteKind, string>> = { civic: 'the Kindle general election', poc: 'the Kindle preview election', primary: 'a Kindle party primary', assembly: 'the Kindle Assembly election' };
+/** The badge's visible name. The civic card and the household honors row both use this string. */
+export const iVotedBadgeName = 'I Voted';
 export const iVotedSql = `SELECT 'civic' AS kind, election_id, checked_at FROM civic_voter_receipts WHERE clerk_user_id=? AND ballot_written=1
  UNION ALL SELECT 'poc' AS kind, election_id, checked_at FROM poc_voter_receipts WHERE clerk_user_id=? AND ballot_written=1
  UNION ALL SELECT 'primary' AS kind, election_id, checked_at FROM primary_voter_receipts WHERE clerk_user_id=? AND ballot_written=1

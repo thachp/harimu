@@ -14,7 +14,7 @@ function client(fetch){
   const bindings={clerkConfigured:true,citizenSessionStatus:'ready',citizenNation:{id:'kindle'},citizenNationId:'kindle',
     enrollmentPending:false,enrollmentLock:ref(false),enrollmentExpectedNation:'kindle',workLock:ref(false),marketIntent:ref(null),playerIntent:ref(null),korundIntent:ref(null),aurelleIntent:ref(null),
     citizenEpoch:ref(1),fetch,changeView:view=>{state.Scene=view;},closeEnrollmentReview:()=>{state.PendingEnrollment=null;}};
-  for(const name of ['Government','Verification','Simulation','Capacity','EnrollmentError','EnrollmentPending','CitizenNationId','SelectedId','KorundPlan','AurellePlan',
+  for(const name of ['Government','Verification','Simulation','Capacity','EnrollmentError','EnrollmentPending','CitizenNationId','SelectedId','KorundPlan','AurellePlan','HouseholdHonors',
     'CitizenshipStatus','Economy','Market','PlayerMarket','PendingEnrollment'])bindings[`set${name}`]=value=>{state[name]=value;};
   return {state,bindings,confirm:new Function(...Object.keys(bindings),`${js};return confirmEnrollment;`)(...Object.values(bindings))};
 }
