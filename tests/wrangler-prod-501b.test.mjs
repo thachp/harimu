@@ -168,8 +168,7 @@ const previewOnFlags = [
   'HARIMU_MERIDIAN_DAO_WORKS_ENABLED', // #1279 packed in HARIMU_GRAY_PACK
   'HARIMU_VARKAND_DUNKAR_PASS_ENABLED', // #1282 packed in HARIMU_GRAY_PACK
   'HARIMU_BETTER_AUTH_ENABLED', // #1318 packed in HARIMU_GRAY_PACK
-  'HARIMU_WORLD_ID_ENABLED', // #469 packed in HARIMU_GRAY_PACK
-  'HARIMU_SQUARE_POSTERS_ENABLED', // #1341 packed in HARIMU_GRAY_PACK, after World ID
+  'HARIMU_SQUARE_POSTERS_ENABLED', // #1341 packed in HARIMU_GRAY_PACK, after the retired #469 placeholder (index 82)
   'HARIMU_CONGREGATION_DONATIONS_ENABLED', // #1340 packed in HARIMU_GRAY_PACK
   'HARIMU_CONGREGATION_CHAT_ENABLED', // #1342 packed in HARIMU_GRAY_PACK, after donations (index 85)
   'HARIMU_GRACE_ALL_POLITICAL_ACTIONS_ENABLED', // #1339 packed in HARIMU_GRAY_PACK, after chat (index 86)
@@ -272,7 +271,8 @@ test('vars: same names as preview except the listed differences; every flag fals
   for (const name of ['NEXT_PUBLIC_HARIMU_DEVELOPMENT_PREVIEW', 'HARIMU_QA_TEST_CITIZENS', 'HARIMU_QA_TEST_CITIZEN_IDS', 'HARIMU_POSTGRES_TEMPORARY_ADMIN_APPROVED', 'HARIMU_AI_PRICE_REVIEWED_UNTIL', 'HARIMU_POSTGRES_JOURNAL_RETENTION_APPROVED']) assert.equal(name in prod.vars, false, name);
   const flat = config => expandFlagPacks(config.vars);
   for (const [name, value] of Object.entries(prod.vars)) {
-    if (isFlagPackName(name)) { assert.equal(flagPackProblems(name, value, { allFalse: true }), null, name); assert.equal(flagPackProblems(name, preview.vars[name], { allTrue: true }), null, `${name} preview`); continue; }
+    if (isFlagPackName(name)) { assert.equal(flagPackProblems(name, value, { allFalse: true }), null, name); const pv = 'HARIMU_RETIRED_GRAY_83' in preview.vars[name] ? { ...preview.vars[name], HARIMU_RETIRED_GRAY_83: 'true' } : preview.vars[name]; // #469: the retired placeholder is "false" in preview too (ARC on #469), so it is exempt from the preview all-true rule
+      assert.equal(flagPackProblems(name, pv, { allTrue: true }), null, `${name} preview`); if ('HARIMU_RETIRED_GRAY_83' in preview.vars[name]) assert.equal(preview.vars[name].HARIMU_RETIRED_GRAY_83, 'false'); continue; }
     if (name in differingVars) assert.equal(value, differingVars[name][1], name);
     else if (name in productionOnlyVars) assert.equal(value, productionOnlyVars[name], name);
     else assert.equal(value, preview.vars[name], `${name} must equal preview unless listed in differingVars`);

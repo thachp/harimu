@@ -25,9 +25,9 @@ test('preview and prod stay at or under 127 text bindings, counting known inject
 });
 
 test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_WORLD_ID_ENABLED'), 82); // #469 is index 82 (GRAY 83). Length is not pinned. #1318 Better Auth is index 81. #1095 recruit term stays in HARIMU_ARMY_PACK
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_RETIRED_GRAY_83'), 82); // #469 is index 82 (GRAY 83). Length is not pinned. #1318 Better Auth is index 81. #1095 recruit term stays in HARIMU_ARMY_PACK
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_BETTER_AUTH_ENABLED'), 81);
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_SQUARE_POSTERS_ENABLED'), 83); // #1341 follows World ID (GRAY 84). Pack length is not pinned.
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_SQUARE_POSTERS_ENABLED'), 83); // #1341 follows the retired #469 placeholder (GRAY 84). Pack length is not pinned.
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_CONGREGATION_DONATIONS_ENABLED'), 84); // #1340 follows posters (GRAY 85)
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_CONGREGATION_CHAT_ENABLED'), 85); // #1342 follows donations (GRAY 86). indexOf pins only, no at(-1)
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_GRACE_ALL_POLITICAL_ACTIONS_ENABLED'), 86); // #1339 follows chat. Pack length is not pinned.
@@ -476,15 +476,15 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(grayPackOf(prod.vars).HARIMU_BETTER_AUTH_ENABLED, 'false');
   assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars) }, 'HARIMU_BETTER_AUTH_ENABLED'), true);
   assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(prod.vars) }, 'HARIMU_BETTER_AUTH_ENABLED'), false);
-  assert.equal(preview.vars.HARIMU_WORLD_ID_ENABLED, undefined, 'World ID is not its own binding');
+  assert.equal(preview.vars.HARIMU_WORLD_ID_ENABLED, undefined, 'World ID is removed (#469)');
   assert.equal(prod.vars.HARIMU_WORLD_ID_ENABLED, undefined);
-  assert.equal(grayPackOf(preview.vars).HARIMU_WORLD_ID_ENABLED, 'true');
-  assert.equal(grayPackOf(prod.vars).HARIMU_WORLD_ID_ENABLED, 'false');
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars) }, 'HARIMU_WORLD_ID_ENABLED'), true);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(prod.vars) }, 'HARIMU_WORLD_ID_ENABLED'), false);
-  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars), HARIMU_WORLD_ID_ENABLED: 'false' }, 'HARIMU_WORLD_ID_ENABLED'), false, 'a direct string wins over the pack');
-  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_WORLD_ID_ENABLED'), 82);
-  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_WORLD_ID_ENABLED'), 82);
+  assert.equal(grayPackOf(preview.vars).HARIMU_WORLD_ID_ENABLED, undefined);
+  assert.equal(grayPackOf(prod.vars).HARIMU_WORLD_ID_ENABLED, undefined);
+  assert.equal(grayPackOf(preview.vars).HARIMU_RETIRED_GRAY_83, 'false', '#469 retired placeholder at index 82 is false in preview');
+  assert.equal(grayPackOf(prod.vars).HARIMU_RETIRED_GRAY_83, 'false', '#469 retired placeholder at index 82 is false in production');
+  assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars) }, 'HARIMU_RETIRED_GRAY_83'), false);
+  assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_RETIRED_GRAY_83'), 82);
+  assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_RETIRED_GRAY_83'), 82);
   assert.equal(preview.vars.HARIMU_SQUARE_POSTERS_ENABLED, undefined, 'square posters are not their own binding');
   assert.equal(prod.vars.HARIMU_SQUARE_POSTERS_ENABLED, undefined);
   assert.equal(grayPackOf(preview.vars).HARIMU_SQUARE_POSTERS_ENABLED, 'true');

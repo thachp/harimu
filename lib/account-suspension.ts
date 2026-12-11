@@ -1,7 +1,7 @@
 /** #1578 (docs Moderation & Safety §21.3 "account suspension", Anti-Cheat §20 Penalties; follow-up to #1517 / #1532): operator var HARIMU_ACCOUNT_SUSPENSION,
  *  comma-separated entries `citizenId@startISO..endISO`. The end is required (a suspension is temporary) and a window may last at most 90 days.
  *  While start <= now < end the Worker (worker/entry.ts, before any route) refuses the account's POST/PUT/PATCH/DELETE to /api/* with 403 account_suspended.
- *  GET and HEAD are never refused (the citizen can still read why and use GET /api/account/export). /api/auth/* and /api/world-id/* are not gated.
+ *  GET and HEAD are never refused (the citizen can still read why and use GET /api/account/export). /api/auth/* is not gated.
  *  Parser copied from lib/chat-ban.ts (not shared, so the seven chat routes stay untouched): same id pattern, 90-entry cap, reserved words, ISO 8601 with a zone
  *  and whole seconds, no overlapping windows of one id, empty entries ignored. A malformed var fails safe: it suspends nobody and logs one warning.
  *  Unset or "": the gate does no work at all (no auth call). No flag, no migration; preview-only var (unset in production suspends nobody). No imports. */
@@ -66,10 +66,10 @@ export function routePathname(pathname: string): string | null {
   return `/${out.join('/')}`;
 }
 /** True for a request the gate may refuse: a mutating method whose raw OR decoded route path is under /api/ (a malformed escape counts as gated), except raw
- *  /api/auth/* and /api/world-id/*. The exemption stays on the raw path: it is what the Better Auth and World ID branches in worker/entry.ts see. */
+ *  /api/auth/*. The exemption stays on the raw path: it is what the Better Auth branch in worker/entry.ts sees. */
 export const suspensionGates = (method: string, pathname: string): boolean => {
   if (!suspensionGatedMethods.has(method.toUpperCase())) return false;
-  if (/^\/api\/(auth|world-id)(\/|$)/.test(pathname)) return false;
+  if (/^\/api\/auth(\/|$)/.test(pathname)) return false;
   const routed = routePathname(pathname);
   return pathname.startsWith('/api/') || routed === null || routed.startsWith('/api/');
 };

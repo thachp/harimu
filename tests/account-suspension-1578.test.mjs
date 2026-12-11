@@ -1,6 +1,6 @@
 /** #1578: temporary account suspension via the operator var HARIMU_ACCOUNT_SUSPENSION (docs 21.3; follow-up to #1517). Entries `citizenId@startISO..endISO`, end required, <= 90 days.
  *  Parser (copied from lib/chat-ban.ts; a malformed var suspends nobody with exactly one warning), the pure Worker gate (403 account_suspended on POST/PUT/PATCH/DELETE under /api/,
- *  reads never refused, /api/auth/* and /api/world-id/* not gated, no auth call when the var is empty), and the wiring in worker/entry.ts (before vinext.fetch; lib/auth.ts untouched). */
+ *  reads never refused, /api/auth/* not gated, no auth call when the var is empty), and the wiring in worker/entry.ts (before vinext.fetch; lib/auth.ts untouched). */
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
@@ -41,10 +41,10 @@ test('#1578 accountSuspendedUntil: the end for start <= now < end; null at exact
   assert.equal(accountSuspendedUntil(map, 'bob', S(1, 9)), null);
 });
 
-test('#1578 gated requests: mutating methods under /api/ except /api/auth/* and /api/world-id/*', () => {
+test('#1578 gated requests: mutating methods under /api/ except /api/auth/*', () => {
   for (const method of ['POST', 'put', 'PATCH', 'DELETE']) assert.equal(suspensionGates(method, '/api/citizen'), true, method);
   for (const method of ['GET', 'HEAD', 'OPTIONS']) assert.equal(suspensionGates(method, '/api/citizen'), false, method);
-  for (const path of ['/api/auth/sign-in', '/api/auth', '/api/world-id/verify', '/api/world-id', '/', '/world', '/apiary']) assert.equal(suspensionGates('POST', path), false, path);
+  for (const path of ['/api/auth/sign-in', '/api/auth', '/', '/world', '/apiary']) assert.equal(suspensionGates('POST', path), false, path);
   assert.equal(suspensionGates('POST', '/api/authors'), true, 'only the auth path itself is exempt');
 });
 
@@ -60,7 +60,7 @@ test('#1578 QA1 on #1582: the gate decides on the decoded route path (vinext dec
     for (const method of ['POST', 'PUT', 'PATCH', 'DELETE']) assert.equal(suspensionGates(method, path), true, `${method} ${path}`);
     assert.equal(suspensionGates('GET', path), false, `GET ${path} stays open`);
   }
-  for (const path of ['/api/auth/sign-in', '/api/auth', '/api/world-id/verify', '/api/world-id']) assert.equal(suspensionGates('POST', path), false, `${path} stays exempt on the raw path`);
+  for (const path of ['/api/auth/sign-in', '/api/auth']) assert.equal(suspensionGates('POST', path), false, `${path} stays exempt on the raw path`);
   for (const path of ['/%2561pi/x', '/apix/y', '/world/%61pi', '/a%2Fpi/x']) assert.equal(suspensionGates('POST', path), false, `${path} does not route to /api`);
   assert.equal(suspensionGates('POST', '/%61pi/auth/sign-in'), true, 'the exemption is raw-path only: this reaches vinext, so it is gated');
 });
@@ -90,20 +90,20 @@ test('#1578 gate: suspended is 403 account_suspended with the UTC end, one log l
   assert.equal((await call('POST', '/api/citizen', raw, S(1, 9) + 30, null)).res, null, 'unauthenticated callers fall through to the route (its own 401)');
 });
 
-test('#1578 gate: encoded /api paths and a malformed escape are refused for a suspended id; /api/auth/sign-in and /api/world-id/verify are not gated; an account id is matched case-sensitively', async () => {
+test('#1578 gate: encoded /api paths and a malformed escape are refused for a suspended id; /api/auth/sign-in is not gated; an account id is matched case-sensitively', async () => {
   const raw = `Alice-X@${T(1, 9)}..${T(1, 10)}`, now = S(1, 9) + 30;
   for (const path of ['/%61pi/x', '/a%70i/x', '/api/%zz', '/%zzapi']) {
     const out = await call('POST', path, raw, now, 'Alice-X');
     assert.equal(out.res.status, 403, path); assert.equal(out.body.reason, 'account_suspended'); assert.deepEqual(out.calls, ['POST']);
   }
-  for (const path of ['/api/auth/sign-in', '/api/world-id/verify']) { const out = await call('POST', path, raw, now, 'Alice-X'); assert.equal(out.res, null, path); assert.deepEqual(out.calls, []); }
+  for (const path of ['/api/auth/sign-in']) { const out = await call('POST', path, raw, now, 'Alice-X'); assert.equal(out.res, null, path); assert.deepEqual(out.calls, []); }
   assert.equal((await call('POST', '/api/citizen', raw, now, 'Alice-X')).res.status, 403, 'mixed-case id is matched exactly');
   for (const other of ['alice-x', 'ALICE-X']) assert.equal((await call('POST', '/api/citizen', raw, now, other)).res, null, `${other} is a different account`);
 });
 
 test('#1578 reads stay open: GET and HEAD are never refused, including GET /api/account/export, and need no auth call; auth paths are not gated', async () => {
   const raw = `alice@${T(1, 9)}..${T(1, 10)}`, now = S(1, 9) + 30;
-  for (const [method, path] of [['GET', '/api/account/export'], ['GET', '/api/citizen'], ['HEAD', '/api/citizen'], ['GET', '/world'], ['POST', '/api/auth/sign-in/email'], ['POST', '/api/world-id/verify'], ['POST', '/not-api']]) {
+  for (const [method, path] of [['GET', '/api/account/export'], ['GET', '/api/citizen'], ['HEAD', '/api/citizen'], ['GET', '/world'], ['POST', '/api/auth/sign-in/email'], ['POST', '/not-api']]) {
     const out = await call(method, path, raw, now);
     assert.equal(out.res, null, `${method} ${path}`); assert.deepEqual(out.calls, [], 'no auth call'); assert.equal(out.lines.length, 0);
   }
@@ -120,10 +120,10 @@ test('#1578 empty or malformed var: no behavior change and no auth call', async 
   assert.equal(refusal.reason, 'account_suspended');
 });
 
-test('#1578 wiring: the gate runs in worker/entry.ts before vinext.fetch and after the auth and World ID branches; lib/auth.ts and production config are untouched', () => {
+test('#1578 wiring: the gate runs in worker/entry.ts before vinext.fetch and after the auth branch; lib/auth.ts and production config are untouched', () => {
   const entry = readFileSync('worker/entry.ts', 'utf8');
-  const gate = entry.indexOf('accountSuspensionGate(request'), vinext = entry.indexOf('return vinext.fetch'), worldId = entry.indexOf('isWorldIdPath(url.pathname)');
-  assert.ok(worldId > 0 && gate > worldId && vinext > gate, 'order: world-id branch, then the gate, then vinext');
+  const gate = entry.indexOf('accountSuspensionGate(request'), vinext = entry.indexOf('return vinext.fetch'), betterAuth = entry.indexOf('isBetterAuthPath(url.pathname)');
+  assert.ok(betterAuth > 0 && gate > betterAuth && vinext > gate, 'order: Better Auth branch, then the gate, then vinext'); // #469: the World ID branch was removed
   assert.match(entry, /HARIMU_ACCOUNT_SUSPENSION\?: string/);
   assert.match(entry, /accountSuspensionGate\(request, \(env as unknown as \{ HARIMU_ACCOUNT_SUSPENSION\?: string \}\)\.HARIMU_ACCOUNT_SUSPENSION, /, 'the property read is the var name (a typo would silently disable suspension)');
   assert.equal([...entry.matchAll(/HARIMU_ACCOUNT_SUSPENSION\w*/g)].every(m => m[0] === 'HARIMU_ACCOUNT_SUSPENSION'), true);
