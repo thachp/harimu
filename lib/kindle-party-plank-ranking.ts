@@ -1,5 +1,5 @@
 /** #1703 (docs politics/elections §9.4 AI parties, ai-leadership §8.8; follow-up to #831 and #1687): the Kindle government read gains `partyPlankRanking`, the sitting AI President's party's up-voted planks,
- *  so the leader panel can list them under "Party plank up-votes". Flag HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED (GRAY 128), and also only while HARIMU_PLANK_VOTES_ENABLED is on (ARC A3).
+ *  so the leader panel can list them under "Party plank up-votes". Flag HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED (GRAY 127), and also only while HARIMU_PLANK_VOTES_ENABLED is on (ARC A3).
  *  [ASSUMPTION, ruled on #1703] The party is the sitting President's (latest closed presidential cycle winner, matched to the roster by stored name, the #1612 reader as in #1687), not the viewer's.
  *  Planks are catalog pledges with at least one up-vote from a CURRENT member of that party (the #831 join), most votes first then catalog order, at most 5. Counts only, no voters.
  *  No closed cycle, no roster match or no up-voted plank: the snapshot is returned unchanged (same object, no key, no section). Either flag off or any nation but Kindle: unchanged and nothing is read.

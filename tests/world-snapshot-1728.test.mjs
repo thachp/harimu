@@ -26,7 +26,7 @@ const maxTick = async r => Number((await r.db.prepare('SELECT COALESCE(MAX(tick)
 
 test('flags: GRAY tip and UI_PACK tip by indexOf, preview "true", production "false"; the page 404s unless the exact string "true"', async () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK, ui = FLAG_PACKS.HARIMU_UI_PACK;
-  assert.ok(gray.indexOf('HARIMU_WORLD_SNAPSHOT_ENABLED') > gray.indexOf('HARIMU_KORUND_BRIEF_RATIONS_ENABLED'));
+  assert.ok(gray.indexOf('HARIMU_WORLD_SNAPSHOT_ENABLED') > gray.indexOf('HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED'));
   assert.ok(ui.indexOf('NEXT_PUBLIC_HARIMU_WORLD_DASHBOARD') > ui.indexOf('NEXT_PUBLIC_HARIMU_HOUSEHOLD_HONORS'));
   const preview = expandFlagPacks(strip(await read('wrangler.jsonc')).vars), prod = expandFlagPacks(strip(await read('wrangler.prod.jsonc')).vars);
   for (const key of ['HARIMU_WORLD_SNAPSHOT_ENABLED', 'NEXT_PUBLIC_HARIMU_WORLD_DASHBOARD']) { assert.equal(preview[key], 'true', key); assert.equal(prod[key], 'false', key); }
