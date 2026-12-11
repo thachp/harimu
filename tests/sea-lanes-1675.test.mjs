@@ -95,7 +95,7 @@ test('flag is UI_PACK index 84 by indexOf; five zones with it on, four with it o
   assert.equal(SEA_LANES_FLAG, 'NEXT_PUBLIC_HARIMU_SEA_LANES');
   assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(SEA_LANES_FLAG), 84);
   assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_CLIMATE_BIOME'), 83);
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 86);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 87);
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.includes(SEA_LANES_FLAG), false);
   for (const value of [undefined, '', 'false', 'TRUE', '1']) assert.equal(seaLanesListed(value), false);
   assert.equal(seaLanesListed('true'), true);

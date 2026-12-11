@@ -183,6 +183,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/sanction-stability.ts','lib/sanction-stability-rules.ts', // #1689
     'lib/embargo-stability-gate.ts', // #1689 follow-up
     'lib/crown-sanction-confidence.ts','lib/crown-sanction-confidence-rules.ts', // #1700
+    'lib/world-snapshot.ts','app/api/world/snapshot/route.ts', // #1728
     'lib/border-incidents.ts', // #1527
     'lib/account-export.ts','app/api/account/export/route.ts', // #1538
     'lib/crown-debasement.ts','lib/crown-debasement-rules.ts','lib/press-templates.ts', // #362

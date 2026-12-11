@@ -323,7 +323,9 @@
       // #1713: the Korund Morning brief gains the "Check the state ration counter" notice in Notifications (docs §11.2), the same notice and conditions as the dock inbox, opening Market. Reads the page's korundPlan only: no request, no write. Flag off: the brief and the citizen snapshot are unchanged. GRAY 129 (HARIMU_GRAY_PACK_2)
       "HARIMU_KORUND_BRIEF_RATIONS_ENABLED": "true",
       // #1720: the Kindle government read gains cycleCalendar, the next Candidacy, Primaries and Campaign starts (docs politics/elections §9.1, derived from the #1639 phase table, display only, no read and no write), and the deadlines list three rows. Needs HARIMU_KINDLE_CYCLE_START_AT. GRAY 130.
-      "HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED": "true"
+      "HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED": "true",
+      // #1728: GET /api/world/snapshot, the public read-only World Dashboard snapshot (stored state, no advanceWorld, no auth, public s-maxage=60; Korund fogged). Off: 404 before any read. GRAY 131 (HARIMU_GRAY_PACK_2). Preview-on, production-off.
+      "HARIMU_WORLD_SNAPSHOT_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",
@@ -586,7 +588,9 @@
       // #1675: Sea lanes in the zone legend and GET /api/world/squares zones and rules. "true" in preview, "false" in production. Migration 0142 is not gated.
       "NEXT_PUBLIC_HARIMU_SEA_LANES": "true",
       // #1721: read-only Honors row on the Household panel, derived from existing honor reads. "true" in preview, "false" in production.
-      "NEXT_PUBLIC_HARIMU_HOUSEHOLD_HONORS": "true"
+      "NEXT_PUBLIC_HARIMU_HOUSEHOLD_HONORS": "true",
+      // #1728: the read-only World Dashboard page at /world; it reads only GET /api/world/snapshot. Off: /world is a 404 as today. "true" in preview, "false" in production.
+      "NEXT_PUBLIC_HARIMU_WORLD_DASHBOARD": "true"
     },
     // #969: top-bar countdown to the nation's next scheduled event (docs §23.1). "true" in preview, "false" in production.
     "NEXT_PUBLIC_HARIMU_TOPBAR_COUNTDOWN": "true",

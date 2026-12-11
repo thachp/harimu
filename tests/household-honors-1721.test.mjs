@@ -42,7 +42,7 @@ test('flag is UI_PACK index 85 by indexOf, preview on, production off, exact "tr
   assert.equal(HOUSEHOLD_HONORS_FLAG, 'NEXT_PUBLIC_HARIMU_HOUSEHOLD_HONORS');
   assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf('NEXT_PUBLIC_HARIMU_SEA_LANES'), 84);
   assert.equal(FLAG_PACKS.HARIMU_UI_PACK.indexOf(HOUSEHOLD_HONORS_FLAG), 85);
-  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 86);
+  assert.equal(FLAG_PACKS.HARIMU_UI_PACK.length, 87);
   assert.equal(householdHonorsEnabled('true'), true);
   for (const value of [undefined, '', 'false', 'TRUE', '1']) assert.equal(householdHonorsEnabled(value), false);
   assert.match(read('wrangler.jsonc'), /"NEXT_PUBLIC_HARIMU_HOUSEHOLD_HONORS": "true"/);
