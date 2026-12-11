@@ -130,8 +130,8 @@ test('mutants die: flag, nation, feature gate, date source, safe-integer guard, 
     { file: D, find: 'if (snapshot.assemblyDeadline) push(', replace: 'if (false) push(', pattern: 'pure:' },
     { file: D, find: "'Mid-term Assembly election', snapshot.assemblyDeadline.nextAt", replace: "'Assembly election', snapshot.assemblyDeadline.nextAt", pattern: 'pure:' },
     { file: D, find: 'snapshot.assemblyDeadline.nextAt)', replace: 'Math.floor(snapshot.assemblyDeadline.nextAt / 1000))', pattern: `pure:|${G}` },
-    { file: R, find: '    government: await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(', replace: '    government: await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(((value) => value)(withCyclePhase(', pattern: G }, // #1678 wraps the #1662 wrapper
-    { file: R, find: 'government:await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(', replace: 'government:await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(((value) => value)(withCyclePhase(', pattern: G },
+    { file: R, find: '    government: withCycleCalendar(await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(', replace: '    government: withCycleCalendar(await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(((value) => value)(withCyclePhase(', pattern: G }, // #1678 wraps the #1662 wrapper
+    { file: R, find: 'government:withCycleCalendar(await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(withAssemblyDeadline(withCyclePhase(', replace: 'government:withCycleCalendar(await withPartyPlankRanking(database, await withPledgeTracker(database, withPresidentialDeadline(((value) => value)(withCyclePhase(', pattern: G },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS; process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';
   const tree = mutantTree();
