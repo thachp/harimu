@@ -1,5 +1,5 @@
 /** #1260: Ilmar next Long Light midsummer vigil on the government read.
- *  Flag HARIMU_ILMAR_LONG_LIGHT_ENABLED in HARIMU_GRAY_PACK (index 74). Better Auth is index 81. World ID is index 82. Flag off: no longLight key, including when the Sanctum or Clearing flag is on.
+ *  Flag HARIMU_ILMAR_LONG_LIGHT_ENABLED in HARIMU_GRAY_PACK (index 74). Better Auth is index 81. The retired #469 placeholder (HARIMU_RETIRED_GRAY_83) is index 82. Flag off: no longLight key, including when the Sanctum or Clearing flag is on.
  *  Date only: no vigil, vows, Piety, or clergy.
  *  The zzzzzzzzzzzzzzzzzz- name sorts after zzzzzzzzzzzzzzzzz- so --test-shard does not move earlier files. */
 import assert from 'node:assert/strict';

@@ -65,10 +65,10 @@
    A chip detail stays on one line, so a hard hyphen stays with its token. The chip still wraps as a flex item. */
 .panel-v2.panel-v2-city.panel-v2-city-header-hyphen-keep .panel-v2-header-stats small{white-space:nowrap}
 
-/* #392 S9 family cards (NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD): portrait, name, relation; four across on a desktop panel, wrapping on narrow ones, never scrolls sideways. */
+/* #392 S9 / #1718 family cards (NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD): one self-only card, the nation crest in the portrait slot, name; wraps on narrow panels, never scrolls sideways. */
 .household-v2 ul.household-v2-family{display:grid;grid-template-columns:repeat(auto-fill,minmax(calc(72px * var(--text-scale, 1)),1fr));gap:8px;margin:10px 0 0;padding:0;list-style:none}
 .household-v2-family li{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:8px;border:1px solid rgba(214,180,92,.35);border-radius:8px;background:rgba(11,38,49,.6);text-align:center}
-.household-v2-family img{width:48px;height:48px;border-radius:50%;object-fit:cover;border:2px solid #d6b45c}
+.household-v2-family .nation-crest{flex:none} /* #1718: the nation crest sits in the portrait slot (size 48 from the component) */
 .household-v2-family strong{font-size:calc(13px * var(--text-scale, 1));overflow-wrap:normal;word-break:normal}
 .household-v2-family small{font-size:calc(11px * var(--text-scale, 1));color:#b9cfd3}
 /* #392 UI 66. Household identity only. Crest, title and the nation's motto. The City panel is unchanged. Head text keeps each word whole. */

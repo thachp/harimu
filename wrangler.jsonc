@@ -225,8 +225,8 @@
       "HARIMU_VARKAND_DUNKAR_PASS_ENABLED": "true",
       // #1318: inert Better Auth at /api/auth/* and the Twilio Verify adapter. Off: that path is 404 and the database is not opened. Clerk stays the only session authority. Secrets are dashboard-only and are not set here: BETTER_AUTH_SECRET (a different value on each Worker), TWILIO_ACCOUNT_SID, TWILIO_API_KEY_SID, TWILIO_API_KEY_SECRET, TWILIO_VERIFY_SERVICE_SID, and HARIMU_PHONE_HASH_SECRET (the same value on preview and production while they share a database). The base URL is the request origin.
       "HARIMU_BETTER_AUTH_ENABLED": "true",
-      // #469: inert World ID adapter at /api/world-id/*. Off, or HARIMU_WORLD_ID_VERIFIER_SECRET unset: 404 and no fetch. The secret is not set here. Nullifiers are a later slice and must not link to a public profile.
-      "HARIMU_WORLD_ID_ENABLED": "true",
+      // #469 retired (World ID dropped, ARC on #469): placeholder keeps dense index 82 (GRAY 83) so no later flag moves. Always "false"; nothing reads it.
+      "HARIMU_RETIRED_GRAY_83": "false",
       // #1341: a citizen who bought a square can place one kit poster there (one frame and one slogan). Off: no poster read or write, and the registry response is unchanged.
       "HARIMU_SQUARE_POSTERS_ENABLED": "true",
       // #1340: Kindle congregation donations (docs 14.4): a current member gives Spark to their own Kindle congregation's fund (migration 0128). Off: POST /api/congregations/donations is 404, GET /api/congregations has no donations key, and nothing reads or writes congregation_donations.
@@ -320,6 +320,8 @@
       "HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED": "true",
       // #1700: Aurelle's Crown Currency Confidence also falls for in-force embargoes (−5 each) and targeted goods sanctions (−3 each) imposed ON Aurelle, combined cap −15, separate from the −30 lost-war cap (docs §12.4). Derived on read as of now (plan panel) and as of the tick (#1506 Stability input); a sanction counts 0 where a counted embargo covers its pair. ANDed with HARIMU_CROWN_DEBASEMENT_ENABLED and each measure's own flag (HARIMU_EMBARGO_ENABLED, HARIMU_TARGETED_SANCTIONS_ENABLED). Flag off: byte-identical Confidence and no extra read. GRAY 128 (HARIMU_GRAY_PACK_2, never HARIMU_GRAY_PACK). No migration.
       "HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED": "true",
+      // #1713: the Korund Morning brief gains the "Check the state ration counter" notice in Notifications (docs §11.2), the same notice and conditions as the dock inbox, opening Market. Reads the page's korundPlan only: no request, no write. Flag off: the brief and the citizen snapshot are unchanged. GRAY 129 (HARIMU_GRAY_PACK_2)
+      "HARIMU_KORUND_BRIEF_RATIONS_ENABLED": "true",
       // #1720: the Kindle government read gains cycleCalendar, the next Candidacy, Primaries and Campaign starts (docs politics/elections §9.1, derived from the #1639 phase table, display only, no read and no write), and the deadlines list three rows. Needs HARIMU_KINDLE_CYCLE_START_AT. GRAY 130.
       "HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED": "true"
     },
@@ -490,7 +492,7 @@
     "NEXT_PUBLIC_HARIMU_UI_V2_CITY": "true",
     // #392 S8: phone layout for UI v2 (rail and tabs as a bottom tab bar, panel as a bottom sheet); needs UI_V2_RAIL.
     "NEXT_PUBLIC_HARIMU_UI_V2_MOBILE": "true",
-    // #392 S9: Household panel in the v2 shape (Wallet, Food, Residence, Pantry rows; family cards with the Vale portraits); existing data only.
+    // #392 S9: Household panel in the v2 shape (Wallet, Food, Residence, Pantry rows; one self-only household card with the nation crest (#1718)); existing data only.
     "NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD": "true",
     // #988/#1008/#1009/#1039/#1040/#1041/#1042/#1048/#1050/#1055/#1063/#1076/#1082/#1088/#1089/#1091/#1100/#1104/#1064/#1124/#1152/#1158/#1166/#1174/#392: UI flags share one JSON binding (Cloudflare text-binding limit). Preview on, production off.
     // The client build expands each NEXT_PUBLIC_* name. HARIMU_WORLD_AGES_ENABLED, HARIMU_FAITH_FESTIVAL_HUD_ENABLED and HARIMU_HOARVALE_ASSENT_ENABLED stay in the pack and are read with flagOn. A direct string binding still wins.

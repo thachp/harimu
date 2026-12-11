@@ -12,10 +12,10 @@ const place = (r, user, over = {}) => r.call('world/registry', user, { action: '
 const read = (r, user, q = '?x=9&y=8') => r.call('world/registry', user, undefined, 'https://fixture.invalid', q);
 const posterSql = sql => /square_poster/.test(sql);
 
-test('the flag follows World ID in the gray pack, preview on and production off, and is not its own binding', () => {
+test('the flag follows the retired #469 placeholder (index 82) in the gray pack, preview on and production off, and is not its own binding', () => {
   const preview = strip(readFileSync('wrangler.jsonc', 'utf8')), prod = strip(readFileSync('wrangler.prod.jsonc', 'utf8'));
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 83);
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_WORLD_ID_ENABLED'), 82);
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_RETIRED_GRAY_83'), 82);
   assert.equal(preview.vars[FLAG], undefined); assert.equal(prod.vars[FLAG], undefined);
   assert.equal(preview.vars.HARIMU_GRAY_PACK[FLAG], 'true'); assert.equal(prod.vars.HARIMU_GRAY_PACK[FLAG], 'false');
   assert.equal(flagOn({ HARIMU_GRAY_PACK: preview.vars.HARIMU_GRAY_PACK, [FLAG]: 'false' }, FLAG), false, 'a direct string wins');

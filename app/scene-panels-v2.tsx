@@ -126,15 +126,11 @@ export function NeighborhoodSummary({ cityName, nation, destinations, residents,
 }
 
 /** #392 S9 (NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD): the Household panel head, existing data only. Wallet, Food, Residence, and Pantry (food and materials from the
- *  inventory); family cards with the four existing Vale portraits. Names and relations are the household's own from the original planning view (137d9d4);
- *  no needs or mood are shown because no per-member data exists. The portraits are decorative (alt=""): each card's name is its text. #392 UI 66: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_IDENTITY, the nation's crest, a citizen's "Your household" (a visitor's "Household", #379), residence and nation, and the nation's motto. Flag off keeps the head above. #392 UI 67: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_ICONS, those four facts get a decorative gold icon. Flag off keeps them bare. #392 UI 68: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_VALUE_ALIGN, those fact-row values align to the trailing edge. Flag off keeps them left. Icons off keeps today's wrapping stats. */
-// TODO(#392): the Vale family is shared across every nation; per-nation households need their own data.
-export const valeFamily = [
-  { id: 'citizen', name: 'You', relation: 'Citizen', image: '/assets/household/leora-vale.webp' },
-  { id: 'partner', name: 'Toma Vale', relation: 'Partner', image: '/assets/household/toma-vale.webp' },
-  { id: 'apprentice', name: 'Mika Vale', relation: 'Daughter', image: '/assets/household/mika-vale.webp' },
-  { id: 'child', name: 'Niko Vale', relation: 'Son', image: '/assets/household/niko-vale.webp' },
-] as const;
+ *  inventory); one self-only household card with the nation crest in the portrait slot (#1718, replaces the shared Vale family);
+ *  no needs or mood are shown because no per-member data exists. The crest in the portrait slot is decorative (aria-hidden): the card's name is its text. #392 UI 66: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_IDENTITY, the nation's crest, a citizen's "Your household" (a visitor's "Household", #379), residence and nation, and the nation's motto. Flag off keeps the head above. #392 UI 67: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_ICONS, those four facts get a decorative gold icon. Flag off keeps them bare. #392 UI 68: with NEXT_PUBLIC_HARIMU_HOUSEHOLD_FACT_VALUE_ALIGN, those fact-row values align to the trailing edge. Flag off keeps them left. Icons off keeps today's wrapping stats. */
+/** #1718 (ARC ruling on #1718, H1, Q7 (b)): one self-only card until the partner feature ships. No sample partner, no authored household member, no relation.
+ *  The portrait slot holds the nation's crest (Q8), the existing placeholder vector (#392 S1). No new art. Behind NEXT_PUBLIC_HARIMU_UI_V2_HOUSEHOLD like the head. */
+export const householdSelf = { id: 'self', name: 'You' } as const;
 const factMarks = { Coins, Bread, House, Cube } as const;
 export function HouseholdSummary({ nation, walletMinor, inventory, pantry = true, residence, visitor = false, identity = householdIdentityEnabled(), factIcons = householdFactIconsEnabled(), factValueAlign = householdFactValueAlignEnabled(), enabled = uiV2HouseholdEnabled() }: { nation: Pick<Nation, 'name' | 'currency' | 'id'> & { motto?: string | null }; walletMinor?: number | null; inventory?: readonly { item: string; quantity: number }[] | null; pantry?: boolean; residence?: string | null; visitor?: boolean; identity?: boolean; factIcons?: boolean; factValueAlign?: boolean; enabled?: boolean }) {
   if (!enabled) return null;
@@ -146,7 +142,7 @@ export function HouseholdSummary({ nation, walletMinor, inventory, pantry = true
   return <div className={factValueAlign ? 'household-v2 household-v2-fact-value-align' : 'household-v2'}>
     <PanelV2 title={title} subtitle={subtitle} household={identity ? { lead: nation.id ? <NationCrest id={nation.id} size={44} /> : null, motto: householdIdentityMotto(nation.motto) } : undefined} rowsLabel="Household" rows={[]}
       stats={[...(walletMinor == null ? [] : [{ label: 'Wallet', value: `${(walletMinor / 100).toFixed(2)} ${nation.currency}`, icon: factIcon('Wallet') }]), ...(inventory ? [{ label: 'Food', value: String(food), icon: factIcon('Food') }] : []), ...(residence ? [{ label: 'Residence', value: residence, icon: factIcon('Residence') }] : []), ...(inventory && pantry ? [{ label: 'Pantry', value: `${food} food · ${materials} materials`, icon: factIcon('Pantry') }] : [])]} />
-    <ul className="household-v2-family" aria-label="Household members">{valeFamily.map(member => <li key={member.id}>{/* eslint-disable-line @next/next/no-img-element -- 48px decorative static portraits; no Next image loader on this deploy */}<img src={member.image} alt="" width={48} height={48} loading="lazy" /><strong>{member.name}</strong><small>{member.relation}</small></li>)}</ul>
+    <ul className="household-v2-family" aria-label="Household members"><li>{nation.id ? <NationCrest id={nation.id} size={48} /> : null}<strong>{householdSelf.name}</strong></li></ul>
   </div>;
 }
 

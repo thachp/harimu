@@ -59,6 +59,7 @@ const flagOffPins = {
   HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED: 'aurelle-court-gazette-edition-1674.test.mjs', // #1674 flag off: the Aurelle edition is byte-identical and makes no extra query (GRAY 123)
   HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED: 'presidential-deadline-1678.test.mjs', // #1678 flag off: the Kindle government read has no presidentialDeadline key and the deadlines list has no Presidential vote row (GRAY 124)
   HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED: 'morning-brief-notifications-1681.test.mjs', // #1681 flag off: the citizen snapshot has no flags.briefNotifications and the brief passes no petitions or ballots (GRAY 125)
+  HARIMU_KORUND_BRIEF_RATIONS_ENABLED: 'korund-brief-rations-1713.test.mjs', // #1713 flag off: the citizen snapshot has no flags.korundBriefRations and the Korund brief is byte-identical, no ration notice (GRAY 129)
   HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED: 'pledge-tracker-1687.test.mjs', // #1687 flag off: the Kindle government read has no pledgeTracker key, no civic_elections read for it and the leader panel has no Platform pledges section (GRAY 126)
   HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED: 'party-plank-ranking-1703.test.mjs', // #1703 flag off (or plank votes off): the Kindle government read has no partyPlankRanking key, no plank read and the leader panel has no Party plank up-votes section (GRAY 127)
   HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED: 'crown-confidence-sanctions-1700.test.mjs', // #1700 flag off: Crown Confidence is byte-identical on the plan panel and the #1506 Stability input, and embargoes and goods_sanctions are not read (GRAY 128)
@@ -239,7 +240,6 @@ const flagOffPins = {
   HARIMU_MERIDIAN_DAO_WORKS_ENABLED: 'meridian-dao-works-1279.test.mjs', // #1279 flag off: no resident city
   HARIMU_VARKAND_DUNKAR_PASS_ENABLED: 'varkand-dunkar-pass-1282.test.mjs', // #1282 flag off: no resident city
   HARIMU_BETTER_AUTH_ENABLED: 'better-auth-1318.test.mjs', // #1318 flag off: /api/auth is 404 and the database stays closed
-  HARIMU_WORLD_ID_ENABLED: 'world-id-469.test.mjs', // #469 flag off: /api/world-id is 404 and nothing is fetched
   HARIMU_GRACE_ALL_POLITICAL_ACTIONS_ENABLED: 'grace-political-actions-1339.test.mjs', // #1339 flag off: the five newer sources do not lock a nation change
   HARIMU_CONGREGATION_DONATIONS_ENABLED: 'congregation-donations-1340.test.mjs', // #1340 flag off: POST 404 with no DB, GET has no donations key and never reads the table
   HARIMU_VARKAND_MUSTER_DAY_ENABLED: 'zzzzzzzzz-varkand-muster-day-1151.test.mjs', // #1151 flag off: no musterDay key

@@ -65,7 +65,8 @@ test('flag off matches a missing flag and today\'s facts; flag on adds only the 
     assert.equal(view(offMod, { factIcons: true }), on, 'the prop turns icons on'); assert.equal(bare(on), off, 'flag on adds only the icons and panel-v2-facts');
     assert.equal(bare(view(onMod, { identity: true })), view(offMod, { identity: true }), 'identity markup is unchanged aside from the fact icons');
     assert.match(off, /<div class="household-v2"><section class="panel-v2" aria-label="Household"><header class="panel-v2-summary"><div><h2>Household<\/h2><p>Aurelle<\/p><\/div><\/header>/);
-    assert.match(off, /<dl class="panel-v2-stats">/); assert.doesNotMatch(off, /panel-v2-facts|panel-v2-icon|panel-v2-city|<svg/);
+    assert.match(off, /<dl class="panel-v2-stats">/); const noSelfCard = off.replace(/<ul class="household-v2-family"[\s\S]*?<\/ul>/, ''); // #1718: the self card's crest is an svg
+    assert.doesNotMatch(noSelfCard, /panel-v2-facts|panel-v2-icon|panel-v2-city|<svg/);
     assert.match(on, /<section class="panel-v2" aria-label="Household">/); assert.match(on, /<dl class="panel-v2-stats panel-v2-facts">/); assert.doesNotMatch(on, /panel-v2-city/);
     for (const row of factText) assert.ok(off.includes(row) && bare(on).includes(row), row);
     assert.equal(view(onMod, { enabled: false, factIcons: true }), '');

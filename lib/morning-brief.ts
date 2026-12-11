@@ -1,5 +1,7 @@
 import type { SceneView } from './scene-navigation';
 import { briefNotifications } from './morning-brief-notifications.ts'; // #1698
+import { rationCounterNotice } from './civic-inbox.ts'; // #1713
+import type { KorundPlan } from './korund';
 
 /**
  * Morning brief (#42). Sections whose data source is not built yet stay off
@@ -35,6 +37,8 @@ export type MorningBriefInput = {
   headlines?: MorningBriefHeadline[];
   petitions?: { id: string; title: string }[];
   ballots?: { id: string; title: string }[];
+  /** #1713: the Korund ration counter notice (rationCounterNotice in lib/civic-inbox.ts), shown only when the `rations` source is on. */
+  rations?: { id: string; title: string; detail: string }[];
   /** #413: the citizen's nation picks the food and shift wording. Unset or any other nation keeps Kindle's wording. */
   nationId?: string;
   /** #413: marketVisible(nationId, flag). False only hides Kindle's market wording; Korund's State store and Aurelle's counter stay. Defaults to true. */
@@ -62,7 +66,7 @@ export function shouldAutoOpenBrief(lastSeenDay: string | null, now: number): bo
   return lastSeenDay !== briefDayKey(now);
 }
 
-export function morningBriefSections(input: MorningBriefInput, sources: { news: boolean; petitions: boolean; ballots: boolean } = morningBriefSources): MorningBriefSection[] {
+export function morningBriefSections(input: MorningBriefInput, sources: { news: boolean; petitions: boolean; ballots: boolean; rations?: boolean } = morningBriefSources): MorningBriefSection[] {
   const sections: MorningBriefSection[] = [];
   const headlines = sources.news ? (input.headlines ?? []).slice(0, 3) : [];
   if (headlines.length) sections.push({ id: 'news', title: 'Headlines', items: headlines.map(h => ({ id: `news:${h.id}`, label: h.title, detail: headlineDetail(h), target: 'square' as SceneView, newsId: h.id })) });
@@ -78,6 +82,7 @@ export function morningBriefSections(input: MorningBriefInput, sources: { news: 
   const notices: MorningBriefItem[] = [
     ...(sources.petitions ? (input.petitions ?? []).map(p => ({ id: `petition:${p.id}`, label: p.title, detail: 'Open petition', target: 'government' as SceneView })) : []),
     ...(sources.ballots ? (input.ballots ?? []).map(b => ({ id: `ballot:${b.id}`, label: b.title, detail: 'Ballot open', target: 'government' as SceneView })) : []),
+    ...(sources.rations ? (input.rations ?? []).map(r => ({ id: r.id, label: r.title, detail: r.detail, target: 'market' as SceneView })) : []), // #1713: opens Market, like the inbox notice
   ];
   if (notices.length) sections.push({ id: 'notifications', title: 'Notifications', items: notices });
   return sections;
@@ -95,7 +100,17 @@ export function claimDailyBrief(storage: Pick<Storage, 'getItem' | 'setItem'> | 
 
 /** #1698 (ARC A3): the page's one call site for the Morning brief. Flag off passes nothing and the default sources, so the brief is exactly as before #1681;
  *  flag on adds the Kindle petitions and ballot lists and turns those two sources on. */
-export function briefSectionsFor(input: MorningBriefInput, notifications: { enabled: boolean; nationId?: string | null; petitions?: Parameters<typeof briefNotifications>[0]['petitions']; briefPetitions?: Parameters<typeof briefNotifications>[0]['briefPetitions']; election?: Parameters<typeof briefNotifications>[0]['election'] }) {
+export function briefSectionsFor(input: MorningBriefInput, notifications: { enabled: boolean; nationId?: string | null; petitions?: Parameters<typeof briefNotifications>[0]['petitions']; briefPetitions?: Parameters<typeof briefNotifications>[0]['briefPetitions']; election?: Parameters<typeof briefNotifications>[0]['election'] },
+  rations?: { enabled: boolean; nationId?: string | null; korundPlan?: KorundPlan | null; now: number }) {
   const lists = notifications.enabled ? briefNotifications(notifications) : {};
-  return morningBriefSections({ ...input, ...lists }, notifications.enabled ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources);
+  const base = notifications.enabled ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources;
+  // #1713: flag off (or no argument) passes the same input and sources as before, so the brief is byte-identical.
+  if (!rations?.enabled) return morningBriefSections({ ...input, ...lists }, base);
+  return morningBriefSections({ ...input, ...lists, rations: briefRations(rations.nationId, rations.korundPlan, rations.now) }, { ...base, rations: true });
+}
+
+/** #1713: the Korund ration counter notice as Morning brief input, from the same condition and copy as the dock inbox. Empty unless it applies. */
+export function briefRations(nationId: string | null | undefined, korundPlan: KorundPlan | null | undefined, now: number): { id: string; title: string; detail: string }[] {
+  const notice = rationCounterNotice(nationId ?? null, korundPlan, now);
+  return notice ? [{ id: notice.id, title: notice.title, detail: notice.text }] : [];
 }

@@ -72,7 +72,7 @@ test('pure: the deadlines list gets the three labelled rows after the Presidenti
   assert.deepEqual(governmentDeadlineRows({ cycleCalendar: { phases: [cycleCalendar.phases[0], cycleCalendar.phases[0]] } }), [{ label: 'Candidacy opens', at: t }], 'a repeated phase is listed once');
 });
 
-test('flag: GRAY 130 at dense index 128, after #1700, in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
+test('flag: GRAY 130 at dense index 129, after #1713, in the registry and in HARIMU_GRAY_PACK_2; preview on, production off', () => {
   assert.equal(KINDLE_CYCLE_CALENDAR_FLAG, 'HARIMU_KINDLE_CYCLE_CALENDAR_ENABLED');
   const reg = FLAG_PACKS.HARIMU_GRAY_PACK, f = KINDLE_CYCLE_CALENDAR_FLAG;
   assert.equal(reg.indexOf(f), reg.lastIndexOf(f)); assert.ok(reg.indexOf(f) > reg.indexOf('HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED')); assert.ok(reg.indexOf(f) > reg.indexOf('HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED'));

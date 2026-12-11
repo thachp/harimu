@@ -7,7 +7,7 @@ import {aiBudgetConfig} from '@/lib/ai-budget';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
 import { newsEditionOptions, readNationalNews } from '@/lib/national-news';
-import { readCommandObject } from '@/lib/command-request';
+import { isSameOriginCommand, readCommandObject } from '@/lib/command-request'; // #1732
 import { AURELLE_BROADSHEETS_FLAG, KINDLE_NEWSPAPERS_FLAG, aurelleBroadsheetFlagOffError, executeKindleNewspaperCommand, kindleNewspaperFlagOffError, kindleNewspaperNationError, parseKindleNewspaperCommand } from '@/lib/kindle-newspapers'; // #1453, #1475
 import { KORUND_STATE_MEDIA_FLAG, executeKorundStateMediaCommand, korundStateMediaFlagOffError, korundStateMediaNationError, parseKorundStateMediaCommand } from '@/lib/korund-state-media.ts'; // #1469
 export const dynamic='force-dynamic';
@@ -31,6 +31,7 @@ export async function GET(request:Request){
 export async function POST(request:Request){
  const userId=await authenticatedUserId(request);
  if(!userId)return privateJson({error:'Sign in required.'},401);
+ if(!isSameOriginCommand(request))return privateJson({error:'Same-origin request required.'},403); // #1732: same guard as the other player writes
  let body:Record<string,unknown>;
  try{body=await readCommandObject(request);}catch{return privateJson({error:'Expected a JSON command object.'},400);}
  if(body.action==='file-state-media'){

@@ -51,9 +51,9 @@ test('GRAY is split in registry order: two bindings, no overlap, none missing, a
     assert.deepEqual(Object.keys(vars.HARIMU_GRAY_PACK_2), registry.slice(90), `${file}: HARIMU_GRAY_PACK_2 holds GRAY 91 onward, in registry order`);
     assert.deepEqual(Object.keys(grayPackOf(vars)).slice(33), registry.slice(33), 'merged, the order from GRAY 34 on is the registry order the index pins read');
     assert.deepEqual(Object.keys(grayPackOf(vars)).sort(), [...registry].sort());
-    assert.ok(Object.values(grayPackOf(vars)).every(value => value === expected), `${file}: every GRAY flag is "${expected}"`);
+    assert.ok(Object.entries(grayPackOf(vars)).every(([flag, value]) => value === expected || (flag === 'HARIMU_RETIRED_GRAY_83' && value === 'false')), `${file}: every GRAY flag is "${expected}" (#469: the retired placeholder is "false" in both)`);
     const flat = expandFlagPacks(vars);
-    for (const flag of registry) assert.equal(flat[flag], expected, `${file} ${flag}`);
+    for (const flag of registry) assert.equal(flat[flag], flag === 'HARIMU_RETIRED_GRAY_83' ? 'false' : expected, `${file} ${flag}`); // #469 retired placeholder is "false" in both
   }
 });
 
