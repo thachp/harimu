@@ -2,7 +2,7 @@
  *  (GRAY 132, dense index 131). Flag off is the old request-driven tick. SQLite and PGlite. */
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
+import { mkdtemp, writeFile } from 'node:fs/promises';
 import { readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,11 +73,13 @@ test('source: GRAY 132 at index 131, one existing cron, flag-off routes keep adv
   assert.ok(scheduled.indexOf('if (on.worldTick) ctx.waitUntil((async () => runWorldTickCron(await getDatabase(), Math.floor(controller.scheduledTime / 1000), env))()') >= 0);
   assert.ok(scheduled.indexOf("console.warn('[cron] World tick failed', error instanceof Error ? error.name : 'unknown')") >= 0);
   const cron = read('lib/world-tick-cron.ts');
-  assert.ok(cron.indexOf('...worldGetTickOptions(env)') >= 0);
-  assert.ok(cron.indexOf('npcSupply: true') >= 0);
+  assert.ok(cron.indexOf('export function worldGetTickOptions(env: unknown)') >= 0);
+  assert.ok(cron.indexOf('return worldGetTickOptions(env)') >= 0);
+  assert.equal(cron.indexOf('npcSupply: true'), -1, 'the cron does not force NPC supply while the order book is closed');
   assert.ok(cron.indexOf('advanceWorld(db, now, worldTickCronOptions(env))') >= 0);
   const world = read('app/api/world/route.ts');
-  assert.ok(world.indexOf('export function worldGetTickOptions(env: unknown)') >= 0);
+  assert.ok(world.indexOf("import { worldGetTickOptions } from '@/lib/world-tick-cron'") >= 0);
+  assert.equal(world.indexOf('export function worldGetTickOptions'), -1);
   assert.ok(world.indexOf("flagOn(env, 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED')") >= 0);
   assert.ok(world.indexOf('readWorldSimulation(database, undefined, { war: tickOptions.war, warWeariness: tickOptions.warWeariness, warWearinessLosses: tickOptions.warWearinessLosses, diplomacy: tickOptions.diplomacy, napReputationGate: tickOptions.napReputationGate, embargo: tickOptions.embargo, reserve: tickOptions.reserve, reserveConfidence: tickOptions.reserveConfidence, atlasEnv: tickOptions.atlasEnv })') >= 0);
   assert.ok(world.indexOf(': await advanceWorld(database, undefined, tickOptions)') >= 0);
@@ -136,11 +138,12 @@ test('scheduled: flag off calls getDatabase zero times; flag on opens once and p
 });
 
 for (const backend of ['sqlite', 'postgres']) {
-  test(`${backend}: runWorldTickCron advances at most 3 due ticks and passes battle options plus npcSupply: true`, async t => {
+  test(`${backend}: runWorldTickCron advances at most 3 due ticks; npcSupply follows the order book`, async t => {
     const r = await localRuntime({ backend }); t.after(() => r.close());
     const cron = await r.importModule('lib/world-tick-cron.ts');
-    const route = await r.importModule('app/api/world/route.ts');
-    const bag = route.worldGetTickOptions({ ...battleEnv });
+    const closedBook = { ...battleEnv, HARIMU_SCHEDULED_WORLD_TICK_ENABLED: 'true', HARIMU_ORDER_BOOK_ENABLED: 'false' };
+    const openBook = { ...battleEnv, HARIMU_SCHEDULED_WORLD_TICK_ENABLED: 'true', HARIMU_ORDER_BOOK_ENABLED: 'true' };
+    const bag = cron.worldGetTickOptions(closedBook);
     assert.equal(bag.npcSupply, false, 'the order book is off, so the GET bag does not force NPC supply');
     assert.equal(bag.armyBattles, true);
     assert.equal(bag.battleTerrain, true);
@@ -151,8 +154,9 @@ for (const backend of ['sqlite', 'postgres']) {
     assert.equal(bag.faithFestivals, true);
     assert.equal(bag.warWeariness, true);
     assert.equal(bag.warWearinessLosses, true);
-    const options = cron.worldTickCronOptions(battleEnv);
-    assert.equal(options.npcSupply, true, 'the cron forces the market-order npcSupply: true');
+    const options = cron.worldTickCronOptions(closedBook);
+    assert.equal(options.npcSupply, false, 'order book off: npcSupply follows HARIMU_ORDER_BOOK_ENABLED');
+    assert.equal(cron.worldTickCronOptions(openBook).npcSupply, true, 'order book on: the market runner is included');
     assert.equal(options.armyBattles, true);
     assert.equal(options.battleTerrain, true);
     assert.equal(options.battleFrontierCapture, true);
@@ -164,15 +168,23 @@ for (const backend of ['sqlite', 'postgres']) {
     assert.equal(options.warWearinessLosses, true);
 
     const t0 = Math.floor(r.now / 1000);
+    const orders = async () => Number((await r.db.prepare('SELECT COUNT(*) AS n FROM market_orders').first()).n);
     await (await r.importModule('lib/world-simulation.ts')).advanceWorld(r.db, t0, {});
+    const beforeOrders = await orders();
     const probe = spy(r);
-    try { await cron.runWorldTickCron(r.db, t0 + 7 * 7200, battleEnv); }
+    try { await cron.runWorldTickCron(r.db, t0 + 7 * 7200, closedBook); }
     finally { probe.restore(); }
     assert.equal(await maxTick(r), 3, 'one fire processes at most 3 of 7 due ticks');
-    assert.ok(probe.reads.some(sql => sql.indexOf('SELECT tick,scheduled_at FROM world_ticks ORDER BY tick DESC LIMIT 1') >= 0), 'npcSupply: true ran the market runner');
+    assert.equal(probe.reads.some(sql => sql.indexOf('SELECT tick,scheduled_at FROM world_ticks ORDER BY tick DESC LIMIT 1') >= 0), false, 'order book off: the market runner does not run');
+    assert.equal(probe.writes.some(sql => sql.indexOf('market_orders') >= 0), false, 'order book off: no market_orders write');
+    assert.equal(await orders(), beforeOrders, 'order book off: no market_orders row');
     assert.ok(probe.reads.some(sql => sql.indexOf('SELECT id, attacker_nation, defender_nation, mobilization_ends_at, declared_at FROM wars WHERE ended_at IS NULL') >= 0), 'armyBattles ran');
-    await cron.runWorldTickCron(r.db, t0 + 7 * 7200, battleEnv);
+    const market = spy(r);
+    try { await cron.runWorldTickCron(r.db, t0 + 7 * 7200, openBook); }
+    finally { market.restore(); }
     assert.equal(await maxTick(r), 6, 'the next fire takes the next 3, not the rest');
+    assert.ok(market.reads.some(sql => sql.indexOf('SELECT tick,scheduled_at FROM world_ticks ORDER BY tick DESC LIMIT 1') >= 0), 'order book on: the market runner runs');
+    assert.ok(await orders() > beforeOrders, 'order book on: NPC asks are posted');
   });
 
   test(`${backend}: flag off GET /api/world still advances; flag on is read-only and reports pendingTicks`, async t => {

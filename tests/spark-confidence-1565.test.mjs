@@ -117,7 +117,7 @@ test('mutants: each is caught', () => {
     { file: V, find: "typeof reserve.confidence === 'number'", replace: 'true', pattern: 'row' },
     { file: S, find: 'const confidence = enabled ?', replace: 'const confidence = true ?', pattern: 'routes' },
     { file: W, find: '{confidence:options.reserveConfidence}', replace: '{confidence:false}', pattern: 'routes' },
-    { file: 'app/api/world/route.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: false', pattern: 'routes' },
+    { file: 'lib/world-tick-cron.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: false', pattern: 'routes' },
     { file: 'app/api/citizen/route.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: false', pattern: 'routes' },
     { file: 'app/api/citizen/route.ts', find: "reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED')", replace: 'reserveConfidence: true', pattern: 'routes' },
     // The citizen route has two sites (GET read, POST enroll). `pre` rewrites the first (GET) site into an equivalent spelling so the mutant lands on the POST site.

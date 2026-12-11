@@ -34,7 +34,7 @@ test('flag is GRAY 108 at index 107, preview on, production off, and capture nee
   assert.equal(flagOn({ HARIMU_GRAY_PACK: grayPackOf(preview.vars), [FLAG]: 'false' }, FLAG), false);
   assert.match(readFileSync('tests/wrangler-prod-501b.test.mjs', 'utf8'), /'HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED'/);
   assert.doesNotMatch(readFileSync('worker/entry.ts', 'utf8'), /HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED/);
-  assert.match(readFileSync('app/api/world/route.ts', 'utf8'), /battleFrontierCapture: battleFrontierCaptureEnabled\(env as unknown as \{ HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED\?: string; HARIMU_GRAY_PACK\?: unknown \}\)/);
+  assert.match(readFileSync('lib/world-tick-cron.ts', 'utf8'), /battleFrontierCapture: battleFrontierCaptureEnabled\(env as unknown as \{ HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED\?: string; HARIMU_GRAY_PACK\?: unknown \}\)/);
   assert.match(readFileSync('lib/world-simulation.ts', 'utf8'), /options\.battleFrontierCapture === true/);
   assert.match(readFileSync('lib/war-loss-cap.ts', 'utf8'), /\[ASSUMPTION\][^\n]*One defender frontier square per attacker-won battle/);
   assert.equal(BATTLE_FRONTIER_SQUARES_PER_WIN, 1);

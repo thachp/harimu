@@ -1,14 +1,10 @@
 import { env } from 'cloudflare:workers';
-import { wearinessEnabled, wearinessLossesEnabled, type WearinessBindings } from '@/lib/war-weariness'; // #423
 import { shiftRules } from '@/lib/work-shifts';
 import { advanceWorld, readWorldSimulation } from '@/lib/world-simulation';
+import { worldGetTickOptions } from '@/lib/world-tick-cron'; // #1733
 import { getDatabase } from '@/lib/db';
 import { populationBands } from '@/lib/population-bands';
 import { nationIsPreview } from '@/lib/nation-discovery';
-import { assemblyTickConfig, type AssemblyBindings } from '@/lib/assembly';
-import { primaryTickConfig, type PrimaryBindings } from '@/lib/primaries';
-import { armyBattlesEnabled, battleFrontierCaptureEnabled, battleTerrainEnabled } from '@/lib/army-battle';
-import { winterMarchEnabled } from '@/lib/winter-march'; // #1038
 import { flagOn } from '@/lib/flag-pack.mjs'; // #988
 import { readVarkandAlert, varkandAlertEnabled } from '@/lib/varkand-alert'; // #1081
 import { authenticatedUserId } from '@/lib/auth'; // #1434
@@ -66,12 +62,6 @@ type WorldEventRow = {
   location: string | null;
   occurred_at: string;
 };
-
-/** #1733: what GET /api/world passes to advanceWorld today. Flag off calls advanceWorld with this object. The scheduled tick spreads it and forces npcSupply. */
-export function worldGetTickOptions(env: unknown) {
-  return { atlasEnv: env, religiousHarmony: (env as unknown as { HARIMU_RELIGIOUS_HARMONY_ENABLED?: string }).HARIMU_RELIGIOUS_HARMONY_ENABLED === 'true', // #842
-    dormancy: (env as unknown as { HARIMU_DORMANCY_ENABLED?: string }).HARIMU_DORMANCY_ENABLED === 'true', reserve: (env as unknown as { HARIMU_SPARK_SUPPLY_ENABLED?: string }).HARIMU_SPARK_SUPPLY_ENABLED === 'true', reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED'), npcSupply: (env as unknown as { HARIMU_ORDER_BOOK_ENABLED?: string }).HARIMU_ORDER_BOOK_ENABLED === 'true', aurelleRising: flagOn(env, 'HARIMU_AURELLE_RISING_ENABLED'), aurelleVoidPledges: (env as unknown as { HARIMU_AURELLE_VOID_PLEDGES?: string }).HARIMU_AURELLE_VOID_PLEDGES, aurelleCoup: flagOn(env, 'HARIMU_AURELLE_COUP_ENABLED'), favorDecay: (env as unknown as { HARIMU_FAVOR_DECAY_ENABLED?: string }).HARIMU_FAVOR_DECAY_ENABLED === 'true', kindleAssembly: assemblyTickConfig(env as unknown as AssemblyBindings), primaries: primaryTickConfig(env as unknown as PrimaryBindings), korundPresidium: (env as unknown as { HARIMU_KORUND_PRESIDIUM_ENABLED?: string }).HARIMU_KORUND_PRESIDIUM_ENABLED === 'true', faithFestivals: (env as unknown as { HARIMU_FAITH_ENABLED?: string }).HARIMU_FAITH_ENABLED === 'true', war: (env as unknown as { HARIMU_WAR_ENABLED?: string }).HARIMU_WAR_ENABLED === 'true', warWeariness: wearinessEnabled(env as unknown as WearinessBindings), warWearinessLosses: wearinessLossesEnabled(env as unknown as WearinessBindings), diplomacy: (env as unknown as { HARIMU_DIPLOMACY_ENABLED?: string }).HARIMU_DIPLOMACY_ENABLED === 'true', napReputationGate: flagOn(env, 'HARIMU_NAP_REPUTATION_GATE_ENABLED'), embargo: (env as unknown as { HARIMU_EMBARGO_ENABLED?: string }).HARIMU_EMBARGO_ENABLED === 'true', foundingPeriod: (env as unknown as { HARIMU_FOUNDING_PERIOD_ENABLED?: string }).HARIMU_FOUNDING_PERIOD_ENABLED === 'true', armyBattles: armyBattlesEnabled(env) /* #738 battles: record finished battles once */, battleTerrain: battleTerrainEnabled(env) /* #1491 */, battleFrontierCapture: battleFrontierCaptureEnabled(env as unknown as { HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED?: string; HARIMU_GRAY_PACK?: unknown }) /* #1541 */, winterMarch: winterMarchEnabled(env) /* #1038 */ };
-}
 
 export async function GET(request: Request) {
   const database = await getDatabase();

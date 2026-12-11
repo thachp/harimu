@@ -92,7 +92,7 @@ test('(b) the coup reads the decayed Favor with the shared rule; flag off keeps 
   const src = await readFile(new URL('../lib/aurelle-coup.ts', import.meta.url), 'utf8');
   assert.match(src, /royalFavorAverageSql\(decayAt\)/); assert.match(await readFile(new URL('../lib/aurelle.ts', import.meta.url), 'utf8'), /royalFavorSql\(decayAt,'u\.clerk_user_id'\)/); assert.match(src, /readFavorAverage\(db, favorDecay \? now : undefined\)/);
   assert.match(src, /const flatFavorAverageSql = `SELECT AVG\(CASE WHEN f > 100 THEN 100 ELSE f END\) AS favor FROM \(SELECT SUM\(favor\) AS f FROM aurelle_settlements GROUP BY clerk_user_id\) t`;/);
-  for (const f of ['../app/api/citizen/route.ts', '../app/api/world/route.ts', '../app/api/aurelle/rising/route.ts']) assert.match(await readFile(new URL(f, import.meta.url), 'utf8'), /favorDecay: .*HARIMU_FAVOR_DECAY_ENABLED.*=== 'true'/, f);
+  for (const f of ['../app/api/citizen/route.ts', '../lib/world-tick-cron.ts', '../app/api/aurelle/rising/route.ts']) assert.match(await readFile(new URL(f, import.meta.url), 'utf8'), /favorDecay: .*HARIMU_FAVOR_DECAY_ENABLED.*=== 'true'/, f);
   assert.equal(royalFavorBalanceSql, "MAX(0,MIN(100,COALESCE((SELECT SUM(favor) FROM aurelle_settlements WHERE clerk_user_id=?),0))-COALESCE((SELECT SUM(amount) FROM aurelle_favor_spends WHERE clerk_user_id=?),0))");
   // behaviour: the average over settling citizens, from the same function as each citizen's balance
   const r = await setup(t, ['ava', 'bea']); const t0 = r.now;

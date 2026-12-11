@@ -123,8 +123,8 @@ test('GET read path writes nothing: the public level is derived on read, Korund 
 test('wiring: preview flag true, every advanceWorld caller passes it, the banner shows the level copy, war routes untouched', async () => {
   const cfg = await readFile(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
   assert.deepEqual([...cfg.matchAll(/"HARIMU_WAR_WEARINESS_ENABLED"\s*:\s*"([^"]*)"/g)].map(m => m[1]), ['true']);
-  for (const file of ['world/route.ts', 'citizen/route.ts', 'market/orders/route.ts', 'aurelle/rising/route.ts']) {
-    const src = await readFile(new URL(`../app/api/${file}`, import.meta.url), 'utf8');
+  for (const file of ['../lib/world-tick-cron.ts', '../app/api/citizen/route.ts', '../app/api/market/orders/route.ts', '../app/api/aurelle/rising/route.ts']) {
+    const src = await readFile(new URL(file, import.meta.url), 'utf8');
     assert.match(src, /warWeariness: wearinessEnabled\(env as unknown as WearinessBindings\)/, file);
   }
   const banner = await readFile(new URL('../app/war-banner.tsx', import.meta.url), 'utf8');
