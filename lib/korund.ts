@@ -76,7 +76,7 @@ export function validKorundCommand(body:Record<string,unknown>):body is Record<s
 }
 /** #737: Plan medals for closed weeks, derived on read (read-only). Only weeks where this citizen settled at least the medal share are candidates;
  * for each, the unit's food that week is summed. Week k (1-based) spans [epoch+(k-1)*gameWeekSeconds, epoch+k*gameWeekSeconds). */
-async function readMedals(db:GameDatabase,userId:string,weekStart:number,weekNumber:number){
+export async function readMedals(db:GameDatabase,userId:string,weekStart:number,weekNumber:number){
  const epoch=weekStart-(weekNumber-1)*gameWeekSeconds;
  const own=(await db.prepare('SELECT settled_at,food_output FROM korund_settlements WHERE clerk_user_id=? AND settled_at>=? AND settled_at<?').bind(userId,epoch,weekStart).all<{settled_at:number;food_output:number}>()).results;
  const byWeek=new Map<number,number>();for(const r of own){const k=Math.floor((Number(r.settled_at)-epoch)/gameWeekSeconds)+1;byWeek.set(k,(byWeek.get(k)??0)+Number(r.food_output));}
@@ -95,6 +95,8 @@ async function week(db:GameDatabase,now:number) {
  const start=clock.epoch_seconds+index*gameWeekSeconds;
  return {number:index+1,start,end:start+gameWeekSeconds,expiresAt:new Date((start+gameWeekSeconds)*1000).toISOString()};
 }
+/** #1721: the week bounds readKorund passes to readMedals. No other plan query. */
+export async function korundMedalWeek(db:GameDatabase,now:number){const w=await week(db,now);return {start:w.start,number:w.number};}
 export async function readKorund(db:GameDatabase,userId:string,now:number,options:{mvpJobTypes?:boolean;emissionCaps?:boolean;laborBureau?:boolean;grayMarket?:boolean;grayDailyCap?:boolean;graySuspicion?:boolean;graySeizure?:boolean;medals?:boolean;standing?:boolean;shortfall?:boolean;rationCut?:boolean;rationStability?:boolean;rationRecovery?:boolean;bureauTsr?:boolean;streetRate?:boolean;grayRationRise?:boolean;hiddenRadio?:boolean;chairmanBirthday?:boolean;productionDrive?:boolean;planDay?:boolean;peoplesCongress?:boolean}={}):Promise<KorundPlan> {
  const w=await week(db,now);
  const [citizen,ledger,shifts]=await Promise.all([

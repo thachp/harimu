@@ -65,6 +65,7 @@ import type {CollectivePetitions} from '../lib/collective-petitions';
 import { CitizenDock } from './citizen-dock';
 import { CitizenGameAgeLine, citizenGameAgeEnabled } from './citizen-game-age'; // #1042
 import { householdStock, householdWalletMinor, itemCount } from '@/lib/ui-v2-household';
+import type { HouseholdHonor } from '@/lib/household-honors';
 import { SceneNews } from './world-scene';
 import { noticeboardEvents } from '@/lib/noticeboard'; // #375
 import { firstLoopStep } from '@/lib/first-loop';
@@ -515,6 +516,7 @@ type CitizenSnapshot = {
   rankBrag?: string; // #1600
   kindleLocal?: true; // #1613
   aurelleRank?: AurelleRank;
+  householdHonors?: HouseholdHonor[]; // #1721: absent while the flag is off or the list is empty
   firstWeek?: { completed: string[] } | null;
   profile: {
     nationId: string | null;
@@ -722,6 +724,7 @@ export default function Home() {
   const [rankBrag, setRankBrag] = useState<string | null>(null); // #1600
   const [kindleLocal, setKindleLocal] = useState(false); // #1613
   const [aurelleRank, setAurelleRank] = useState<AurelleRank | null>(null); // #1359
+  const [householdHonors, setHouseholdHonors] = useState<HouseholdHonor[] | null>(null); // #1721
   const [budgetFlag, setBudgetFlag] = useState(false); // #811: HARIMU_KINDLE_BUDGET_VIEW_ENABLED, from the citizen snapshot
   const [kindleNewspapersFlag, setKindleNewspapersFlag] = useState(false); // #1465: HARIMU_KINDLE_NEWSPAPERS_ENABLED, from the citizen snapshot
   const [aurelleBroadsheetsFlag, setAurelleBroadsheetsFlag] = useState(false); // #1475: HARIMU_AURELLE_BROADSHEETS_ENABLED, from the citizen snapshot
@@ -909,7 +912,7 @@ export default function Home() {
     setCapacity(0); setInfluence(0); setWaterSecurity(0); setWardStability(0);
     setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setBriefPetitions(null);signedBriefPetitionIds.current.clear();setElection(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
     setAurellePlan(null); aurelleIntent.current = null; setAurelleCommand(null);
-    setKorundPlan(null); korundIntent.current = null; setKorundCommand(null); setNationWorkPlan(null);
+    setKorundPlan(null); korundIntent.current = null; setKorundCommand(null); setNationWorkPlan(null); setHouseholdHonors(null);
     setPlanNote(''); setCompletedPlanIds([]); setPlanSaved(false); setHorizon('week'); setCommittedDecision(null);
     setRecentAction(null); setWorkError(null); setGovernmentError(null); setDecisionError(null); setEnrollmentError(null);
     setWorkPending(false); setGovernmentPending(false); setDecisionPending(false); setEnrollmentPending(false);
@@ -1413,6 +1416,7 @@ export default function Home() {
   const hydrateCitizen = useCallback((snapshot: CitizenSnapshot, requestedAtMs?: number) => {
     setSnapshotRequestedAt(requestedAtMs ?? null);
     setKorundPlan(snapshot.korundPlan ?? null);
+    setHouseholdHonors(snapshot.householdHonors ?? null); // #1721: omitted while the flag is off, so the row stays hidden
     setPriceBoard(snapshot.confluencePriceBoard);
     setAurellePlan(snapshot.aurellePlan ?? null);
     setNationWorkPlan(snapshot.nationWorkPlan ?? null);
@@ -1616,7 +1620,7 @@ export default function Home() {
       const changingNation = Boolean(citizenNation && citizenNation.id !== nation.id);
       const now = Date.now();
       setCitizenNationId(nation.id);
-      setSelectedId(nation.id);
+      setSelectedId(nation.id); setHouseholdHonors(null);
       setCitizenshipStatus(changingNation ? {
         enrolledAt: citizenshipStatus?.enrolledAt ?? new Date(now).toISOString(),
         graceEndsAt: citizenshipStatus?.graceEndsAt ?? new Date(now + 48 * 60 * 60 * 1000).toISOString(),
@@ -1678,7 +1682,7 @@ export default function Home() {
       setCitizenNationId(result.nationId);
       setSelectedId(result.nationId);
       setKorundPlan(result.korundPlan ?? null);
-      setAurellePlan(result.aurellePlan ?? null);
+      setAurellePlan(result.aurellePlan ?? null); setHouseholdHonors(null);
       if (result.citizenship) setCitizenshipStatus(result.citizenship);
       if (result.economy) setEconomy(result.economy);
       if (result.market) setMarket(result.market);
@@ -1793,7 +1797,7 @@ export default function Home() {
       {nationPlanPanelNation(citizenNation.id, viewMode) && dailyLoop}
       {(viewMode === 'household' || viewMode === 'workplace') && <HolidayBanner faith={faithApi.faith} busy={faithApi.busy} onJoin={faithApi.joinFestival} />}
       {viewMode === 'household' && <>
-        <HouseholdSummary nation={citizenNation} walletMinor={householdWalletMinor(citizenNation.id, economy?.walletMinor, aurellePlan?.walletMinor, korundPlan?.walletMinor)} {...householdStock(citizenNation.id, economy?.inventory, aurellePlan?.foodQuantity, korundPlan?.foodQuantity)} residence={(currentCityAccount?.homeCityId ? cityForNation(citizenNation.id, currentCityAccount.homeCityId) : capitalCityForNation(citizenNation.id))?.name} />
+        <HouseholdSummary nation={citizenNation} walletMinor={householdWalletMinor(citizenNation.id, economy?.walletMinor, aurellePlan?.walletMinor, korundPlan?.walletMinor)} {...householdStock(citizenNation.id, economy?.inventory, aurellePlan?.foodQuantity, korundPlan?.foodQuantity)} residence={(currentCityAccount?.homeCityId ? cityForNation(citizenNation.id, currentCityAccount.homeCityId) : capitalCityForNation(citizenNation.id))?.name} honors={householdHonors} />
         <FaithPanel api={faithApi} />
         {economy?.nextRecoveryAt && capacity < 24 && <GameTimer endsAt={economy.nextRecoveryAt} epochMs={simulation?.clock ? simulation.clock.epochSeconds * 1000 : undefined} label="Capacity recovery" />}
         {!['korund','aurelle'].includes(citizenNation.id) && <>
