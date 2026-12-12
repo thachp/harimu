@@ -1,5 +1,5 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { AssemblySnapshot } from '../lib/assembly';
 import { ballotExplainer, resultsCaption } from '../lib/assembly-copy';
 import { resultsCaption as turnoutCaption } from '../lib/kindle-certification-copy';
@@ -55,12 +55,14 @@ export function AssemblyPanel({ snapshot, selected, onSelect, onVote, reason, er
   </NationDocument>;
 }
 
-/** Renders nothing while the flag is off (GET /api/assembly answers 404). */
-export function AssemblyBallot() {
+/** Renders nothing while the flag is off (GET /api/assembly answers 404). #1683: onSnapshot reports a successful read, including a vote, the same way RankedBallot reports the presidential ballot. */
+export function AssemblyBallot({ onSnapshot }: { onSnapshot?: (snapshot: AssemblySnapshot) => void }) {
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null), [selected, setSelected] = useState(''), [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const callback = useRef(onSnapshot);
+  useEffect(() => { callback.current = onSnapshot; }, [onSnapshot]);
   const load = useLoadRetry(), { fail: loadFail, attempt: loadAttempt } = load;
   const refresh = useCallback(async (signal?: AbortSignal) => {
-    try { const response = await fetch('/api/assembly', { cache: 'no-store', signal }); if (!response.ok) { if (response.status >= 500) loadFail(); setSnapshot(null); return; } setSnapshot(await response.json() as Snapshot); } catch { if (!signal?.aborted) loadFail(); /* the panel simply stays as it was; #928: Retry when there is nothing to show */ }
+    try { const response = await fetch('/api/assembly', { cache: 'no-store', signal }); if (!response.ok) { if (response.status >= 500) loadFail(); setSnapshot(null); return; } const data = await response.json() as Snapshot; setSnapshot(data); callback.current?.(data); } catch { if (!signal?.aborted) loadFail(); /* the panel simply stays as it was; #928: Retry when there is nothing to show */ }
   }, [loadFail]);
   useEffect(() => { const controller = new AbortController(); const timer = setTimeout(() => void refresh(controller.signal), 0); return () => { clearTimeout(timer); controller.abort(); }; }, [refresh, loadAttempt]);
   if (!snapshot) return load.failed ? <SessionRetry name={'Kindle mid-term Assembly'} onRetry={load.retry} /> : null;
@@ -71,7 +73,7 @@ export function AssemblyBallot() {
       const response = await fetch('/api/assembly', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'vote', electionId: snapshot.id, requestId: crypto.randomUUID(), partyId: selected }) });
       const data = await response.json() as Snapshot;
       if (!response.ok) throw new Error(data.error ?? 'Ballot could not be confirmed.');
-      setSnapshot(data);
+      setSnapshot(data); callback.current?.(data);
     } catch (e) { setError(e instanceof Error ? e.message : 'Connection interrupted. Refresh to check your ballot status.'); } finally { setBusy(false); }
   };
   return <AssemblyPanel snapshot={snapshot} selected={selected} onSelect={setSelected} onVote={() => void vote()} reason={reason} error={error} />;

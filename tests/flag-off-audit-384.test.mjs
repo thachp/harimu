@@ -59,6 +59,7 @@ const flagOffPins = {
   HARIMU_AURELLE_COURT_GAZETTE_EDITION_ENABLED: 'aurelle-court-gazette-edition-1674.test.mjs', // #1674 flag off: the Aurelle edition is byte-identical and makes no extra query (GRAY 123)
   HARIMU_KINDLE_PRESIDENTIAL_DEADLINE_ENABLED: 'presidential-deadline-1678.test.mjs', // #1678 flag off: the Kindle government read has no presidentialDeadline key and the deadlines list has no Presidential vote row (GRAY 124)
   HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED: 'morning-brief-notifications-1681.test.mjs', // #1681 flag off: the citizen snapshot has no flags.briefNotifications and the brief passes no petitions or ballots (GRAY 125)
+  HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED: 'morning-brief-assembly-ballot-1683.test.mjs', // #1683 flag off: the citizen snapshot has no assembly key and no extra read, and the brief lists no Assembly ballot (GRAY 133, dense index 132)
   HARIMU_KORUND_BRIEF_RATIONS_ENABLED: 'korund-brief-rations-1713.test.mjs', // #1713 flag off: the citizen snapshot has no flags.korundBriefRations and the Korund brief is byte-identical, no ration notice (GRAY 129)
   HARIMU_WORLD_SNAPSHOT_ENABLED: 'world-snapshot-1728.test.mjs', // #1728 flag off: GET /api/world/snapshot is a 404 before any read, byte-identical unset vs "false" (GRAY 131)
   HARIMU_SCHEDULED_WORLD_TICK_ENABLED: 'scheduled-world-tick-1733.test.mjs', // #1733 flag off: GET /api/world and POST /api/market/orders still call advanceWorld; the cron branch is not taken and getDatabase() is not called (GRAY 132, index 131)

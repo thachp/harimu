@@ -118,7 +118,7 @@ import {
 import { MORNING_BRIEF_TRIGGER_ID, MorningBrief } from './morning-brief';
 import { Newspaper } from '@phosphor-icons/react';
 import { briefDayKey, briefSectionsFor, claimDailyBrief, type MorningBriefHeadline } from '@/lib/morning-brief';
-import { dropSignedBriefPetition, filterSignedBriefPetitions } from '@/lib/morning-brief-notifications'; // #1698, #1710
+import { dropSignedBriefPetition, filterSignedBriefPetitions, type BriefAssemblySnapshot } from '@/lib/morning-brief-notifications'; // #1698, #1710, #1683
 import { CityCoResidents } from './city-coresidents';
 import { CivicRankCard } from './civic-rank-card';
 import { KindleLocalLine } from './kindle-local-line'; // #1613
@@ -511,7 +511,7 @@ function ClerkAccountControl({ accountExport = false }: { accountExport?: boolea
 type CitizenSnapshot = {
   /** #872: present only when a flag-opened nation is playable for this account (nationPlayable). */
   openNations?: string[];
-  flags?: { accountExport?: boolean; briefNotifications?: boolean; korundBriefRations?: boolean; market?: boolean; diplomaticHall?: boolean; mapOverlays?: boolean; armyMap?: boolean; civicRank?: boolean; kindleBudget?: boolean; enrollHomeCity?: boolean; brasswellPort?: boolean; dunmorrow?: boolean; corvelIsles?: boolean; vakkHarbor?: boolean; ruelWorks?: boolean; thessalyWells?: boolean; marrowMills?: boolean; daoWorks?: boolean; dunkarPass?: boolean; kindleNewspapers?: boolean; aurelleBroadsheets?: boolean; aurelleRanks?: boolean };
+  flags?: { accountExport?: boolean; briefNotifications?: boolean; briefAssemblyBallot?: boolean; korundBriefRations?: boolean; market?: boolean; diplomaticHall?: boolean; mapOverlays?: boolean; armyMap?: boolean; civicRank?: boolean; kindleBudget?: boolean; enrollHomeCity?: boolean; brasswellPort?: boolean; dunmorrow?: boolean; corvelIsles?: boolean; vakkHarbor?: boolean; ruelWorks?: boolean; thessalyWells?: boolean; marrowMills?: boolean; daoWorks?: boolean; dunkarPass?: boolean; kindleNewspapers?: boolean; aurelleBroadsheets?: boolean; aurelleRanks?: boolean };
   civicRank?: CivicRank;
   rankBrag?: string; // #1600
   kindleLocal?: true; // #1613
@@ -540,6 +540,7 @@ type CitizenSnapshot = {
   collectivePetitions?:CollectivePetitions|null;
   briefPetitions?: { id: string; title: string }[] | null; // #1694
   election?:ElectionSnapshot|null;
+  assembly?: BriefAssemblySnapshot | null; // #1683: omitted while HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED is off
   /** #969: Kindle cycle start (epoch seconds). Present only while the top-bar countdown flag is on and the calendar is set. */
   cycleStartAt?: number;
   verification?: VerificationState;
@@ -715,6 +716,7 @@ export default function Home() {
   const [hallFlag, setHallFlag] = useState(false); // #599
   const [accountExportFlag, setAccountExportFlag] = useState(false); // #1538
   const [briefNotificationsFlag, setBriefNotificationsFlag] = useState(false); // #1681
+  const [briefAssemblyBallotFlag, setBriefAssemblyBallotFlag] = useState(false); // #1683
   const [korundBriefRationsFlag, setKorundBriefRationsFlag] = useState(false); // #1713
   const [briefPetitions, setBriefPetitions] = useState<{ id: string; title: string }[] | null>(null); // #1694
   const signedBriefPetitionIds = useRef(new Set<string>()); // #1710: ids signed this session, so a GET that started before a sign cannot restore them
@@ -736,6 +738,7 @@ export default function Home() {
   const [morningBriefOpen, setMorningBriefOpen] = useState(false);
   const [verification, setVerification] = useState<VerificationState | null>(null);
   const [election,setElection]=useState<ElectionSnapshot|null>(null);
+  const [assembly, setAssembly] = useState<BriefAssemblySnapshot | null>(null); // #1683
   const [cycleStartAt, setCycleStartAt] = useState<number | null>(null); // #969
   const [collectivePetitions,setCollectivePetitions]=useState<CollectivePetitions|null>(null);
   const [governmentSnapshot, setGovernment] = useState<GovernmentSnapshot | null>(null);
@@ -910,7 +913,7 @@ export default function Home() {
     workLock.current = false; enrollmentLock.current = false; setEnrollmentExpectedNation(review?.expectedNationId ?? null);
     setCitizenNationId(null); seededNationId.current = null; setCitizenshipStatus(null); setPendingEnrollment(review?.nationId ?? null); setEvacuation(null);
     setCapacity(0); setInfluence(0); setWaterSecurity(0); setWardStability(0);
-    setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setBriefPetitions(null);signedBriefPetitionIds.current.clear();setElection(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
+    setEconomy(null); setRewardsView(null); setMarket(null); setPlayerMarket(null); setGovernment(null); setCollectivePetitions(null);setBriefPetitions(null);signedBriefPetitionIds.current.clear();setElection(null); setAssembly(null); setCycleStartAt(null); setVerification(null); setWorkShifts([]); setShiftDay(null);
     setAurellePlan(null); aurelleIntent.current = null; setAurelleCommand(null);
     setKorundPlan(null); korundIntent.current = null; setKorundCommand(null); setNationWorkPlan(null); setHouseholdHonors(null);
     setPlanNote(''); setCompletedPlanIds([]); setPlanSaved(false); setHorizon('week'); setCommittedDecision(null);
@@ -1428,11 +1431,13 @@ export default function Home() {
     if (snapshot.market) setMarket(snapshot.market);
     if (snapshot.playerMarket) setPlayerMarket(snapshot.playerMarket);
     if ('election' in snapshot)setElection(snapshot.election??null);
+    if ('assembly' in snapshot) setAssembly(snapshot.assembly ?? null); // #1683
     if ('cycleStartAt' in snapshot) setCycleStartAt(typeof snapshot.cycleStartAt === 'number' ? snapshot.cycleStartAt : null); // #969
     if ('collectivePetitions' in snapshot)setCollectivePetitions(snapshot.collectivePetitions??null);
     if ('government' in snapshot) setGovernment(snapshot.government ?? null);
     setAccountExportFlag(snapshot.flags?.accountExport === true); // #1538
     setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true); // #1681
+    setBriefAssemblyBallotFlag(snapshot.flags?.briefAssemblyBallot === true); // #1683
     setKorundBriefRationsFlag(snapshot.flags?.korundBriefRations === true); // #1713
     if ('briefPetitions' in snapshot) setBriefPetitions(filterSignedBriefPetitions(snapshot.briefPetitions ?? null, signedBriefPetitionIds.current)); // #1694, #1710
     if (snapshot.flags) { bindBrasswellPortEnv({ [BRASSWELL_PORT_FLAG]: snapshot.flags.brasswellPort === true ? 'true' : 'false' }); bindDunmorrowEnv({ [DUNMORROW_FLAG]: snapshot.flags.dunmorrow === true ? 'true' : 'false' }); bindCorvelIslesEnv({ [CORVEL_ISLES_FLAG]: snapshot.flags.corvelIsles === true ? 'true' : 'false' }); bindVakkHarborEnv({ [VAKK_HARBOR_FLAG]: snapshot.flags.vakkHarbor === true ? 'true' : 'false' }); bindRuelWorksEnv({ [RUEL_WORKS_FLAG]: snapshot.flags.ruelWorks === true ? 'true' : 'false' }); bindThessalyWellsEnv({ [THESSALY_WELLS_FLAG]: snapshot.flags.thessalyWells === true ? 'true' : 'false' }); bindMarrowMillsEnv({ [MARROW_MILLS_FLAG]: snapshot.flags.marrowMills === true ? 'true' : 'false' }); bindDaoWorksEnv({ [DAO_WORKS_FLAG]: snapshot.flags.daoWorks === true ? 'true' : 'false' }); bindDunkarPassEnv({ [DUNKAR_PASS_FLAG]: snapshot.flags.dunkarPass === true ? 'true' : 'false' }); setBudgetFlag(snapshot.flags.kindleBudget === true); setMarketFlag(snapshot.flags.market === true); setHallFlag(snapshot.flags.diplomaticHall === true); setOverlaysFlag(snapshot.flags.mapOverlays === true); setArmyMapFlag(snapshot.flags.armyMap === true); setEnrollHomeCity(snapshot.flags.enrollHomeCity === true); setKindleNewspapersFlag(snapshot.flags.kindleNewspapers === true); setAurelleBroadsheetsFlag(snapshot.flags.aurelleBroadsheets === true); setCivicRank(snapshot.civicRank ?? null); setRankBrag(snapshot.rankBrag ?? null); setKindleLocal(snapshot.kindleLocal === true); setAurelleRank(snapshot.aurelleRank ?? null); } // #741: civicRank rides with the full GET; absent with the flag off or outside Kindle. #1241, #1242, #1259, #1261, #1270, #1271, #1275, #1279, and #1282: each resident list follows its own flag; absent while off
@@ -1869,7 +1874,7 @@ export default function Home() {
         <ArmyCard key={`army:${citizenSessionKey}`}/>{/* QA2 preview report: remount after sign-in like the other session cards; mounted once with no key it kept the signed-out null forever */}
         {citizenNation.id==='kindle'&&clerkConfigured&&<PrimaryCard key={`primary:${citizenSessionKey}`}/>}
         {citizenNation.id==='kindle'&&clerkConfigured&&<RankedBallot key={`ranked:${citizenSessionKey}`} onSnapshot={setElection}/>}
-        {citizenNation.id==='kindle'&&clerkConfigured&&<AssemblyBallot key={`assembly:${citizenSessionKey}`}/>}
+        {citizenNation.id==='kindle'&&clerkConfigured&&<AssemblyBallot key={`assembly:${citizenSessionKey}`} onSnapshot={setAssembly}/>}
         {citizenNation.id==='kindle'&&clerkConfigured&&<Canvassing key={`canvassing:${citizenSessionKey}`}/>}
         {citizenNation.id==='kindle'&&clerkConfigured&&<TownHalls key={`town-hall:${citizenSessionKey}`}/>}
         {citizenNation.id==='kindle'&&clerkConfigured&&<PollCard key={`poll:${citizenSessionKey}`}/>}
@@ -2027,7 +2032,7 @@ export default function Home() {
     shift: activeShift ? { title: activeShift.orderName, endsAt: Date.parse(activeShift.completesAt) / 1000 } : null,
     leaderOrder: government ? { title: government.decision.title, reason: government.decision.reason } : null,
     headlines: briefHeadlines?.nationId === citizenNationId ? briefHeadlines.items : [],
-  }, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }, { enabled: korundBriefRationsFlag, nationId: citizenNationId, korundPlan, now: guideNow }) : [];
+  }, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election, assemblyEnabled: briefAssemblyBallotFlag, assembly }, { enabled: korundBriefRationsFlag, nationId: citizenNationId, korundPlan, now: guideNow }) : [];
   const closeMorningBrief = () => { setMorningBriefOpen(false); if (briefStorageKey) try { window.localStorage.setItem(briefStorageKey, briefDayKey(Date.now())); } catch {} };
   const contextTitle = citizenNation?.id === 'korund' && viewMode === 'market' ? 'State rations' : citizenNation?.id === 'korund' && viewMode === 'workplace' ? 'Assigned work' : viewMode === 'household' ? 'Belongings' : viewMode === 'workplace' ? 'Available jobs'
     : viewMode === 'market' ? 'Goods and listings' : viewMode === 'government' ? 'Government offices'
