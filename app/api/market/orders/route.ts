@@ -49,7 +49,8 @@ export async function POST(request: Request) {
     : { action: 'market-order-place' as const, requestId, side: body.side as 'buy' | 'sell', good: body.good as 'fruit' | 'meat' | 'wood', qty: body.qty as number, limitUnitMinor: body.limitUnitMinor as number };
   const db = await getDatabase();
   const now = Math.floor(Date.now() / 1000);
-  await advanceWorld(db, undefined, { religiousHarmony: (env as unknown as { HARIMU_RELIGIOUS_HARMONY_ENABLED?: string }).HARIMU_RELIGIOUS_HARMONY_ENABLED === 'true', // #842
+  // #1733: flag off keeps today's advanceWorld call (no extra read). Flag on, the scheduled tick already ran these runners.
+  if (!flagOn(env, 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED')) await advanceWorld(db, undefined, { religiousHarmony: (env as unknown as { HARIMU_RELIGIOUS_HARMONY_ENABLED?: string }).HARIMU_RELIGIOUS_HARMONY_ENABLED === 'true', // #842
     dormancy: (env as unknown as { HARIMU_DORMANCY_ENABLED?: string }).HARIMU_DORMANCY_ENABLED === 'true', npcSupply: true, faithFestivals: (env as unknown as { HARIMU_FAITH_ENABLED?: string }).HARIMU_FAITH_ENABLED === 'true', warWeariness: wearinessEnabled(env as unknown as WearinessBindings), warWearinessLosses: wearinessLossesEnabled(env as unknown as WearinessBindings) }); // #198
   if (flagOn(env, 'HARIMU_CITY_LOCAL_BOOKS_ENABLED')) await postNpcAsksInCity(db, await orderBookVenue(db, userId, now, env), now); // #1392
   const result = await executeOrderCommand(db, userId, command, now, writeOptions(), env);

@@ -61,6 +61,7 @@ const flagOffPins = {
   HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED: 'morning-brief-notifications-1681.test.mjs', // #1681 flag off: the citizen snapshot has no flags.briefNotifications and the brief passes no petitions or ballots (GRAY 125)
   HARIMU_KORUND_BRIEF_RATIONS_ENABLED: 'korund-brief-rations-1713.test.mjs', // #1713 flag off: the citizen snapshot has no flags.korundBriefRations and the Korund brief is byte-identical, no ration notice (GRAY 129)
   HARIMU_WORLD_SNAPSHOT_ENABLED: 'world-snapshot-1728.test.mjs', // #1728 flag off: GET /api/world/snapshot is a 404 before any read, byte-identical unset vs "false" (GRAY 131)
+  HARIMU_SCHEDULED_WORLD_TICK_ENABLED: 'scheduled-world-tick-1733.test.mjs', // #1733 flag off: GET /api/world and POST /api/market/orders still call advanceWorld; the cron branch is not taken and getDatabase() is not called (GRAY 132, index 131)
   HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED: 'pledge-tracker-1687.test.mjs', // #1687 flag off: the Kindle government read has no pledgeTracker key, no civic_elections read for it and the leader panel has no Platform pledges section (GRAY 126)
   HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED: 'party-plank-ranking-1703.test.mjs', // #1703 flag off (or plank votes off): the Kindle government read has no partyPlankRanking key, no plank read and the leader panel has no Party plank up-votes section (GRAY 127)
   HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED: 'crown-confidence-sanctions-1700.test.mjs', // #1700 flag off: Crown Confidence is byte-identical on the plan panel and the #1506 Stability input, and embargoes and goods_sanctions are not read (GRAY 128)
@@ -336,6 +337,7 @@ const expectedCronJobFlags = {
   tesseraRewards: ['HARIMU_TESSERA_REWARDS_ENABLED'],
   rallies: ['HARIMU_KINDLE_RALLIES_ENABLED'],
   cityTier: ['HARIMU_CITY_TIER_GROWTH_ENABLED'],
+  worldTick: ['HARIMU_SCHEDULED_WORLD_TICK_ENABLED'],
 };
 test('cron gates: lib/cron-gates.ts matches the pinned job-to-flags map, and each job turns on only with every pinned flag', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(cronJobFlags)), expectedCronJobFlags);

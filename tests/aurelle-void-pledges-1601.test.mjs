@@ -53,7 +53,7 @@ test('#1601 production does not carry the var; preview has it empty; every world
   assert.ok(!readFileSync('wrangler.prod.jsonc', 'utf8').includes('HARIMU_AURELLE_VOID_PLEDGES'), 'wrangler.prod.jsonc never names it');
   assert.ok(!readFileSync('scripts/production-config.mjs', 'utf8').includes('HARIMU_AURELLE_VOID_PLEDGES'), 'the production config script never names it');
   assert.match(readFileSync('tests/wrangler-prod-501b.test.mjs', 'utf8'), /previewOnlyVars = \[[^\]]*'HARIMU_AURELLE_VOID_PLEDGES'/);
-  for (const f of ['app/api/world/route.ts', 'app/api/citizen/route.ts', 'app/api/aurelle/rising/route.ts']) {
+  for (const f of ['lib/world-tick-cron.ts', 'app/api/citizen/route.ts', 'app/api/aurelle/rising/route.ts']) {
     const src = readFileSync(f, 'utf8');
     assert.equal(src.split('aurelleVoidPledges:').length - 1, 1, `${f} passes the var to advanceWorld exactly once`);
     assert.match(src, f.includes('aurelle/rising') ? /aurelleRising: true, aurelleVoidPledges: voidPledges\(\)/ : /aurelleRising: .*?, aurelleVoidPledges: .*?HARIMU_AURELLE_VOID_PLEDGES/, f);
@@ -78,7 +78,7 @@ test('#1601 mutations catch the parser, the count filter and the wiring', () => 
     { file: 'lib/aurelle-rising.ts', find: '    : voided.includes(userId) ? aurelleVoidPledgeError\n', replace: '', pattern: 'listed citizen is refused' },
     { file: 'lib/aurelle-rising.ts', find: '(voided.length ? statement.bind(...voided) : statement)', replace: 'statement.bind(...voided)', pattern: 'unset and empty match today' },
     { file: 'lib/world-simulation.ts', find: 'runAurelleRising(db, now, options.aurelleVoidPledges)', replace: 'runAurelleRising(db, now)', pattern: 'a listed pledge cannot open a Rising' },
-    { file: 'app/api/world/route.ts', find: "aurelleVoidPledges: (env as unknown as { HARIMU_AURELLE_VOID_PLEDGES?: string }).HARIMU_AURELLE_VOID_PLEDGES, ", replace: '', pattern: 'a listed pledge cannot open a Rising' },
+    { file: 'lib/world-tick-cron.ts', find: "aurelleVoidPledges: (env as unknown as { HARIMU_AURELLE_VOID_PLEDGES?: string }).HARIMU_AURELLE_VOID_PLEDGES, ", replace: '', pattern: 'a listed pledge cannot open a Rising' },
     { file: 'app/api/aurelle/rising/route.ts', find: '{ requestId: body.requestId.toLowerCase(), claimantId: body.claimantId }, now, voidPledges())', replace: '{ requestId: body.requestId.toLowerCase(), claimantId: body.claimantId }, now)', pattern: 'listed citizen is refused' },
   ];
   const previous = process.env.HARIMU_MUTANT_BACKENDS;

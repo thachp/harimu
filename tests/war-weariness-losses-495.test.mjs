@@ -92,8 +92,8 @@ test('wiring: the losses flag is "true" in preview and "false" in production, ne
   assert.equal(wear.wearinessLossesEnabled(all), true);
   for (const off of ['HARIMU_WAR_ENABLED', 'HARIMU_WAR_WEARINESS_ENABLED', 'HARIMU_WAR_WEARINESS_LOSSES_ENABLED']) assert.equal(wear.wearinessLossesEnabled({ ...all, [off]: 'false' }), false, off);
   assert.equal(wear.wearinessLossesEnabled({}), false, 'default off');
-  for (const file of ['world/route.ts', 'citizen/route.ts', 'market/orders/route.ts', 'aurelle/rising/route.ts']) {
-    const src = await readFile(new URL(`../app/api/${file}`, import.meta.url), 'utf8');
+  for (const file of ['../lib/world-tick-cron.ts', '../app/api/citizen/route.ts', '../app/api/market/orders/route.ts', '../app/api/aurelle/rising/route.ts']) {
+    const src = await readFile(new URL(file, import.meta.url), 'utf8');
     assert.match(src, /warWearinessLosses: wearinessLossesEnabled\(env as unknown as WearinessBindings\)/, file);
   }
 });

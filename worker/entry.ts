@@ -16,6 +16,7 @@ import { runSparkCron } from '../lib/spark-supply';
 import { runLedgerReconciliationCron } from '../lib/ledger-reconciliation';
 import { runTesseraRewardCron } from '../lib/tessera-rewards';
 import { runCityTierGrowth } from '../lib/city-tier'; // #952
+import { runWorldTickCron } from '../lib/world-tick-cron'; // #1733
 import { readVerification } from '../lib/verification';
 import { presenceSocketPath, presenceUpgrade, type PresenceEnv } from '../lib/city-presence';
 import { createAuth, isBetterAuthPath, type BetterAuthEnv } from '../lib/better-auth';
@@ -72,6 +73,9 @@ const worker = {
     // #952 / #966: one tier up after 7 real days above the next population floor, or one tier down after 7 real days short of food or housing. No-op unless HARIMU_CITY_TIER_GROWTH_ENABLED="true".
     if (on.cityTier) ctx.waitUntil((async () => runCityTierGrowth(await getDatabase(), Math.floor(controller.scheduledTime / 1000), true))()
       .then(() => undefined, error => { console.warn('[cron] City tier growth failed', error instanceof Error ? error.name : 'unknown'); }));
+    // #1733: due world ticks (at most 3) on the existing 15-minute cron. Flag off: this branch is not taken and the database is never opened. A failure logs error.name only, so sibling jobs still run.
+    if (on.worldTick) ctx.waitUntil((async () => runWorldTickCron(await getDatabase(), Math.floor(controller.scheduledTime / 1000), env))()
+      .then(() => undefined, error => { console.warn('[cron] World tick failed', error instanceof Error ? error.name : 'unknown'); }));
   },
 };
 export default worker;

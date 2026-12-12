@@ -1,14 +1,10 @@
 import { env } from 'cloudflare:workers';
-import { wearinessEnabled, wearinessLossesEnabled, type WearinessBindings } from '@/lib/war-weariness'; // #423
 import { shiftRules } from '@/lib/work-shifts';
-import { advanceWorld } from '@/lib/world-simulation';
+import { advanceWorld, readWorldSimulation } from '@/lib/world-simulation';
+import { worldGetTickOptions } from '@/lib/world-tick-cron'; // #1733
 import { getDatabase } from '@/lib/db';
 import { populationBands } from '@/lib/population-bands';
 import { nationIsPreview } from '@/lib/nation-discovery';
-import { assemblyTickConfig, type AssemblyBindings } from '@/lib/assembly';
-import { primaryTickConfig, type PrimaryBindings } from '@/lib/primaries';
-import { armyBattlesEnabled, battleFrontierCaptureEnabled, battleTerrainEnabled } from '@/lib/army-battle';
-import { winterMarchEnabled } from '@/lib/winter-march'; // #1038
 import { flagOn } from '@/lib/flag-pack.mjs'; // #988
 import { readVarkandAlert, varkandAlertEnabled } from '@/lib/varkand-alert'; // #1081
 import { authenticatedUserId } from '@/lib/auth'; // #1434
@@ -69,8 +65,10 @@ type WorldEventRow = {
 
 export async function GET(request: Request) {
   const database = await getDatabase();
-  const simulation = await advanceWorld(database, undefined, { atlasEnv: env, religiousHarmony: (env as unknown as { HARIMU_RELIGIOUS_HARMONY_ENABLED?: string }).HARIMU_RELIGIOUS_HARMONY_ENABLED === 'true', // #842
-    dormancy: (env as unknown as { HARIMU_DORMANCY_ENABLED?: string }).HARIMU_DORMANCY_ENABLED === 'true', reserve: (env as unknown as { HARIMU_SPARK_SUPPLY_ENABLED?: string }).HARIMU_SPARK_SUPPLY_ENABLED === 'true', reserveConfidence: flagOn(env, 'HARIMU_SPARK_CONFIDENCE_ENABLED'), npcSupply: (env as unknown as { HARIMU_ORDER_BOOK_ENABLED?: string }).HARIMU_ORDER_BOOK_ENABLED === 'true', aurelleRising: flagOn(env, 'HARIMU_AURELLE_RISING_ENABLED'), aurelleVoidPledges: (env as unknown as { HARIMU_AURELLE_VOID_PLEDGES?: string }).HARIMU_AURELLE_VOID_PLEDGES, aurelleCoup: flagOn(env, 'HARIMU_AURELLE_COUP_ENABLED'), favorDecay: (env as unknown as { HARIMU_FAVOR_DECAY_ENABLED?: string }).HARIMU_FAVOR_DECAY_ENABLED === 'true', kindleAssembly: assemblyTickConfig(env as unknown as AssemblyBindings), primaries: primaryTickConfig(env as unknown as PrimaryBindings), korundPresidium: (env as unknown as { HARIMU_KORUND_PRESIDIUM_ENABLED?: string }).HARIMU_KORUND_PRESIDIUM_ENABLED === 'true', faithFestivals: (env as unknown as { HARIMU_FAITH_ENABLED?: string }).HARIMU_FAITH_ENABLED === 'true', war: (env as unknown as { HARIMU_WAR_ENABLED?: string }).HARIMU_WAR_ENABLED === 'true', warWeariness: wearinessEnabled(env as unknown as WearinessBindings), warWearinessLosses: wearinessLossesEnabled(env as unknown as WearinessBindings), diplomacy: (env as unknown as { HARIMU_DIPLOMACY_ENABLED?: string }).HARIMU_DIPLOMACY_ENABLED === 'true', napReputationGate: flagOn(env, 'HARIMU_NAP_REPUTATION_GATE_ENABLED'), embargo: (env as unknown as { HARIMU_EMBARGO_ENABLED?: string }).HARIMU_EMBARGO_ENABLED === 'true', foundingPeriod: (env as unknown as { HARIMU_FOUNDING_PERIOD_ENABLED?: string }).HARIMU_FOUNDING_PERIOD_ENABLED === 'true', armyBattles: armyBattlesEnabled(env) /* #738 battles: record finished battles once */, battleTerrain: battleTerrainEnabled(env) /* #1491 */, battleFrontierCapture: battleFrontierCaptureEnabled(env as unknown as { HARIMU_BATTLE_FRONTIER_CAPTURE_ENABLED?: string; HARIMU_GRAY_PACK?: unknown }) /* #1541 */, winterMarch: winterMarchEnabled(env) /* #1038 */ });
+  const tickOptions = worldGetTickOptions(env); // #1733: same object as before. Flag off passes it straight through (no extra read).
+  const simulation = flagOn(env, 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED')
+    ? await readWorldSimulation(database, undefined, { war: tickOptions.war, warWeariness: tickOptions.warWeariness, warWearinessLosses: tickOptions.warWearinessLosses, diplomacy: tickOptions.diplomacy, napReputationGate: tickOptions.napReputationGate, embargo: tickOptions.embargo, reserve: tickOptions.reserve, reserveConfidence: tickOptions.reserveConfidence, atlasEnv: tickOptions.atlasEnv })
+    : await advanceWorld(database, undefined, tickOptions);
   const [nationResult, workOrderResult, planningTaskResult, eventResult, enrollmentResult, varkandAlert] = await Promise.all([
     database.prepare('SELECT * FROM nations ORDER BY sort_order').all<NationRow>(),
     database.prepare("SELECT id, nation_id, name, detail, capacity_cost FROM work_orders WHERE status = 'open' ORDER BY sort_order").all<WorkOrderRow>(),
