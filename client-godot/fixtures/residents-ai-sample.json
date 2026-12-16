@@ -1,0 +1,196 @@
+{
+  "source": {
+    "generatedFrom": "lib/city-location.ts aiCoResidents(nationId, capitalCityId, now); lib/notable-choice.ts nationNotables; lib/cities.ts citiesForNation",
+    "clock": "fixtures/world-visitor.json snapshot.at",
+    "nowSeconds": 1797439914,
+    "note": "Visitor mode: no sign-in, no GET /api/city, so no human residents and nobody has you: true. AI residents only, real Notable names."
+  },
+  "cities": {
+    "kindle": {
+      "cityId": "forgehaven",
+      "cityName": "Forgehaven",
+      "notables": [
+        {
+          "id": "kindle-journalist",
+          "name": "Mara Vale"
+        },
+        {
+          "id": "kindle-union-organizer",
+          "name": "Rennek Ashby"
+        },
+        {
+          "id": "kindle-emberball-owner",
+          "name": "Odo Brasswell"
+        },
+        {
+          "id": "kindle-cartoonist",
+          "name": "Kaya Tarrek"
+        }
+      ],
+      "residents": [
+        {
+          "key": "ai:kindle-cartoonist",
+          "name": "Kaya Tarrek",
+          "nationId": "kindle",
+          "kind": "ai",
+          "status": "idle",
+          "you": false
+        },
+        {
+          "key": "ai:kindle-journalist",
+          "name": "Mara Vale",
+          "nationId": "kindle",
+          "kind": "ai",
+          "status": "working",
+          "you": false
+        },
+        {
+          "key": "ai:kindle-emberball-owner",
+          "name": "Odo Brasswell",
+          "nationId": "kindle",
+          "kind": "ai",
+          "status": "idle",
+          "you": false
+        }
+      ]
+    },
+    "confluence": {
+      "cityId": "meetwater",
+      "cityName": "Meetwater",
+      "notables": [],
+      "residents": []
+    },
+    "meridian": {
+      "cityId": "steamgate",
+      "cityName": "Steamgate",
+      "notables": [],
+      "residents": []
+    },
+    "korund": {
+      "cityId": "stonehearth",
+      "cityName": "Stonehearth",
+      "notables": [
+        {
+          "id": "korund-chronicler",
+          "name": "Ilya Renn"
+        },
+        {
+          "id": "korund-brigade-leader",
+          "name": "Strova Gren"
+        },
+        {
+          "id": "korund-canteen-cook",
+          "name": "Gruna Toss"
+        },
+        {
+          "id": "korund-veteran-builder",
+          "name": "Vardo Krel"
+        }
+      ],
+      "residents": [
+        {
+          "key": "ai:korund-veteran-builder",
+          "name": "Vardo Krel",
+          "nationId": "korund",
+          "kind": "ai",
+          "status": "working",
+          "you": false
+        },
+        {
+          "key": "ai:korund-brigade-leader",
+          "name": "Strova Gren",
+          "nationId": "korund",
+          "kind": "ai",
+          "status": "idle",
+          "you": false
+        },
+        {
+          "key": "ai:korund-canteen-cook",
+          "name": "Gruna Toss",
+          "nationId": "korund",
+          "kind": "ai",
+          "status": "working",
+          "you": false
+        }
+      ]
+    },
+    "aurelle": {
+      "cityId": "highspire",
+      "cityName": "Highspire",
+      "notables": [
+        {
+          "id": "aurelle-courtier",
+          "name": "Celine Orrel"
+        },
+        {
+          "id": "aurelle-guild-master",
+          "name": "Aelis of Windrest"
+        },
+        {
+          "id": "aurelle-hearth-keeper",
+          "name": "Corwen Highmere"
+        },
+        {
+          "id": "aurelle-landless-knight",
+          "name": "Sieran Vale"
+        }
+      ],
+      "residents": [
+        {
+          "key": "ai:aurelle-guild-master",
+          "name": "Aelis of Windrest",
+          "nationId": "aurelle",
+          "kind": "ai",
+          "status": "working",
+          "you": false
+        },
+        {
+          "key": "ai:aurelle-landless-knight",
+          "name": "Sieran Vale",
+          "nationId": "aurelle",
+          "kind": "ai",
+          "status": "working",
+          "you": false
+        },
+        {
+          "key": "ai:aurelle-hearth-keeper",
+          "name": "Corwen Highmere",
+          "nationId": "aurelle",
+          "kind": "ai",
+          "status": "idle",
+          "you": false
+        }
+      ]
+    },
+    "ilmar": {
+      "cityId": "mirrorhall",
+      "cityName": "Mirrorhall",
+      "notables": [],
+      "residents": []
+    },
+    "hoarvale": {
+      "cityId": "rimehall",
+      "cityName": "Rimehall",
+      "notables": [],
+      "residents": []
+    },
+    "varkand": {
+      "cityId": "watchfast",
+      "cityName": "Watchfast",
+      "notables": [],
+      "residents": []
+    },
+    "veldwood": {
+      "cityId": "ringhall",
+      "cityName": "Ringhall",
+      "notables": [],
+      "residents": []
+    },
+    "fulmara": {
+      "cityId": "arcport",
+      "cityName": "Arcport",
+      "notables": [],
+      "residents": []
+    }
+  }
+}

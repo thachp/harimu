@@ -1,7 +1,7 @@
 // #1729. Test vectors from the TypeScript walk logic, for the GDScript port (tests/run_tests.gd, tolerance 1e-6).
 // node --experimental-strip-types client-godot/tools/gen-vectors.mjs [--check]
 import { readFileSync, writeFileSync } from 'node:fs';
-import { houseSlots, stepWalk } from '../../lib/neighborhood-walk.ts';
+import { houseSlots, residentSpots, stepWalk } from '../../lib/neighborhood-walk.ts';
 import { capitalProfiles } from '../../lib/game-art.ts';
 import { housePlot, landmarkBlock, landmarkPieces, placeKit, placeNationIds, plotReach, poleBlock } from '../../lib/place-kits.ts';
 
@@ -16,7 +16,9 @@ export function vectors() {
   for (const id of ['aurelle', 'kindle', 'meridian']) for (const [x, z, yaw, forward, strafe] of cases) steps.push({ nation: id, x, z, yaw, forward, strafe, out: stepWalk(x, z, yaw, forward, strafe, nations[id].plots, nations[id].reach, blockers) });
   // Walks: 120 frames from spawn with a steady turn, as a held key plus mouse drag would make.
   for (const id of ['aurelle', 'kindle', 'meridian', 'confluence']) { let x = 0, z = -2, yaw = 0; const path = []; for (let i = 0; i < 120; i++) { const next = stepWalk(x, z, yaw, 1, i % 40 < 10 ? 1 : 0, nations[id].plots, nations[id].reach, blockers); x = next.x; z = next.z; yaw += 0.021; if (i % 10 === 9) path.push({ i, x, z }); } walks.push({ nation: id, turn: 0.021, frames: 120, path }); }
-  return { generatedFrom: 'lib/neighborhood-walk.ts stepWalk, houseSlots; lib/place-kits.ts housePlot, plotReach, landmarkPieces', tolerance: 1e-6, nations, steps, walks };
+  const residentSpotsByCount = {};
+  for (const count of [0, 1, 2, 3, 4, 5, 12, 15]) residentSpotsByCount[count] = residentSpots(count);
+  return { residentSpots: residentSpotsByCount, generatedFrom: 'lib/neighborhood-walk.ts stepWalk, houseSlots, residentSpots; lib/place-kits.ts housePlot, plotReach, landmarkPieces', tolerance: 1e-6, nations, steps, walks };
 }
 const file = new URL('../tests/vectors.json', import.meta.url), text = `${JSON.stringify(vectors(), null, 1)}\n`;
 if (import.meta.url === `file://${process.argv[1]}`) {
