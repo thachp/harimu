@@ -10,9 +10,13 @@ const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
 const RS := preload("res://scripts/residents.gd")
+# WF and HT are loaded at runtime too (QA3 blocker on #1773): as top-level preloads they made run_tests.gd itself
+# fail to parse on a fresh checkout without --import, so Godot exited 1 before scripts_load() could report exit 2.
 # Loaded at runtime, not preloaded: a preload of a stub_http.gd that does not compile stops run_tests.gd itself
 # from compiling, and Godot then exits 1 before scripts_load() can report exit 2 (QA3 nit 3 on #1759).
 var StubHttp: GDScript
+var WF: GDScript
+var HT: GDScript
 const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
 
 
@@ -25,11 +29,14 @@ const SCRIPT_PATHS := {
 	"NW": "res://scripts/neighborhood_walk.gd",
 	"SH": "res://tests/stub_http.gd",
 	"RS": "res://scripts/residents.gd",
+	"WF": "res://scripts/world_feed.gd",
+	"HT": "res://scripts/headline_ticker.gd",
+	"SS": "res://tests/stub_socket.gd",
 }
-const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
+const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 570
+const EXPECTED_CHECKS := 679
 
 
 var passed := 0
@@ -83,6 +90,18 @@ func _run() -> void:
 	test_talk_viewer()
 	test_test_residents_flag()
 	test_default_nation()
+	test_feed_gate()
+	await test_feed_version_gate()
+	await test_feed_stream()
+	await test_feed_reconnect()
+	await test_feed_never_blocks()
+	test_feed_exit()
+	await test_feed_late_reply_after_stop()
+	test_ticker()
+	await test_ticker_scene()
+	for t in realtime_stubs:
+		if is_instance_valid(t) and t.get_parent() == null:
+			t.free()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	var script_errors: int = error_counter.script_errors if error_counter else 0
@@ -105,6 +124,9 @@ func _run() -> void:
 func scripts_load() -> bool:
 	var ok := true
 	StubHttp = load("res://tests/stub_http.gd") if ResourceLoader.exists("res://tests/stub_http.gd") else null
+	StubSocket = load("res://tests/stub_socket.gd") if ResourceLoader.exists("res://tests/stub_socket.gd") else null
+	WF = load("res://scripts/world_feed.gd") if ResourceLoader.exists("res://scripts/world_feed.gd") else null
+	HT = load("res://scripts/headline_ticker.gd") if ResourceLoader.exists("res://scripts/headline_ticker.gd") else null
 	for key in SCRIPT_PATHS:
 		var path: String = SCRIPT_PATHS[key]
 		var script: Variant = load(path) if ResourceLoader.exists(path) else null
@@ -123,7 +145,7 @@ func scripts_load() -> bool:
 		if not known.has(c):
 			printerr("MISSING CLASS ", c)
 			ok = false
-	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS}
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS, "WF": WF, "HT": HT, "SS": StubSocket}
 	for key in preloaded:
 		var ps: Variant = preloaded[key]
 		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
@@ -268,6 +290,9 @@ func test_hud() -> void:
 
 
 var stub: Node
+## Template stubs made by the realtime tests (each live_case/_feed makes one and none is freed otherwise).
+## Freed at the end so the exit leak count matches dev (QA3 nit on #1773).
+var realtime_stubs: Array = []
 
 
 func _stub(_host: Node) -> Node:
@@ -805,3 +830,420 @@ func test_default_nation() -> void:
 	check(scene.nation_id == "aurelle", "a nation set before the node enters the tree is kept, even when it is aurelle")
 	_drop(scene)
 	ProjectSettings.set_setting("harimu/walk/nation", saved)
+
+
+# --- #1729 realtime world feed and headline ticker ---
+
+const RAW_SNAPSHOT := "res://fixtures/raw/preview-api-world-snapshot-2026-12-16T2258Z.json"
+var StubSocket: GDScript
+var sockets: Array = []
+var next_connect_result := OK
+
+
+func _new_socket() -> RefCounted:
+	var s: RefCounted = StubSocket.new()
+	s.connect_result = next_connect_result
+	sockets.append(s)
+	return s
+
+
+## Real captured headlines: the fixture's world.headline items (one capture of GET /api/world on preview).
+func fixture_headlines() -> Array:
+	return WS.from_fixture().events().map(func(e): return e.data)
+
+
+func _env(type: String, seq: int, data: Variant, topic := "world", v := 1) -> Dictionary:
+	var out := {"v": v, "type": type, "seq": seq, "at": 1797460000, "data": data}
+	if topic != "":
+		out["topic"] = topic
+	return out
+
+
+func _feed(snapshot_reply: Dictionary = {}) -> RefCounted:
+	sockets = []
+	next_connect_result = OK
+	stub = StubHttp.new()
+	realtime_stubs.append(stub)
+	var body := FileAccess.get_file_as_string(RAW_SNAPSHOT)
+	stub.reply_map = {"/api/world/snapshot": snapshot_reply if not snapshot_reply.is_empty() else reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), body)}
+	var feed: RefCounted = WF.new()
+	feed.base_url = "https://preview.harimu.com"
+	feed.socket_factory = _new_socket
+	feed.http_transport = _stub
+	feed.jitter = func(seconds: float) -> float: return seconds
+	return feed
+
+
+## Waits for the last stub HTTP request to answer (the stub answers deferred).
+func _http_answered() -> void:
+	await stub.made[-1].request_completed
+
+
+func snapshot_calls() -> int:
+	return stub.log.filter(func(u): return u.ends_with("/api/world/snapshot")).size()
+
+
+func test_feed_gate() -> void:
+	var on := {"realtimeWorld": true}
+	check(WF.gate(false, false, "1", on) != "", "realtime gate: world/live=false keeps it off even with realtimeWorld: true")
+	check(WF.gate(true, true, "1", on) != "", "realtime gate: --offline, shot or bench keeps it off")
+	check(WF.gate(true, false, "", on) != "", "realtime gate: no Harimu-Protocol header on the version response keeps it off")
+	check(WF.gate(true, false, "2", on) != "", "realtime gate: Harimu-Protocol: 2 keeps it off")
+	for bad in [null, [], ["realtimeWorld"], "realtimeWorld", 1, {}, {"realtimeWorld": false}, {"realtimeWorld": "true"}, {"realtimeWorld": 1}, {"realtimeWorld": {}}, {"world-read-pure": true}, {"realtimePresence": true}]:
+		check(WF.gate(true, false, "1", bad) != "", "realtime gate: features %s keeps it off" % JSON.stringify(bad))
+	check(WF.gate(true, false, "1", on) == "", "realtime gate: world/live=true, Harimu-Protocol: 1 and realtimeWorld: true open it")
+	check(WF.gate(true, false, "1", {"realtimeWorld": true, "world-read-pure": false}) == "", "realtime gate: realtimeWorld does not need world-read-pure")
+	var opened := 0
+	for live in [false, true]:
+		for protocol in ["", "1"]:
+			for feature in [false, true]:
+				if WF.gate(live, false, protocol, {"realtimeWorld": feature}) == "":
+					opened += 1
+	check(opened == 1, "realtime gate: of the 8 live/header/feature combinations only all three open it")
+	check(WS.has_feature({"realtimeWorld": true}, "realtimeWorld") and WS.has_pure_read({"world-read-pure": true}) and not WS.has_pure_read({"realtimeWorld": true}), "has_feature is the same map-bool rule as world-read-pure")
+	var closed := _feed()
+	closed.start(root, WF.gate(false, false, "", null))
+	closed.step(1.0)
+	check(closed.state == "off" and sockets.is_empty() and closed.http_reads == 0, "gate closed: no socket and no snapshot read")
+	check(WF.socket_url("https://preview.harimu.com") == "wss://preview.harimu.com/api/realtime" and WF.socket_url("http://localhost:8787") == "ws://localhost:8787/api/realtime", "socket URL: https becomes wss, http becomes ws, path /api/realtime")
+
+
+func test_feed_version_gate() -> void:
+	var both := '{"protocol":{"min":1,"max":1},"features":{"world-read-pure":true,"realtimeWorld":true}}'
+	var world := reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), FileAccess.get_file_as_string(RAW))
+	var source: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), both), world)
+	realtime_stubs.append(stub)
+	check(WF.gate(true, false, source.version_protocol, source.version_features) == "", "version read with Harimu-Protocol: 1 and realtimeWorld: true opens the realtime gate")
+	source = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json"]), both), world)
+	realtime_stubs.append(stub)
+	check(WF.gate(true, false, source.version_protocol, source.version_features) != "", "version read without the Harimu-Protocol header keeps the realtime gate closed")
+	source = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), '{"features":{"realtimeWorld":true}}'), world)
+	realtime_stubs.append(stub)
+	check(WF.gate(true, false, source.version_protocol, source.version_features) == "" and source.is_offline(), "lowercase header and realtimeWorld without world-read-pure: realtime gate open, /api/world stays on the fixture")
+	source = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), world)
+	realtime_stubs.append(stub)
+	check(WF.gate(true, false, source.version_protocol, source.version_features) != "", "version features without realtimeWorld (today's preview): realtime gate closed")
+
+
+func test_feed_stream() -> void:
+	var items := fixture_headlines()
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAW_SNAPSHOT))
+	var feed := _feed()
+	var got: Array = []
+	var snaps: Array = []
+	feed.headline_received.connect(func(item): got.append(item))
+	feed.snapshot_received.connect(func(e): snaps.append(e))
+	feed.start(root, "")
+	check(feed.state == "connecting" and sockets.size() == 1, "gate open: one socket connects")
+	var s: RefCounted = sockets[0]
+	check(s.url == "wss://preview.harimu.com/api/realtime", "socket URL wss://preview.harimu.com/api/realtime")
+	check(Array(s.supported_protocols) == ["harimu.v1"] and Array(s.handshake_headers).has("Harimu-Protocol: 1"), "offers subprotocol harimu.v1 and sends Harimu-Protocol: 1")
+	feed.step(0.016)
+	check(s.sent.is_empty(), "nothing is sent before the socket opens")
+	s.ready_state = WebSocketPeer.STATE_OPEN
+	s.push(_env("hello", 1, {"protocol": {"min": 1, "max": 1}, "cityKey": null, "topics": ["world"], "heartbeatMs": 20000, "staleMs": 60000}, ""))
+	feed.step(0.016)
+	check(s.sent.size() == 1 and JSON.parse_string(s.sent[0]) == {"v": 1.0, "type": "subscribe", "topics": ["world"]}, "on open the client sends {v:1, type:subscribe, topics:[world]}")
+	check(feed.state == "open" and is_equal_approx(feed.heartbeat, 20.0), "hello (no topic) sets the 20 s heartbeat")
+	s.push(_env("world.headline", 2, items[0]))
+	feed.step(0.016)
+	check(feed.before_snapshot == 1 and got.is_empty(), "a headline before the snapshot is dropped (the snapshot is first on topic world)")
+	s.push(_env("world.snapshot", 1, raw))
+	for i in items.size():
+		s.push(_env("world.headline", i + 2, items[i]))
+	feed.step(0.016)
+	check(feed.state == "live" and feed.snapshot_origin == "socket" and snaps.size() == 1 and snaps[0].data == raw, "world.snapshot seq 1 is the snapshot")
+	check(got == items and feed.last_seq == 4, "world.headline seq 2, 3, 4 arrive in order")
+	s.push(_env("world.headline", 3, items[1]))
+	s.push(_env("world.headline", 4, items[2]))
+	feed.step(0.016)
+	check(feed.duplicates == 2 and got.size() == 3 and feed.last_seq == 4, "duplicate seq 3 and 4 are dropped")
+	check(snapshot_calls() == 0 and feed.resyncs == 0, "no gap so far: no resync and no snapshot read")
+	s.push(_env("world.headline", 7, items[0]))
+	feed.step(0.016)
+	check(feed.gaps == 1 and feed.resyncs == 1 and JSON.parse_string(s.sent[-1]) == {"v": 1.0, "type": "resync", "topic": "world"}, "gap 4 -> 7: the client sends {v:1, type:resync, topic:world}")
+	check(snapshot_calls() == 1, "gap: the client re-reads GET /api/world/snapshot over HTTPS")
+	check(got.size() == 4 and feed.last_seq == 7, "gap: the headline after the gap is kept and becomes the new baseline")
+	await _http_answered()
+	check(feed.http_ok == 1 and got.size() == 4 + raw.news.size() and snaps.size() == 2, "the HTTPS re-read delivers its snapshot and news items (the ticker drops repeats)")
+	check(feed.snapshot_origin == "socket", "a re-read while live keeps the socket snapshot")
+	s.push(_env("world.headline", 8, items[1]))
+	feed.step(0.016)
+	check(feed.last_seq == 8 and feed.gaps == 1, "seq 8 after the gap is in order")
+
+	var many: RefCounted = _feed()
+	many.start(root, "")
+	var ms: RefCounted = sockets[0]
+	ms.ready_state = WebSocketPeer.STATE_OPEN
+	ms.push(_env("world.snapshot", 1, raw))
+	var base: Dictionary = items[0]
+	for i in 70:
+		var copy: Dictionary = base.duplicate()
+		copy.occurredAt = "Day %d" % i
+		ms.push(_env("world.headline", i + 2, copy))
+	many.step(0.016)
+	check(many.headlines.size() == WF.HEADLINES_KEEP and many.headlines[0].occurredAt == "Day 6" and many.headlines[-1].occurredAt == "Day 69", "the feed keeps only the last 64 socket headlines (%d kept)" % many.headlines.size())
+	many.stop()
+	var before := got.size()
+	s.push("pong")
+	s.push(_env("world.clock", 9, {}))
+	s.push(_env("world.headline", 9, items[2], "world", 2))
+	s.push(_env("world.headline", 9, items[2], "city:ringhall"))
+	s.push("not json")
+	s.push({"type": "world.headline", "seq": 9})
+	feed.step(0.016)
+	check(feed.skipped == 5 and feed.last_seq == 8 and got.size() == before, "skip-unknown: text pong ignored; unknown type, v 2, another topic, not JSON and no envelope are skipped")
+	var sent_before: int = s.sent.size()
+	feed.step(19.0)
+	check(s.sent.size() == sent_before, "no ping before the heartbeat")
+	feed.step(1.1)
+	check(s.sent.size() == sent_before + 1 and s.sent[-1] == "ping", "the text ping goes out every heartbeat (20 s)")
+	s.push(_env("resync", 10, {}))
+	feed.step(0.016)
+	check(feed.resyncs == 2, "a server resync on topic world also re-reads over HTTPS")
+	await _http_answered()
+	s.push(_env("world.snapshot", 1, raw))
+	s.push(_env("world.headline", 2, items[0]))
+	feed.step(0.016)
+	check(feed.last_seq == 2 and feed.duplicates == 2, "a new world.snapshot (recognised by type) resets the topic's seq to 1")
+
+
+func test_feed_reconnect() -> void:
+	var raw: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAW_SNAPSHOT))
+	var feed := _feed()
+	var got: Array = []
+	feed.headline_received.connect(func(item): got.append(item))
+	feed.start(root, "")
+	sockets[0].ready_state = WebSocketPeer.STATE_OPEN
+	sockets[0].push(_env("world.snapshot", 1, raw))
+	feed.step(0.016)
+	check(feed.state == "live", "reconnect case: live first")
+	sockets[0].close_code = 4000
+	sockets[0].ready_state = WebSocketPeer.STATE_CLOSED
+	feed.step(0.016)
+	check(feed.state == "waiting" and feed.attempts == 1 and is_equal_approx(feed.wait_left, 1.0) and feed.lost_reason == "closed 4000", "idle close 4000: waits 1 s before reconnecting")
+	feed.step(0.9)
+	check(sockets.size() == 1, "no reconnect before the backoff ends")
+	feed.step(0.2)
+	check(sockets.size() == 2 and feed.state == "connecting", "reconnects after 1 s")
+	sockets[1].ready_state = WebSocketPeer.STATE_CLOSED
+	feed.step(0.016)
+	check(feed.attempts == 2 and is_equal_approx(feed.wait_left, 2.0) and not feed.fallback_active, "second failure: backoff 2 s, no fallback yet")
+	feed.step(2.1)
+	sockets[2].ready_state = WebSocketPeer.STATE_CLOSED
+	feed.step(0.016)
+	check(feed.attempts == 3 and feed.fallback_active and snapshot_calls() == 1 and is_equal_approx(feed.wait_left, 4.0), "third failure in a row: HTTPS fallback to GET /api/world/snapshot, backoff 4 s")
+	await _http_answered()
+	check(feed.http_ok == 1 and feed.snapshot_origin == "http" and feed.snapshot.data == raw and got.size() == raw.news.size(), "fallback: the HTTPS snapshot and its news reach the client")
+	feed.step(4.1)
+	check(sockets.size() == 4 and feed.state == "connecting", "fallback keeps trying the socket")
+	feed.step(10.1)
+	check(feed.lost_reason == "connect timeout" and feed.attempts == 4 and is_equal_approx(feed.wait_left, 8.0), "a socket stuck connecting for 10 s counts as a failure")
+	feed.step(46.0)
+	check(snapshot_calls() == 2, "while the socket is down the HTTPS snapshot is re-read every 60 s")
+	await _http_answered()
+	var s: RefCounted = sockets[-1]
+	s.ready_state = WebSocketPeer.STATE_OPEN
+	s.push(_env("world.snapshot", 1, raw))
+	feed.step(0.016)
+	check(feed.state == "live" and not feed.fallback_active and feed.attempts == 0 and feed.snapshot_origin == "socket", "socket back: live again, fallback off, failures reset")
+	var waits: Array = []
+	for n in range(1, 8):
+		waits.append(WF.backoff(n))
+	check(waits == [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0], "backoff 1, 2, 4, 8, 16, then capped at 30 s")
+	var jittered: RefCounted = WF.new()
+	jittered.attempts = 4
+	jittered._on_lost("x")
+	check(jittered.wait_left >= 0.75 * 16.0 and jittered.wait_left <= 16.0, "default jitter waits 75 to 100 percent of the backoff (%.2f s)" % jittered.wait_left)
+	var refused := _feed()
+	next_connect_result = ERR_CANT_CONNECT
+	refused.start(root, "")
+	check(refused.state == "waiting" and refused.lost_reason.begins_with("connect error"), "a connect error waits and retries")
+	for case in [[reply(HTTPRequest.RESULT_SUCCESS, 404, PackedStringArray(P1), '{"error":"Not found."}'), "snapshot HTTP 404"], [reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json"]), FileAccess.get_file_as_string(RAW_SNAPSHOT)), "snapshot response has no Harimu-Protocol: 1 header"], [reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"asOf":1}'), "snapshot bad shape"], [reply(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), ""), "snapshot request failed (result %d)" % HTTPRequest.RESULT_TIMEOUT]]:
+		var bad := _feed(case[0])
+		bad._host = root
+		bad.read_snapshot()
+		await _http_answered()
+		check(bad.http_error == case[1] and bad.snapshot.is_empty() and bad.http_ok == 0, "fallback refused: " + case[1])
+
+
+func test_feed_never_blocks() -> void:
+	var feed: RefCounted = WF.new()
+	feed.base_url = "http://127.0.0.1:9"
+	feed.http_transport = func(_host: Node) -> Node:
+		var s: Node = StubHttp.new()
+		return s
+	feed.start(root, "")
+	var worst := 0
+	var start := Time.get_ticks_usec()
+	for i in 40:
+		var t := Time.get_ticks_usec()
+		feed.step(0.05)
+		worst = maxi(worst, Time.get_ticks_usec() - t)
+	check(worst < 100000 and Time.get_ticks_usec() - start < 5000000, "a real WebSocketPeer to a closed port: every step returns in under 100 ms (worst %d us)" % worst)
+	check(feed.state in ["connecting", "waiting"], "a closed port leaves the feed connecting or waiting, never stuck")
+	feed.stop()
+
+
+
+## QA3 nit on #1773: leaving the scene stops the feed.
+func test_feed_exit() -> void:
+	var scene := _scene("aurelle")
+	sockets = []
+	scene.feed.socket_factory = _new_socket
+	scene.feed.jitter = func(seconds: float) -> float: return seconds
+	scene.feed.start(scene, "")
+	var s: RefCounted = sockets[0]
+	s.ready_state = WebSocketPeer.STATE_OPEN
+	scene.feed.step(0.016)
+	check(scene.feed.state == "open" and s.closed_with == -1, "scene feed: socket open, not closed")
+	var feed: RefCounted = scene.feed
+	scene.get_parent().remove_child(scene)
+	check(s.closed_with == 1000 and feed.socket == null and feed.state == "off" and feed.stopped, "scene exit (_exit_tree): the socket is closed with 1000 and the feed is off")
+	var connects: int = feed.connects
+	feed.step(60.0)
+	feed.step(60.0)
+	check(feed.connects == connects and sockets.size() == 1 and feed.state == "off", "after the scene exit the feed does not reconnect")
+	scene.free()
+
+
+## QA3 nit on #1773: a stopped feed starts no HTTPS read, and a reply that arrives after stop() is ignored.
+func test_feed_late_reply_after_stop() -> void:
+	var feed: RefCounted = _feed()
+	var snaps: Array = []
+	var got: Array = []
+	feed.snapshot_received.connect(func(e): snaps.append(e))
+	feed.headline_received.connect(func(item): got.append(item))
+	feed.start(root, "")
+	feed.read_snapshot()
+	check(feed.http_reads == 1 and snapshot_calls() == 1, "HTTPS snapshot read started")
+	feed.stop()
+	await _http_answered()
+	check(feed.http_ok == 0 and feed.snapshot.is_empty() and snaps.is_empty() and got.is_empty(), "a late HTTPS reply after stop() is ignored: no snapshot, no headlines")
+	feed.read_snapshot()
+	check(feed.http_reads == 1 and snapshot_calls() == 1, "read_snapshot() after stop() starts no request")
+
+func test_ticker() -> void:
+	var items := fixture_headlines()
+	var t: RefCounted = HT.new()
+	check(items.size() == 3 and t.push(items[0]) and t.push(items[1]) and t.push(items[2]), "ticker queues the 3 captured headlines")
+	check(not t.push(items[1]) and not t.push(items[1].duplicate()), "a repeat (same kind, headline, location, time) is not queued again")
+	check(not t.push({"kind": "Work"}) and not t.push("Capacity grant closes") and not t.push({"headline": "  "}), "items without a headline are not queued")
+	check(t.step(0.016) and t.current == items[0], "the first headline shows at once")
+	var d0: float = HT.seconds_for(items[0])
+	check(d0 >= 6.0 and d0 <= 14.0 and is_equal_approx(d0, clampf(3.0 + 0.06 * (HT.text_of(items[0]).meta.length() + items[0].headline.length() + items[0].detail.length()), 6.0, 14.0)), "each headline shows 3 s + 60 ms per character, 6 to 14 s (%.1f s)" % d0)
+	check(HT.seconds_for({"headline": "Trade corridor vote"}) == 6.0 and HT.seconds_for({"headline": items[0].detail.repeat(6)}) == 14.0, "short text gets the 6 s floor, long text the 14 s cap")
+	t.step(d0 - 0.1)
+	check(t.current == items[0], "still shown before its time is up")
+	check(t.step(0.2) and t.current.is_empty(), "then it ends")
+	t.step(0.3)
+	check(t.current.is_empty(), "a 0.6 s pause before the next")
+	t.step(0.4)
+	check(t.current == items[1], "then the next in arrival order")
+	var order: Array = [items[0], items[1]]
+	for i in 200:
+		if t.step(0.5) and not t.current.is_empty():
+			order.append(t.current)
+	check(order == items and t.shown == 3 and t.queue.is_empty(), "all three shown once, in order")
+	var full: RefCounted = HT.new()
+	for i in 15:
+		var copy: Dictionary = items[i % 3].duplicate()
+		copy.occurredAt = "Day %d · 09:00" % (40 + i)
+		full.push(copy)
+	check(full.queue.size() == HT.MAX_QUEUE and full.dropped == 3 and full.queue[0].occurredAt == "Day 43 · 09:00", "a full queue (12) drops the oldest waiting headline")
+	var text: Dictionary = HT.text_of(items[0])
+	check(text == {"meta": "Work · Forgehaven · Today · 20:00", "title": "Capacity grant closes", "detail": "Forgehaven closes allocations for tomorrow’s savanna harvest."}, "ticker text: kind · location · time, headline, detail")
+	check(HT.text_of({"headline": "Trade corridor vote", "location": null}).meta == "", "a null location is left out")
+	var font: Font = ThemeDB.fallback_font
+	var wrapped: String = HT.wrap_text(items[0].detail, font, 13, 120.0)
+	var lines := wrapped.split("\n")
+	var fits := true
+	for line in lines:
+		fits = fits and (font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x <= 120.0 or not line.contains(" "))
+	check(lines.size() > 1 and fits and " ".join(lines) == items[0].detail, "hand wrap: breaks only between words, every line fits, no word is split")
+	check(HT.wrap_text("Forgehaven", font, 13, 10.0) == "Forgehaven", "a word wider than the line stays whole")
+
+	var seen_t: RefCounted = HT.new()
+	for i in 70:
+		var copy: Dictionary = items[0].duplicate()
+		copy.occurredAt = "Seen %d" % i
+		seen_t.push(copy)
+	check(seen_t.seen.size() == HT.SEEN_KEEP and HT.SEEN_KEEP == 64, "the ticker remembers at most 64 seen headlines (%d)" % seen_t.seen.size())
+	var recent: Dictionary = items[0].duplicate()
+	recent.occurredAt = "Seen 69"
+	var old: Dictionary = items[0].duplicate()
+	old.occurredAt = "Seen 0"
+	check(not seen_t.push(recent) and seen_t.push(old), "a recent repeat is still skipped; the oldest seen headline is forgotten once 64 newer ones arrived")
+
+
+## Laid out or not: the control's position with its minimum size (the scene tests run without frame waits).
+func _rect(c: Control) -> Rect2:
+	c.reset_size()
+	return c.get_global_rect()
+
+
+func test_ticker_scene() -> void:
+	var items := fixture_headlines()
+	var scene := _scene("kindle")
+	check(scene.feed.state == "off" and scene.feed.connects == 0 and scene.feed.off_reason.contains("world/live=false"), "default scene: realtime off (world/live=false), no socket")
+	check(not scene.ticker_box.visible, "no headlines: no ticker")
+	for item in items:
+		scene._on_headline(item)
+	scene._process(0.016)
+	scene._process(0.016)
+	check(scene.ticker_box.visible and scene.ticker_title.text == items[0].headline and scene.ticker_meta.text == "World news · Work · Forgehaven · Today · 20:00", "ticker shows the first headline with its meta line")
+	check(scene.ticker_detail.text.replace("\n", " ") == items[0].detail, "ticker shows the detail, hand-wrapped")
+	check(scene.ticker_box.accessibility_live == AccessibilityServer.LIVE_POLITE and scene.ticker_box.accessibility_name.contains(items[0].headline), "ticker is a polite live region named with the headline")
+	var ok_wrap := true
+	for label in [scene.ticker_meta, scene.ticker_title, scene.ticker_detail]:
+		ok_wrap = ok_wrap and label.autowrap_mode == TextServer.AUTOWRAP_OFF
+		for line in label.text.split("\n"):
+			ok_wrap = ok_wrap and label.get_theme_font("font").get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x <= scene.ticker_text_width() + 0.5
+	check(ok_wrap, "ticker labels never auto-wrap; every hand-wrapped line fits the ticker width")
+	scene.talk_card.visible = true
+	scene.talk_name.text = "Kaya Tarrek"
+	scene.talk_line.text = "AI citizen · Working"
+	var ticker := _rect(scene.ticker_box)
+	check(not ticker.intersects(_rect(scene.hint_label.get_parent())), "ticker does not cover the walk hint")
+	check(not ticker.intersects(_rect(scene.talk_card)), "ticker does not cover the talk card")
+	check(not ticker.intersects(_rect(scene.place_panel)) and ticker.position.y >= _rect(scene.place_panel).end.y, "ticker sits under the place panel")
+	_drop(scene)
+	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", 125)
+	var mid := _scene("kindle")
+	for item in items:
+		mid._on_headline(item)
+	mid._process(0.016)
+	mid.talk_card.visible = true
+	mid.talk_name.text = "Kaya Tarrek"
+	mid.talk_line.text = "AI citizen · Working"
+	mid._process(0.016)
+	var mid_ticker := _rect(mid.ticker_box)
+	check(mid.ticker_title.get_theme_font_size("font_size") == roundi(roundi(13 * 1.25) * 1.15) and is_equal_approx(mid.ticker_text_width(), 425.0), "text scale 125: ticker fonts and width scale")
+	check(not mid_ticker.intersects(_rect(mid.hint_label.get_parent())) and not mid_ticker.intersects(_rect(mid.talk_card)) and not mid_ticker.intersects(_rect(mid.place_panel)), "text scale 125: ticker clear of the hint, the talk card and the place panel")
+	_drop(mid)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", 150)
+	var big := _scene("korund")
+	for item in items:
+		big._on_headline(item)
+	big._process(0.016)
+	big.talk_card.visible = true
+	big.talk_name.text = "Kaya Tarrek"
+	big.talk_line.text = "AI citizen · Working"
+	big._process(0.016)
+	var big_ticker := _rect(big.ticker_box)
+	check(big.ticker_title.get_theme_font_size("font_size") == roundi(roundi(13 * 1.5) * 1.15) and is_equal_approx(big.ticker_text_width(), 510.0), "text scale 150: ticker fonts and width scale")
+	check(not big_ticker.intersects(_rect(big.hint_label.get_parent())) and not big_ticker.intersects(_rect(big.talk_card)), "text scale 150: ticker still clear of the hint and the talk card")
+	_drop(big)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
+	check(contrast_ratio(NW.HINT_FG, NW.HINT_BG) >= 4.5 and contrast_ratio(NW.TICKER_META, NW.HINT_BG) >= 4.5, "ticker text %.2f:1 and meta %.2f:1 on the plate, both >= 4.5:1" % [contrast_ratio(NW.HINT_FG, NW.HINT_BG), contrast_ratio(NW.TICKER_META, NW.HINT_BG)])
+	var worst := 99.0
+	var profiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/capital_profiles.json"))
+	for id in profiles:
+		for c in [profiles[id].scene.sky, profiles[id].palette.stone, profiles[id].scene.road]:
+			worst = minf(worst, maxf(contrast_ratio(NW.HINT_BG, Color(c)), contrast_ratio(NW.HINT_FG, Color(c))))
+	for c in [Color8(163, 151, 115), Color8(67, 66, 53), Color8(82, 85, 67)]:
+		worst = minf(worst, maxf(contrast_ratio(NW.HINT_BG, c), contrast_ratio(NW.HINT_FG, c)))
+	check(worst >= 3.0, "ticker plate edge (dark plate or light outline) is at least 3:1 on every nation's sky, ground and road (worst %.2f:1)" % worst)
+	check(NW.test_headlines_enabled({"test-headlines": "true"}, true) and not NW.test_headlines_enabled({"test-headlines": "true"}, false) and not NW.test_headlines_enabled({"test-headlines": "false"}, true) and not NW.test_headlines_enabled({}, true), "--test-headlines works only in debug builds, and =false turns it off")
+
