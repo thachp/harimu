@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 172 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 269 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -66,7 +66,7 @@ Architect's ruling on #1750: the envelope follows harimu-docs#42 §7.2, `{ v, ty
 
 **Skip rule** (#1750 `decodeEnvelope`, the skip-unknown rule): a message whose `type` is unknown, or whose `v` is above the supported major (1), is skipped and kept in `skipped` with a reason (`unknown_type`, `newer_major`). A message that is not an envelope is skipped as `malformed`. Unknown extra fields are ignored (§6).
 
-**Fixture.** `/api/world` advanced the simulation on every request when it was captured, so it was fetched **once** and is never polled. The checked-in `fixtures/world-visitor.json` is still in the spike's placeholder shape from #1747, `{ type, version, seq, at, payload }`, so #1747's files stay untouched. `WorldSource.to_envelope()` adapts it on load: `version` becomes `v`, `payload` becomes `data`, `topic` becomes `world`, and `seq` moves up by one (the placeholder numbered the snapshot 0). A fixture already in the §7.2 shape loads as it is, so this branch rebases cleanly once #1747 merges.
+**Fixture.** `/api/world` advanced the simulation on every request when it was captured, so it was fetched **once** and is never polled. The checked-in `fixtures/world-visitor.json` is still in the spike's placeholder shape from #1747, `{ type, version, seq, at, payload }`, so #1747's files stay untouched. `WorldSource.to_envelope()` adapts it on load: `version` becomes `v`, `payload` becomes `data`, `topic` becomes `world`, and `seq` moves up by one (the placeholder numbered the snapshot 0). A fixture already in the §7.2 shape loads as it is.
 
 File shape: `{ source: { request, capturedAt, raw, note }, snapshot: <message>, events: [<message>] }`.
 
@@ -76,7 +76,7 @@ File shape: `{ source: { request, capturedAt, raw, note }, snapshot: <message>, 
 
 When live is on, on scene load:
 1. `GET <base_url>/api/version` with `Harimu-Protocol: 1`.
-2. `GET <base_url>/api/world` with `Harimu-Protocol: 1` **only if** the version response is 200, carries a `Harimu-Protocol: 1` header, and its `features` includes `"world-read-pure"` (a list entry, or an object key set to `true`).
+2. `GET <base_url>/api/world` with `Harimu-Protocol: 1` **only if** the version response is 200, carries a `Harimu-Protocol: 1` header, and its `features` map contains `"world-read-pure": true` (#1749; a list, a missing key or `false` does not count).
 3. Otherwise no world read: the fixture stays, with the "offline snapshot" indicator.
 
 There is no polling loop, and at most one `/api/world` request per scene load. `--offline`, `--shot` and `--bench` never read live.
@@ -101,12 +101,11 @@ The place panel's third line shows the source:
 - `Visitor · live` after a live read;
 - `Visitor · offline snapshot <date>` otherwise. This uses the same `#f6ead3` on `#0b1c24` as the hint (14.62:1) and follows the text scale.
 
-Preview does not serve `world-read-pure` yet (SDE4 is doing the server side), so live reads there would stop at the version check.
 
 `tests/stub_http.gd` is a stub transport, so the headless tests make no network request. They cover:
 - the default `world/live=false` makes no requests at all;
-- feature present (`features` as the server's map from #1749, or as a list): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
-- feature missing, no `features`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
+- feature present (`features` as the server's map from #1749): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
+- feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
 - after the gate: world timeout, missing or wrong world header, 426, 503, bad JSON and wrong shape: fixture;
 - the §7.2 names: fixture adapted on load, §7.2 messages loaded as they are, and the skip reasons.
 

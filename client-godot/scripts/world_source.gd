@@ -1,6 +1,6 @@
 ## #1729. The only place the client gets world data.
 ## Live (off by default, world/live): on scene load, GET <base_url>/api/version with `Harimu-Protocol: 1`, then one
-## GET <base_url>/api/world only if the version response carries `Harimu-Protocol: 1` and features includes "world-read-pure".
+## GET <base_url>/api/world only if the version response carries `Harimu-Protocol: 1` and its features map has "world-read-pure": true.
 ## Offline fallback: the checked-in fixture (one capture of GET /api/world, wrapped as protocol messages).
 ## Messages use the harimu-docs#42 §7.2 envelope `{ v, type, topic, seq, at, data }` (Architect ruling on #1750).
 ## The checked-in fixture is still in the spike's placeholder shape and is adapted on load.
@@ -69,7 +69,7 @@ static func from_fixture(path := FIXTURE) -> WorldSource:
 
 
 ## Live load, only when world/live is on (default off). First GET /api/version with `Harimu-Protocol: 1`;
-## GET /api/world follows only if that response carries `Harimu-Protocol: 1` and lists "world-read-pure" in `features`.
+## GET /api/world follows only if that response carries `Harimu-Protocol: 1` and its features map has "world-read-pure": true.
 ## Otherwise the fixture stays. Never repeated by a timer: there is no polling loop.
 func load_live(host: Node) -> void:
 	if requests > 0:
@@ -126,10 +126,9 @@ static func version_refusal(result: int, code: int, headers: PackedStringArray, 
 	return ""
 
 
-## `features` may list names (array) or map names to booleans (object). Either way the name must be present, and true if mapped.
+## `features` is the server's map of names to booleans (#1749, lib/protocol-header.ts protocolFeatures).
+## Only a map with "world-read-pure" set to true allows a live read. A list, a missing key or any other value does not.
 static func has_pure_read(features: Variant) -> bool:
-	if typeof(features) == TYPE_ARRAY:
-		return features.has(PURE_READ_FEATURE)
 	if typeof(features) == TYPE_DICTIONARY:
 		return features.get(PURE_READ_FEATURE, false) == true
 	return false
