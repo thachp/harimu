@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 373 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 437 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -59,7 +59,25 @@ xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl
 xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents
 ```
 
-In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. Name tags and E-to-talk are later follow-ups, so the hint stays `W A S D walk · drag to look · Esc back`.
+In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. E-to-talk is a later follow-up, so the hint stays `W A S D walk · drag to look · Esc back`.
+
+## Name tags
+
+Ports the web walk's resident name tags (#1714, `lib/neighborhood-walk.ts`):
+
+- **Text:** `<name> · AI citizen` or `<name> · Citizen`, plus ` (you)` for the signed-in citizen (`walk_tag_text`).
+- **Placement:** the pill's bottom centre sits on the capsule top, y `TAG_Y` = 1.145. `walk_tag_positions` projects that point and hides tags behind the camera or outside the view. `walk_tag_hidden` hides the farther pill of an overlapping pair. Only the first 15 residents get tags, as on the web. There is no distance or facing cutoff, as on the web.
+- **Style:** #f6ead3 text on a #0b1c24 pill, 2 px by 8 px padding, pill corners, 13 px times the text scale. Names longer than 240 px times the text scale wrap by hand at word breaks (the web's `max-width`).
+
+Tags exist only for residents, so under the ARC ruling the visitor walk has no tags.
+
+### Deliberate departures from the web (accessibility)
+
+1. **Spawn overlap.** The first resident spot (0, -3.2) is 1.2 in front of the spawn (0, -2), so at spawn its tag sits on the walker's own capsule. A shown tag that overlaps the walker's projected capsule moves straight up until its bottom is 6 px above the walker's top.
+2. **Tag outline (ARC ruling point 4).** Each pill has a 2 px #f6ead3 outline. On Aurelle's pale ground the dark plate reads at about 6.0:1. On Kindle's and Korund's dark ground the plate reads at only about 1.7:1 and 2.3:1, and the light outline reads at about 8.4:1 and 6.3:1. The outline and plate are 14.62:1 against each other, so the pill's edge is always at least 4.5:1 against what is behind it. Tag text on the plate is 14.62:1.
+3. **Resident rim.** Each resident capsule gets a dark #0b1c24 rim: an inverted hull (a copy scaled 1.2, front faces culled, unshaded). Aurelle's pale residents on pale stone read at about 1.1:1 without it; the rim reads at about 6.2:1 against the ground and 5.7:1 against the body. On Kindle and Korund the dark rim reads at about 1.8:1 and 2.3:1 against their dark ground, but at 3.9:1 and 4.1:1 against the resident body, so the silhouette is still marked.
+
+Measured on the 1280x800 screenshots with `--offline --nation=<n> --test-residents`.
 
 The runner starts its tests on the first frame (`_process`), because the scene tests add the walk scene to the tree, and the root window is not in the tree during `_init`.
 
