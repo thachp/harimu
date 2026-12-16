@@ -26,7 +26,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 450
+const EXPECTED_CHECKS := 497
 
 
 var passed := 0
@@ -70,6 +70,9 @@ func _run() -> void:
 	test_resident_scene()
 	test_tag_vectors(v)
 	test_tag_scene()
+	test_talk_logic()
+	test_talk_scene()
+	await test_talk_click()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	if ran != EXPECTED_CHECKS:
@@ -226,8 +229,8 @@ func test_world_source() -> void:
 
 
 func test_hint() -> void:
-	check(WL.HINT == "W A S D walk · drag to look · Esc back", "visitor hint has no E talk")
-	check(not WL.HINT.contains("E talk"), "no talk prompt in visitor mode")
+	check(WL.HINT == "W A S D walk · drag to look · Esc back", "the base hint constant is unchanged")
+	check(WL.walk_talk_prompt(-1, []) == WL.WALK_HINT, "with no resident nearby the hint offers E talk")
 
 
 func luminance(c: Color) -> float:
@@ -558,3 +561,115 @@ func test_tag_scene() -> void:
 		check(vs_body >= 3.0, "%s: a rim band vs body %.2f:1 >= 3:1" % [id, vs_body])
 	check(contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR) >= 3.0, "light outer rim vs dark inner rim %.2f:1 >= 3:1" % contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR))
 	check(contrast.call(NW.HINT_FG, NW.RIM_COLOR) >= 4.5, "tag outline against plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.RIM_COLOR))
+
+
+func _key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.physical_keycode = code
+	e.keycode = code
+	e.pressed = true
+	return e
+
+
+func _esc() -> InputEventAction:
+	var e := InputEventAction.new()
+	e.action = "walk_back_out"
+	e.pressed = true
+	return e
+
+
+func test_talk_logic() -> void:
+	var spots := WL.resident_spots(3)
+	check(WL.nearest_resident(0.0, -2.0, spots) == 0, "nearestResident: at spawn the first resident (1.2 ahead) is in range")
+	check(WL.nearest_resident(0.0, 0.0, spots) == -1, "nearestResident: the centre is 3.2 from every spot, out of the 1.7 range")
+	check(WL.nearest_resident(0.0, -2.0, spots, 1.7, 0) == -1, "nearestResident: skip leaves out that resident")
+	check(WL.nearest_resident(0.0, -3.2 + 1.7, spots) == 0, "nearestResident: exactly 1.7 away is in range")
+	check(WL.nearest_resident(0.0, -3.2 + 1.71, spots) == -1, "nearestResident: 1.71 away is out of range")
+	var people := RS.sample_for("aurelle")
+	check(WL.walk_talk_prompt(0, people) == "E · Talk to %s" % people[0].name, "walkTalkPrompt names the nearest resident")
+	check(WL.walk_talk_prompt(-1, people) == "W A S D walk · drag to look · E talk · Esc back", "walkTalkPrompt falls back to the walk hint")
+	check(WL.walk_talk_prompt(9, people) == WL.WALK_HINT, "walkTalkPrompt: an index past the list gives the walk hint")
+	check(WL.resident_status_label("working") == "Working" and WL.resident_status_label("idle") == "Idle" and WL.resident_status_label("") == "", "residentStatusLabel capitalises the stored status")
+	var working: Array = people.filter(func(p): return p.status == "working")
+	var idle: Array = people.filter(func(p): return p.status == "idle")
+	check(not working.is_empty() and WL.resident_card_line(working[0]) == "AI citizen · Working", "card line shows the stored working status")
+	check(not idle.is_empty() and WL.resident_card_line(idle[0]) == "AI citizen · Idle", "card line shows the stored idle status")
+	var human := {"key": "h:0", "name": "Citizen", "nationId": "aurelle", "kind": "human", "status": "idle", "you": true}
+	check(WL.resident_card_line(human) == "Citizen (you) · Idle", "card line: a human citizen marked (you)")
+
+
+func test_talk_scene() -> void:
+	for id in ["aurelle", "kindle", "korund"]:
+		var people := RS.sample_for(id)
+		var scene := _scene(id, people)
+		scene._place_camera()
+		scene._update_prompt()
+		check(scene.near == 0 and scene.hint_label.text == "E · Talk to %s" % people[0].name, "%s: spawn prompt is 'E · Talk to %s'" % [id, people[0].name])
+		check(not scene.talk_card.visible and scene.talking == -1, "%s: no card before talking" % id)
+		scene._unhandled_input(_key(KEY_E))
+		check(scene.talking == 0 and scene.talk_card.visible, "%s: E opens the nearest resident's card" % id)
+		check(scene.talk_name.text == people[0].name and scene.talk_line.text == "AI citizen · %s" % WL.resident_status_label(people[0].status), "%s: card shows the name and the stored status (%s)" % [id, scene.talk_line.text])
+		check(scene.talk_close.has_focus(), "%s: opening the card moves focus to Close" % id)
+		var before := Vector2(scene.x, scene.z)
+		Input.action_press("walk_forward")
+		scene._process(0.016)
+		Input.action_release("walk_forward")
+		check(Vector2(scene.x, scene.z).is_equal_approx(before), "%s: walk keys do nothing while the card is open" % id)
+		scene._unhandled_input(_esc())
+		check(scene.talking == -1 and not scene.talk_card.visible and not scene.talk_close.has_focus(), "%s: Esc closes the card" % id)
+		scene.open_talk(1)
+		check(scene.talking == 1 and scene.talk_name.text == people[1].name, "%s: a card can open for another resident" % id)
+		scene.talk_close.pressed.emit()
+		check(scene.talking == -1 and not scene.talk_card.visible, "%s: the Close button closes the card" % id)
+		# Walk away: out of range, the hint is the walk hint and E does nothing.
+		scene.x = 0.0
+		scene.z = 0.0
+		scene._update_prompt()
+		scene._unhandled_input(_key(KEY_E))
+		check(scene.near == -1 and scene.hint_label.text == WL.WALK_HINT and scene.talking == -1, "%s: away from residents, the walk hint shows and E opens nothing" % id)
+		_drop(scene)
+	var visitor := _scene("aurelle")
+	visitor._update_prompt()
+	visitor._unhandled_input(_key(KEY_E))
+	check(visitor.hint_label.text == WL.WALK_HINT and visitor.talking == -1 and not visitor.talk_card.visible, "visitor: no residents, so no talk prompt and E opens nothing")
+	_drop(visitor)
+	check(contrast_ratio(NW.HINT_FG, NW.HINT_BG) >= 4.5, "prompt and card text on #0b1c24 %.2f:1 >= 4.5:1" % contrast_ratio(NW.HINT_FG, NW.HINT_BG))
+
+
+func contrast_ratio(a: Color, b: Color) -> float:
+	var la := luminance(a)
+	var lb := luminance(b)
+	return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+
+
+func _mouse(at: Vector2, pressed: bool) -> InputEventMouseButton:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.pressed = pressed
+	e.position = at
+	return e
+
+
+func test_talk_click() -> void:
+	var people := RS.sample_for("kindle")
+	var scene := _scene("kindle", people)
+	scene._place_camera()
+	var side: Vector2 = scene.camera.unproject_position(scene.resident_nodes[2].global_position)
+	scene._unhandled_input(_mouse(side, true))
+	scene._unhandled_input(_mouse(side, false))
+	check(scene.talking == 2 and scene.talk_name.text == people[2].name, "a click on a resident opens that resident's card")
+	scene.close_talk()
+	# A drag that starts on a resident turns the view and does not talk.
+	scene._unhandled_input(_mouse(side, true))
+	var motion := InputEventMouseMotion.new()
+	motion.relative = Vector2(30, 0)
+	scene._unhandled_input(motion)
+	scene._unhandled_input(_mouse(side + Vector2(30, 0), false))
+	check(scene.talking == -1, "a drag across a resident does not open the card")
+	scene.yaw = 0.0
+	scene._place_camera()
+	var ground := Vector2(20, 780)
+	scene._unhandled_input(_mouse(ground, true))
+	scene._unhandled_input(_mouse(ground, false))
+	check(scene.talking == -1, "a click on the ground opens nothing")
+	_drop(scene)

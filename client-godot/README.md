@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 450 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 497 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -59,7 +59,7 @@ xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl
 xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents
 ```
 
-In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. E-to-talk is a later follow-up, so the hint stays `W A S D walk · drag to look · Esc back`.
+In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. E-to-talk is described below.
 
 ## Name tags
 
@@ -91,6 +91,24 @@ Measured on the 1280x800 screenshots with `--offline --nation=<n> --test-residen
 
 The runner starts its tests on the first frame (`_process`), because the scene tests add the walk scene to the tree, and the root window is not in the tree during `_init`.
 
+
+## E-to-talk
+
+Ports the web walk's E-to-talk (`app/neighborhood-walk.tsx`, `lib/neighborhood-walk.ts`, `lib/neighborhood-talk.ts`):
+
+- **Prompt.** While the walker is within 1.7 of a resident (`nearest_resident`, the web's `nearestResident`), the bottom hint reads `E · Talk to <name>` (`walk_talk_prompt`). Otherwise it reads `W A S D walk · drag to look · E talk · Esc back`. The web hint ends in `Esc City`; the Godot hint keeps `Esc back`. The prompt uses the hint pill, #f6ead3 on #0b1c24, 14.62:1.
+- **E key.** E talks to the nearest resident within 1.7. The web has no gamepad binding. Its mouse equivalent is a click on a resident capsule, which opens that resident's card at any distance; the Godot walk does the same with a ray against a picking body on each resident. A drag (more than 4 px of movement) still turns the view and does not talk.
+- **Card.** Top right: the resident's name (` (you)` for the signed-in citizen), then `<AI citizen|Citizen> · <status>`, where the status is the stored working/idle status with its first letter capitalised (`Working`, `Idle`), as `residentStatusLabel` shows it (ARC ruling point 3). The web card sits in its side panel; the Godot walk has no side panel, so the card is a panel over the walk. The web's Notable controls and conversation box are not ported.
+- **Keyboard and focus.** Opening the card moves focus to its Close button, as the web focuses its Close button. Enter or Space on Close closes the card. Esc closes the card; with no card open, Esc leaves the walk as before. While the card is open the walk keys do nothing, as on the web, where focus has left the canvas.
+- **Focus ring.** Close shows a 3 px #d0ad54 focus ring, the web's focus colour, 8.12:1 against the card.
+
+Only residents from the server resident list can be talked to. A visitor has no residents, so the hint stays the walk hint and E opens nothing.
+
+```sh
+# test-only: prompt at spawn, and (--shot-talk) the card opened with E
+xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents
+xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents --shot-talk --shot=/tmp/talk.png
+```
 
 ## Data: protocol messages (harimu-docs#42 §7.2)
 

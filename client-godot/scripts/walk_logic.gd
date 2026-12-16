@@ -189,3 +189,50 @@ static func walk_tag_hidden(placed: Array, rects: Array) -> Dictionary:
 		else:
 			kept.append(i)
 	return hidden
+
+
+## lib/neighborhood-walk.ts nearestResident: index of the nearest spot within range (1.7), ties keep the earlier one; -1 none.
+static func nearest_resident(x: float, z: float, spots: Array, range := 1.7, skip := -1) -> int:
+	var best := -1
+	var best_d := range * range
+	for i in spots.size():
+		if i == skip:
+			continue
+		var d: float = pow(float(spots[i].x) - x, 2.0) + pow(float(spots[i].z) - z, 2.0)
+		if d <= best_d:
+			best_d = d
+			best = i
+	return best
+
+
+## lib/neighborhood-walk.ts walkHint and walkTalkPrompt. The Godot hint keeps "Esc back" (the Godot Esc leaves the walk).
+const WALK_HINT := "W A S D walk · drag to look · E talk · Esc back"
+
+
+static func walk_talk_prompt(index: int, residents: Array) -> String:
+	if index >= 0 and index < residents.size() and residents[index] is Dictionary and residents[index].has("name"):
+		return "E · Talk to %s" % str(residents[index].name)
+	return WALK_HINT
+
+
+## lib/neighborhood-walk.ts residentCard.
+static func resident_card(resident: Dictionary) -> Dictionary:
+	return {
+		"name": str(resident.get("name", "")),
+		"status": str(resident.get("status", "")),
+		"kind": "AI citizen" if resident.get("kind") == "ai" else "Citizen",
+		"you": resident.get("you") == true,
+	}
+
+
+## lib/neighborhood-talk.ts residentStatusLabel: the stored status with its first letter capitalised.
+static func resident_status_label(status: String) -> String:
+	if status.is_empty():
+		return status
+	return status[0].to_upper() + status.substr(1)
+
+
+## The card's second line: "AI citizen · Working", as the web talk card shows it.
+static func resident_card_line(resident: Dictionary) -> String:
+	var card := resident_card(resident)
+	return "%s%s · %s" % [card.kind, " (you)" if card.you else "", resident_status_label(card.status)]
