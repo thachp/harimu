@@ -4,7 +4,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
 import { FLAG_PACKS, grayPackOf } from '../lib/flag-pack.mjs';
 import { ERROR_MESSAGE_TYPE, PROTOCOL_ENVELOPE_FLAG, buildEnvelope, decodeEnvelope, encodeEnvelope, envelopeProblem, errorEnvelope } from '../lib/protocol-envelope.ts';
 
