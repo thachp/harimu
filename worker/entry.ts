@@ -23,6 +23,7 @@ import { createAuth, isBetterAuthPath, type BetterAuthEnv } from '../lib/better-
 import { accountSuspensionGate } from '../lib/account-suspension'; // #1578
 import { isApiPath, protocolHeaderEnabled, protocolRefusal, withProtocolHeader } from '../lib/protocol-header.ts'; // #1744
 import { applyHttpErrorEnvelope } from '../lib/http-error-envelope.ts'; // #1727 §8.1
+import { REALTIME_PATH, realtimeUpgrade, realtimeWorldEnabled } from '../lib/realtime-world.ts'; // #1727 world topic
 export { CityPresence } from './city-presence';
 
 async function dispatch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
@@ -31,6 +32,8 @@ async function dispatch(request: Request, workerEnv: unknown, ctx: ExecutionCont
     // #1744: an unsupported Harimu-Protocol request header is a 426 before any route, auth or suspension check. No header: unchanged.
     if (protocolHeaderEnabled(env) && isApiPath(url.pathname)) { const refused = protocolRefusal(request); if (refused) return refused; }
     if (url.pathname === presenceSocketPath) return presenceUpgrade(request, env as unknown as PresenceEnv, { authenticatedUserId, getDatabase, readCityLocation });
+    // #1727: flag off falls through, so /api/realtime is the response vinext gives today (a missing route). No new binding.
+    if (url.pathname === REALTIME_PATH && realtimeWorldEnabled(env)) return realtimeUpgrade(request, env, getDatabase);
     if (isBetterAuthPath(url.pathname)) {
       const auth = createAuth(env as unknown as BetterAuthEnv, request, ctx);
       if (!auth) return new Response('Not found', { status: 404 });

@@ -3,7 +3,7 @@
  *  follow harimu-docs#42 §7.2 exactly, `{ v, type, topic, seq, at, data }`. `v` is the protocol major version and `topic` is the subscription.
  *  There is no per-type version: changes inside a type are additive, and a breaking change gets a new `type` or a bump to `v`.
  *  Behind HARIMU_PROTOCOL_ENVELOPE_ENABLED (GRAY 134, dense index 133), which reserves the switch for the first sender:
- *  nothing sends envelopes yet, so no HTTP response changes. Pure: no imports, no env, no DB. */
+ *  HTTP responses are not wrapped in it. Pure: no imports, no env, no DB. */
 
 export const PROTOCOL_ENVELOPE_FLAG = 'HARIMU_PROTOCOL_ENVELOPE_ENABLED';
 export const PROTOCOL_MAJOR = 1;
