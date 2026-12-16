@@ -29,7 +29,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 564
+const EXPECTED_CHECKS := 570
 
 
 var passed := 0
@@ -80,6 +80,7 @@ func _run() -> void:
 	test_talk_logic()
 	test_talk_scene()
 	await test_talk_click()
+	test_talk_viewer()
 	test_test_residents_flag()
 	test_default_nation()
 	var ran := passed + failed
@@ -740,6 +741,45 @@ func test_talk_click() -> void:
 	check(scene.talking == -1, "a click on the ground opens nothing")
 	_drop(scene)
 
+
+
+func test_talk_viewer() -> void:
+	var me := {"key": "h:0", "name": "Me", "nationId": "aurelle", "kind": "human", "status": "idle", "you": true}
+	# Only the viewer: at spawn, no prompt, E opens nothing, and the hint has no E talk.
+	var alone := _scene("aurelle", [me])
+	alone._place_camera()
+	alone._update_prompt()
+	alone._unhandled_input(_key(KEY_E))
+	check(alone.viewer_index() == 0 and alone.near == -1 and alone.hint_label.text == WL.HINT and not alone.hint_label.text.contains("E talk"), "only the viewer: the spawn hint has no E talk")
+	check(alone.talking == -1 and not alone.talk_card.visible, "only the viewer: E at spawn opens nothing")
+	_drop(alone)
+	# The viewer first in a mixed list: at spawn only the viewer's spot (0, -3.2) is within 1.7, so there is no prompt.
+	var people := RS.sample_for("aurelle")
+	var mixed := _scene("aurelle", [me] + people)
+	mixed._place_camera()
+	mixed._update_prompt()
+	mixed._unhandled_input(_key(KEY_E))
+	check(mixed.viewer_index() == 0 and mixed.near == -1 and not mixed.hint_label.text.begins_with("E · Talk to Me") and mixed.talking == -1, "viewer first: at spawn the viewer is skipped, so no prompt and E opens nothing")
+	# Stand next to the nearest non-viewer resident's spot: the prompt and E go to that resident, not the viewer.
+	var spots := WL.resident_spots(mixed.residents.size())
+	var best := 1
+	for i in range(2, spots.size()):
+		if Vector2(spots[i].x, spots[i].z).distance_to(Vector2(0.0, -2.0)) < Vector2(spots[best].x, spots[best].z).distance_to(Vector2(0.0, -2.0)):
+			best = i
+	mixed.x = spots[best].x
+	mixed.z = spots[best].z + 0.8
+	mixed._place_camera()
+	mixed._update_prompt()
+	check(mixed.near == best and mixed.hint_label.text == "E · Talk to %s" % people[best - 1].name, "viewer first: next to a non-viewer resident, the prompt names that resident (%s)" % mixed.hint_label.text)
+	mixed._unhandled_input(_key(KEY_E))
+	check(mixed.talking == best and mixed.talk_name.text == people[best - 1].name, "viewer first: E opens that non-viewer resident's card")
+	mixed.close_talk()
+	# Click-to-talk on the viewer's own capsule opens its card, as the web click does (no self skip there).
+	var own: Vector2 = mixed.camera.unproject_position(mixed.resident_nodes[0].global_position)
+	mixed._unhandled_input(_mouse(own, true))
+	mixed._unhandled_input(_mouse(own, false))
+	check(mixed.talking == 0 and mixed.talk_name.text == "Me (you)", "a click on the viewer's own capsule opens the viewer's card, as on the web")
+	_drop(mixed)
 
 
 func _scene_unset() -> Node3D:
