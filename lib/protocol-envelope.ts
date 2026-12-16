@@ -8,6 +8,12 @@
 export const PROTOCOL_ENVELOPE_FLAG = 'HARIMU_PROTOCOL_ENVELOPE_ENABLED';
 export const PROTOCOL_MAJOR = 1;
 export const ERROR_MESSAGE_TYPE = 'error';
+/** Server message types from harimu-docs#42 §7.2, plus `world.snapshot` and `world.headline` on topic `world`
+ *  (ARC ruling on #1727: https://github.com/thachp/harimu/issues/1727#issuecomment-7780007164). */
+export const KNOWN_MESSAGE_TYPES: readonly string[] = Object.freeze([
+  'hello', 'city.presence', 'chat.message', 'chat.deleted', 'market.changed', 'world.clock', 'world.snapshot', 'world.headline',
+  'war.changed', 'election.changed', 'notice', 'resync', 'error',
+]);
 
 export type ProtocolEnvelope<D = unknown> = {
   /** Protocol major version (Section 6). */
@@ -16,7 +22,7 @@ export type ProtocolEnvelope<D = unknown> = {
   type: string;
   /** Subscription it belongs to. Optional: §7.2 does not say it is required, and its `hello` example has none. */
   topic?: string;
-  /** Per-topic sequence number, starting at 1 after a snapshot. */
+  /** Per-topic sequence number, starting at 1 for every subscription; the snapshot is seq 1 (ARC ruling on #1727). */
   seq: number;
   /** Server time, Unix seconds. */
   at: number;
@@ -29,13 +35,16 @@ export type ProtocolErrorData = { error: string; reason?: string; status?: numbe
 
 const isRecord = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const isCount = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+/** seq starts at 1 (ARC ruling on #1727); seq 0 is not reserved. */
+const isSeq = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 const isMajor = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 const isType = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(value);
 /** `world`, `player:me`, `city:<id>`, `region:<id>`, `nation:<id>` (A5), plus `chat:city` from the client subscribe example. */
 const isTopic = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_-]*(:[A-Za-z0-9_.-]+)*$/.test(value);
 
 export function buildEnvelope<D>(type: string, data: D, options: { seq: number; at: number; topic?: string; v?: number }): ProtocolEnvelope<D> {
-  const message: ProtocolEnvelope<D> = { v: options.v ?? PROTOCOL_MAJOR, type, ...(options.topic !== undefined ? { topic: options.topic } : {}), seq: options.seq, at: options.at, data };
+  // undefined data would be dropped by JSON.stringify, so the decoder would reject our own output; send {} instead.
+  const message: ProtocolEnvelope<D> = { v: options.v ?? PROTOCOL_MAJOR, type, ...(options.topic !== undefined ? { topic: options.topic } : {}), seq: options.seq, at: options.at, data: (data === undefined ? {} : data) as D };
   const problem = envelopeProblem(message);
   if (problem) throw new TypeError(`invalid protocol envelope: ${problem}`);
   return message;
@@ -55,9 +64,18 @@ export function envelopeProblem(value: unknown): string | null {
   if (!isMajor(value.v)) return 'v must be an integer from 1';
   if (!isType(value.type)) return 'type must be a dotted lower-case name';
   if (value.topic !== undefined && !isTopic(value.topic)) return 'topic must be a topic name';
-  if (!isCount(value.seq)) return 'seq must be an integer from 0';
+  if (!isSeq(value.seq)) return 'seq must be an integer from 1';
   if (!isCount(value.at)) return 'at must be Unix seconds';
-  if (!('data' in value)) return 'data is missing';
+  if (!('data' in value) || value.data === undefined) return 'data is missing';
+  return null;
+}
+
+/** null when an `error` message's data is { error: string, reason?: string, status?: integer }, otherwise why not. */
+export function errorDataProblem(data: unknown): string | null {
+  if (!isRecord(data)) return 'error data must be an object';
+  if (typeof data.error !== 'string') return 'error data.error must be a string';
+  if (data.reason !== undefined && typeof data.reason !== 'string') return 'error data.reason must be a string';
+  if (data.status !== undefined && !isCount(data.status)) return 'error data.status must be an integer';
   return null;
 }
 
@@ -83,5 +101,7 @@ export function decodeEnvelope(text: string, known: Iterable<string>, supportedM
   if (m.v > supportedMajor) return { ok: false, skip: true, reason: 'newer_major', type: m.type, v: m.v };
   const types = known instanceof Set ? known : new Set(known);
   if (!types.has(m.type)) return { ok: false, skip: true, reason: 'unknown_type', type: m.type, v: m.v };
+  // Per-type data check for supported messages only: a skipped message is never inspected further.
+  if (m.type === ERROR_MESSAGE_TYPE) { const problem = errorDataProblem(m.data); if (problem) return { ok: false, skip: false, reason: 'malformed', problem }; }
   return { ok: true, message: { v: m.v, type: m.type, ...(m.topic !== undefined ? { topic: m.topic } : {}), seq: m.seq, at: m.at, data: m.data } };
 }
