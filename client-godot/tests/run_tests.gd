@@ -7,6 +7,8 @@ const WL := preload("res://scripts/walk_logic.gd")
 const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
+const StubHttp := preload("res://tests/stub_http.gd")
+const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
 
 var passed := 0
 var failed := 0
@@ -23,6 +25,7 @@ func _init() -> void:
 	test_world_source()
 	test_hint()
 	test_hud()
+	await test_live()
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -145,3 +148,59 @@ func test_hud() -> void:
 	check(NW.TEXT_SCALES == [100, 125, 150], "text scale steps 100/125/150")
 	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "walk_back_out"]:
 		check(InputMap.has_action(action) and not InputMap.action_get_events(action).is_empty(), "remappable InputMap action %s" % action)
+
+
+var stub: Node
+
+
+func _stub(_host: Node) -> Node:
+	return stub
+
+
+## One live case: a fresh source on the fixture, a stub that answers as given, then the outcome.
+func live_case(result: int, code: int, headers: PackedStringArray, body: String) -> WorldSource:
+	stub = StubHttp.new()
+	stub.answer(result, code, headers, body)
+	var source := WS.from_fixture()
+	source.transport = _stub
+	source.load_live(root)
+	await source.loaded
+	return source
+
+
+func expect_fallback(source: WorldSource, fixture_snapshot: Dictionary, label: String) -> void:
+	check(source.is_offline() and source.origin == "fixture", label + ": falls back to the fixture (" + source.fallback_reason + ")")
+	check(source.snapshot() == fixture_snapshot, label + ": fixture snapshot kept")
+	check(source.status_text().begins_with("Visitor · offline snapshot"), label + ": offline snapshot indicator")
+	check(stub.calls == 1 and source.requests == 1, label + ": exactly one request")
+
+
+func test_live() -> void:
+	var fixture_snapshot: Dictionary = WS.from_fixture().snapshot()
+	var raw := FileAccess.get_file_as_string(RAW)
+	var ok: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json", "Harimu-Protocol: 1"]), raw)
+	check(ok.origin == "live" and not ok.is_offline(), "live OK: origin live")
+	check(ok.snapshot() == fixture_snapshot, "live OK: /api/world maps to the fixture's world.snapshot")
+	check(ok.events().size() == 3 and ok.events()[0].type == "world.headline", "live OK: worldEvents map to world.headline events")
+	check(ok.status_text() == "Visitor · live", "live OK: no offline indicator")
+	check(stub.url == "https://preview.harimu.com/api/world", "live OK: default base URL " + stub.url)
+	check(stub.headers.has("Harimu-Protocol: 1"), "live OK: sends Harimu-Protocol: 1")
+	check(stub.calls == 1 and is_equal_approx(stub.timeout, 8.0), "live OK: one request, 8 s timeout")
+	ok.load_live(root)
+	check(ok.requests == 1, "live OK: a second load_live sends nothing (no polling)")
+	var no_header: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json"]), raw)
+	check(no_header.origin == "live", "live OK without a response Harimu-Protocol header (server GRAY 133 off)")
+	var timed_out: WorldSource = await live_case(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), "")
+	expect_fallback(timed_out, fixture_snapshot, "timeout")
+	var wrong: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Harimu-Protocol: 2"]), raw)
+	expect_fallback(wrong, fixture_snapshot, "wrong version")
+	var refused: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 426, PackedStringArray(["Harimu-Protocol: 1"]), '{"reason":"protocol_unsupported"}')
+	expect_fallback(refused, fixture_snapshot, "426")
+	var bad: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), "{not json")
+	expect_fallback(bad, fixture_snapshot, "bad JSON")
+	var shape: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), '{"nations": "none"}')
+	expect_fallback(shape, fixture_snapshot, "wrong shape")
+	var not_found: WorldSource = await live_case(HTTPRequest.RESULT_SUCCESS, 503, PackedStringArray(), raw)
+	expect_fallback(not_found, fixture_snapshot, "non-200")
+	var cant: WorldSource = await live_case(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), "")
+	expect_fallback(cant, fixture_snapshot, "cannot connect")
