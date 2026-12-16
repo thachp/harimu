@@ -6,11 +6,14 @@
  *  [ASSUMPTION] idle close code 4000 reason 'idle', like CityPresence's 4000 'stale'. */
 import type { GameDatabase } from './database-contract.ts';
 import { attachRealtimeWorld, offeredProtocol, upgradeResponse, type RealtimeCounters } from './realtime-world.ts';
+import { CITY_PUSH_PATH, cityPresenceFrame, realtimeCityEnabled, subscribeCityTopic, type CitySubscriptions, type ReadCityLocation } from './realtime-city.ts';
+import type { PresenceMessage } from './city-presence.ts';
 
 export const WORLD_IDLE_MS = 5 * 60 * 1000;
 export const IDLE_CLOSE_CODE = 4000;
 
-type Attachment = RealtimeCounters & { lastActive: number };
+type Attachment = RealtimeCounters & { lastActive: number; userId?: string | null; cities?: CitySubscriptions };
+type Deps = { getDatabase: () => Promise<GameDatabase>; nowMs?: () => number; authenticatedUserId?: (request: Request) => Promise<string | null>; readCityLocation?: ReadCityLocation };
 export type HibernatingSocket = { send(data: string): void; close(code?: number, reason?: string): void; serializeAttachment(value: unknown): void; deserializeAttachment(): unknown };
 export type WorldRealtimeState = {
   acceptWebSocket(ws: HibernatingSocket): void; getWebSockets(): HibernatingSocket[]; setWebSocketAutoResponse(pair: unknown): void;
@@ -20,18 +23,20 @@ type Globals = { WebSocketPair?: new () => { 0: unknown; 1: HibernatingSocket };
 
 export class WorldRealtimeCore {
   private readonly nowMs: () => number;
-  constructor(private readonly ctx: WorldRealtimeState, private readonly env: unknown, private readonly deps: { getDatabase: () => Promise<GameDatabase>; nowMs?: () => number }) {
+  constructor(private readonly ctx: WorldRealtimeState, private readonly env: unknown, private readonly deps: Deps) {
     this.nowMs = deps.nowMs ?? Date.now;
     const AutoPair = (globalThis as Globals).WebSocketRequestResponsePair;
     if (AutoPair) ctx.setWebSocketAutoResponse(new AutoPair('ping', 'pong'));
   }
 
   async fetch(request: Request): Promise<Response> {
+    if (new URL(request.url).pathname === CITY_PUSH_PATH && realtimeCityEnabled(this.env)) return this.pushCity(await request.json() as PresenceMessage);
     const PairCtor = (globalThis as Globals).WebSocketPair;
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !PairCtor) return Response.json({ error: 'Expected WebSocket upgrade.', reason: 'upgrade_required' }, { status: 426 });
     const pair = new PairCtor(), server = pair[1], now = this.nowMs();
     this.ctx.acceptWebSocket(server);
     const attachment: Attachment = { conn: 0, topic: 0, lastActive: now };
+    if (realtimeCityEnabled(this.env)) attachment.userId = await this.deps.authenticatedUserId?.(request) ?? null; // #1727 city:<slug> needs a citizen
     this.session(server, attachment); // hello; no read
     server.serializeAttachment(attachment);
     if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(now + WORLD_IDLE_MS);
@@ -68,7 +73,21 @@ export class WorldRealtimeCore {
     return { conn: 0, topic: 0, lastActive: 0, ...(ws.deserializeAttachment() as Partial<Attachment> | null) };
   }
 
-  private session(ws: HibernatingSocket, counters: RealtimeCounters) {
-    return attachRealtimeWorld({ send: data => ws.send(data) }, { env: this.env, getDatabase: this.deps.getDatabase, now: () => Math.floor(this.nowMs() / 1000) }, counters);
+  private session(ws: HibernatingSocket, counters: Attachment) {
+    const { getDatabase, readCityLocation } = this.deps, send = (data: string) => ws.send(data);
+    const otherTopic = realtimeCityEnabled(this.env) && readCityLocation ? (topic: unknown, fail: (error: string, reason?: string) => void, at: number) =>
+      subscribeCityTopic(topic, { getDatabase, env: this.env, userId: counters.userId ?? null, readCityLocation, subs: counters.cities ??= {}, send, fail, at }) : undefined;
+    return attachRealtimeWorld({ send }, { env: this.env, getDatabase, now: () => Math.floor(this.nowMs() / 1000), otherTopic }, counters);
+  }
+
+  /** #1727: a CityPresence roster change, as city.presence at the next seq to each socket subscribed to that city. No read. */
+  async pushCity(roster: PresenceMessage) {
+    const at = Math.floor(this.nowMs() / 1000);
+    for (const ws of this.ctx.getWebSockets()) {
+      const attachment = this.attachment(ws), sub = attachment.cities?.[roster.cityKey];
+      if (!sub) continue;
+      try { ws.send(cityPresenceFrame(sub, roster.cityKey, roster, at)); ws.serializeAttachment(attachment); } catch {}
+    }
+    return new Response(null, { status: 204 });
   }
 }

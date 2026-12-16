@@ -26,7 +26,8 @@ export type RealtimeSocket = {
   addEventListener?(type: string, listener: (event: MessageEvent) => void): void;
 };
 type Clock = number | (() => number);
-type Deps = { env: unknown; db?: GameDatabase; getDatabase?: () => Promise<GameDatabase>; now?: Clock };
+type Deps = { env: unknown; db?: GameDatabase; getDatabase?: () => Promise<GameDatabase>; now?: Clock;
+  otherTopic?: (topic: unknown, fail: (error: string, reason?: string) => void, at: number) => Promise<boolean> }; // #1727 city:<slug>
 export type RealtimeCounters = { conn: number; topic: number };
 
 const atOf = (now?: Clock) => typeof now === 'function' ? now() : (now ?? Math.floor(Date.now() / 1000));
@@ -57,7 +58,7 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
       const topics = Array.isArray(msg.topics) ? msg.topics : (msg.topic !== undefined ? [msg.topic] : []);
       if (topics.length === 0) { fail('A topic is required.'); return; }
       for (const topic of topics) {
-        if (topic !== WORLD_TOPIC) { fail('Unknown topic.'); continue; }
+        if (topic !== WORLD_TOPIC) { if (!await deps.otherTopic?.(topic, fail, stamp())) fail('Unknown topic.'); continue; }
         const at = stamp();
         const db = deps.db ?? await deps.getDatabase!();
         counters.topic = 0; // a subscribe starts the topic at seq 1; the snapshot is that first frame
