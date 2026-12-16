@@ -88,7 +88,7 @@ test('flags: GRAY 136 at dense index 135, preview "true", production "false", re
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.equal(gray.indexOf(FLAG), 135);
   assert.equal(gray.indexOf(FLAG), gray.indexOf('HARIMU_CITY_ID_SUMMARY_ENABLED') + 1);
-  assert.equal(gray[136], undefined, 'index 136 was free on dev 820d41eb; the dense append is 135');
+  assert.equal(gray[136], 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', 'index 136 was free on dev 820d41eb; the dense append is 135. #1727 item (c) appended GRAY 137 at index 136');
   const preview = strip(read('wrangler.jsonc')), prod = strip(read('wrangler.prod.jsonc'));
   assert.equal(grayPackOf(preview.vars)[FLAG], 'true');
   assert.equal(grayPackOf(prod.vars)[FLAG], 'false');

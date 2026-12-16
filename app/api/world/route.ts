@@ -10,6 +10,7 @@ import { readVarkandAlert, varkandAlertEnabled } from '@/lib/varkand-alert'; // 
 import { authenticatedUserId } from '@/lib/auth'; // #1434
 import { presentWorldForCitizen } from '@/lib/korund-hidden-radio.ts'; // #1598
 import { withCapitalCityIds } from '@/lib/city-summary.ts'; // #1727 item (b)
+import { withOccurredAtUnix } from '@/lib/world-numeric.ts'; // #1727 item (c)
 
 export const dynamic = 'force-dynamic';
 
@@ -148,14 +149,14 @@ export async function GET(request: Request) {
         infrastructureId: task.infrastructure_id,
         householdMemberId: task.household_member_id,
       })),
-      worldEvents: eventResult.results.map((event) => ({
+      worldEvents: withOccurredAtUnix(eventResult.results.map((event) => ({
         id: event.id,
         kind: event.kind,
         headline: event.headline,
         detail: event.detail,
         location: event.location,
         occurredAt: event.occurred_at,
-      })),
+      })), env), // #1727 item (c): adds occurredAtUnix only when HARIMU_WORLD_NUMERIC_FIELDS_ENABLED is on; flag off returns the same array
     },
     { headers: { 'Cache-Control': 'private, no-store' } }, // #1434: the body depends on the viewer (Korund war fog is always on), so no response is shared-cacheable (QA1 review 5908590507)
   );
