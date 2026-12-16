@@ -207,14 +207,14 @@ static func map_world(world: Variant) -> Dictionary:
 		if clock.has(field):
 			kept_clock[field] = clock[field]
 	var at := float(clock.nowSeconds)  # JSON numbers are floats; keeps the live snapshot equal to the fixture
-	# §7.2 envelope. seq 0 on the snapshot: per-topic seq starts at 1 after a snapshot.
-	var snapshot := {"v": 1.0, "type": "world.snapshot", "topic": WORLD_TOPIC, "seq": 0.0, "at": at, "data": {"clock": kept_clock, "nations": nations}}
+	# §7.2 envelope. seq starts at 1 and the snapshot is seq 1 (Architect ruling on #1727); headlines follow from 2.
+	var snapshot := {"v": 1.0, "type": "world.snapshot", "topic": WORLD_TOPIC, "seq": 1.0, "at": at, "data": {"clock": kept_clock, "nations": nations}}
 	var events: Array = []
 	var rows: Variant = world.get("worldEvents", [])
 	if typeof(rows) == TYPE_ARRAY:
 		for row in rows:
 			if typeof(row) == TYPE_DICTIONARY:
-				events.append({"v": 1.0, "type": "world.headline", "topic": WORLD_TOPIC, "seq": float(events.size() + 1), "at": at, "data": row})
+				events.append({"v": 1.0, "type": "world.headline", "topic": WORLD_TOPIC, "seq": float(events.size() + 2), "at": at, "data": row})
 	return {"snapshot": snapshot, "events": events}
 
 
@@ -227,7 +227,8 @@ func _fallback(reason: String) -> void:
 
 ## Adapts one stored message to the §7.2 envelope `{ v, type, topic, seq, at, data }`.
 ## Accepts the §7.2 shape as is, and the spike's placeholder `{ type, version, seq, at, payload }` (#1747 fixture),
-## where `version` becomes `v` and `payload` becomes `data`. Returns {} if it is neither.
+## where `version` becomes `v`, `payload` becomes `data`, and `seq` moves up by one: the placeholder numbered the snapshot 0,
+## and Architect's ruling on #1727 (issuecomment-7780007164) makes the snapshot seq 1, with headlines from 2. Returns {} if it is neither.
 static func to_envelope(message: Variant) -> Dictionary:
 	if typeof(message) != TYPE_DICTIONARY or typeof(message.get("type")) != TYPE_STRING:
 		return {}
@@ -241,6 +242,7 @@ static func to_envelope(message: Variant) -> Dictionary:
 	if message.has("version") and message.has("payload"):
 		out["v"] = message.version
 		out["data"] = message.payload
+		out["seq"] = float(message.get("seq", 0)) + 1.0
 		out["topic"] = WORLD_TOPIC
 		out["_placeholder"] = true
 		return out

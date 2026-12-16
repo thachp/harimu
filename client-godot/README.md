@@ -48,23 +48,23 @@ No sign-in, no `/api/city`, no residents. So there are no resident capsules, nam
 Architect's ruling on #1750: the envelope follows harimu-docs#42 §7.2, `{ v, type, topic, seq, at, data }`. Inside the client every message has that shape:
 
 ```json
-{ "v": 1, "type": "world.snapshot", "topic": "world", "seq": 0, "at": 1797439914, "data": { } }
+{ "v": 1, "type": "world.snapshot", "topic": "world", "seq": 1, "at": 1797439914, "data": { } }
 ```
 
 - `v`: protocol major version (§6). There is no per-type schema version: changes inside a type are additive, and a breaking change gets a new `type` name or bumps `v`.
 - `type`: dotted event name.
 - `topic`: the subscription the message belongs to. §7.2 defines the `world` topic ("World clock tick, global changes"), so world data uses `topic: "world"`. `topic` is optional in §7.2 and in #1750.
-- `seq`: per-topic sequence number, starting at 1 after a snapshot. The snapshot itself is `seq` 0.
+- `seq`: sequence number per topic. It starts at 1, and the snapshot is `seq` 1; headlines follow from 2 (Architect ruling on #1727, [issuecomment-7780007164](https://github.com/thachp/harimu/issues/1727#issuecomment-7780007164)). A client recognizes the snapshot by its `type`, not by its seq.
 - `at`: server time, Unix seconds (`simulation.clock.nowSeconds`).
 - `data`: the payload for `type` at version `v`.
 
-**Type names.** §7.2 lists `world.clock` but no type for a world snapshot or for headlines. The client keeps its earlier names, **`world.snapshot`** and **`world.headline`** [flag: not defined in §7.2; SDE4 to confirm or rename].
+**Type names.** **`world.snapshot`** (the full state sent first) and **`world.headline`** (a single news item), both on topic `world`, are approved by Architect's ruling on #1727 ([issuecomment-7780007164](https://github.com/thachp/harimu/issues/1727#issuecomment-7780007164)). Adding types is additive under §7.2, so `v` stays 1.
 - `world.snapshot` `data`: `{ clock: { gameDay, nowSeconds, latestTick, cadenceSeconds, compression }, nations: [{ id, name, shortName, capital, population, populationBand, color, softColor, motto, government }] }`.
 - `world.headline` `data`: one `/api/world` `worldEvents[]` row `{ id, kind, headline, detail, location, occurredAt }`.
 
 **Skip rule** (#1750 `decodeEnvelope`, the skip-unknown rule): a message whose `type` is unknown, or whose `v` is above the supported major (1), is skipped and kept in `skipped` with a reason (`unknown_type`, `newer_major`). A message that is not an envelope is skipped as `malformed`. Unknown extra fields are ignored (§6).
 
-**Fixture.** `/api/world` advanced the simulation on every request when it was captured, so it was fetched **once** and is never polled. The checked-in `fixtures/world-visitor.json` is still in the spike's placeholder shape from #1747, `{ type, version, seq, at, payload }`, so #1747's files stay untouched. `WorldSource.to_envelope()` adapts it on load: `version` becomes `v`, `payload` becomes `data`, and `topic` becomes `world`. A fixture already in the §7.2 shape loads as it is, so this branch rebases cleanly once #1747 merges.
+**Fixture.** `/api/world` advanced the simulation on every request when it was captured, so it was fetched **once** and is never polled. The checked-in `fixtures/world-visitor.json` is still in the spike's placeholder shape from #1747, `{ type, version, seq, at, payload }`, so #1747's files stay untouched. `WorldSource.to_envelope()` adapts it on load: `version` becomes `v`, `payload` becomes `data`, `topic` becomes `world`, and `seq` moves up by one (the placeholder numbered the snapshot 0). A fixture already in the §7.2 shape loads as it is, so this branch rebases cleanly once #1747 merges.
 
 File shape: `{ source: { request, capturedAt, raw, note }, snapshot: <message>, events: [<message>] }`.
 
@@ -103,7 +103,7 @@ Preview does not serve `world-read-pure` yet (SDE4 is doing the server side), so
 
 `tests/stub_http.gd` is a stub transport, so the headless tests make no network request. They cover:
 - the default `world/live=false` makes no requests at all;
-- feature present (as a list or an object): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
+- feature present (`features` as the server's map from #1749, or as a list): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
 - feature missing, no `features`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
 - after the gate: world timeout, missing or wrong world header, 426, 503, bad JSON and wrong shape: fixture;
 - the §7.2 names: fixture adapted on load, §7.2 messages loaded as they are, and the skip reasons.
