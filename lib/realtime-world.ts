@@ -1,12 +1,12 @@
-/** #1727: the first realtime producer. GET /api/realtime uses a Workers WebSocketPair (no Durable Object, no new binding)
- *  behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 137, dense index 136 on dev 67f9ef68). If #1758 merges first, this
- *  re-pins to GRAY 138 at dense index 137. Flag off: worker/entry.ts does not take the path.
+/** #1727: the first realtime producer. GET /api/realtime forwards to the WorldRealtime hibernating Durable Object (binding
+ *  WORLD_REALTIME, lib/world-realtime-do.ts, ARC ruling 7787289264) behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 137, dense
+ *  index 136). Flag off: worker/entry.ts does not take the path.
  *  [ASSUMPTION] topic world is public, like GET /api/world/snapshot: no Clerk session and no Origin check.
  *  [ASSUMPTION] world.snapshot (seq 1, topic world) is the subscribe ack. A frame before it on topic world would take seq 1,
  *  and §7.2 says the snapshot is the first message on that topic. hello, error and pong omit topic.
  *  [ASSUMPTION] world.headline items are the snapshot's current news (world_events, the dashboard's News list), emitted once
  *  per subscribe. A later row is not pushed; the client sees it on the next subscribe. There is no world object to fan out from.
- *  [ASSUMPTION] subprotocol harimu.v1 is echoed when offered and not required. Idle sockets are not closed after staleMs. */
+ *  [ASSUMPTION] subprotocol harimu.v1 is echoed when offered and not required. The Durable Object closes idle sockets. */
 import { flagOn } from './flag-pack.mjs';
 import { presenceHeartbeatMs, presenceStaleMs } from './city-presence.ts';
 import type { GameDatabase } from './database-contract.ts';
@@ -26,23 +26,24 @@ export type RealtimeSocket = {
 };
 type Clock = number | (() => number);
 type Deps = { env: unknown; db?: GameDatabase; getDatabase?: () => Promise<GameDatabase>; now?: Clock };
-type Pair = { 0: RealtimeSocket; 1: RealtimeSocket };
+export type RealtimeCounters = { conn: number; topic: number };
 
 const atOf = (now?: Clock) => typeof now === 'function' ? now() : (now ?? Math.floor(Date.now() / 1000));
-const textOf = (data: unknown) => typeof data === 'string' ? data : '';
 
-export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps) {
-  socket.accept?.();
-  let conn = 0, topicSeq = 0;
+export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters: RealtimeCounters = { conn: 0, topic: 0 }) {
+  const resumed = counters.conn > 0; // the DO keeps counters in the socket attachment; resumed after hibernation: no hello
   const stamp = () => atOf(deps.now);
   const send = (message: ProtocolEnvelope) => socket.send(encodeEnvelope(message));
-  const connSeq = () => ++conn;
+  const connSeq = () => ++counters.conn;
   const fail = (error: string, reason = 'bad_topic') => send(errorEnvelope({ error, reason }, { seq: connSeq(), at: stamp() }));
   // hello has no topic. Its seq is the connection counter, not the per-topic counter the snapshot uses.
-  const helloOptions = { seq: connSeq(), at: stamp() };
-  send(buildEnvelope('hello', {
-    protocol: { min: PROTOCOL_MIN, max: PROTOCOL_MAX }, cityKey: null, topics: [WORLD_TOPIC], heartbeatMs: presenceHeartbeatMs, staleMs: presenceStaleMs,
-  }, helloOptions));
+  if (!resumed) {
+    socket.accept?.();
+    const helloOptions = { seq: connSeq(), at: stamp() };
+    send(buildEnvelope('hello', {
+      protocol: { min: PROTOCOL_MIN, max: PROTOCOL_MAX }, cityKey: null, topics: [WORLD_TOPIC], heartbeatMs: presenceHeartbeatMs, staleMs: presenceStaleMs,
+    }, helloOptions));
+  }
   return {
     async onMessage(raw: string) {
       if (raw === 'ping') { send(buildEnvelope('pong', {}, { seq: connSeq(), at: stamp() })); return; }
@@ -58,9 +59,9 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps) {
         if (topic !== WORLD_TOPIC) { fail('Unknown topic.'); continue; }
         const at = stamp();
         const db = deps.db ?? await deps.getDatabase!();
-        topicSeq = 0; // a subscribe starts the topic at seq 1; the snapshot is that first frame
+        counters.topic = 0; // a subscribe starts the topic at seq 1; the snapshot is that first frame
         const snapshot = await readWorldSnapshot(db, deps.env, at);
-        const next = () => ++topicSeq;
+        const next = () => ++counters.topic;
         send(buildEnvelope('world.snapshot', snapshot, { topic: WORLD_TOPIC, seq: next(), at }));
         for (const item of snapshot.news) send(buildEnvelope('world.headline', item, { topic: WORLD_TOPIC, seq: next(), at }));
       }
@@ -79,16 +80,15 @@ export function upgradeResponse(client: unknown, protocol: string | null): Respo
   }
 }
 
-export function realtimeUpgrade(request: Request, env: unknown, getDatabase: () => Promise<GameDatabase>): Response {
-  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') {
-    return Response.json({ error: 'Expected WebSocket upgrade.', reason: 'upgrade_required' }, { status: 426, headers: { 'Cache-Control': 'private, no-store' } });
-  }
-  const PairCtor = (globalThis as unknown as { WebSocketPair?: new () => Pair }).WebSocketPair;
-  if (!PairCtor) return Response.json({ error: 'WebSocket is unavailable.', reason: 'upgrade_required' }, { status: 426, headers: { 'Cache-Control': 'private, no-store' } });
-  const offered = request.headers.get('Sec-WebSocket-Protocol');
-  const protocol = offered?.split(',').map(part => part.trim()).includes('harimu.v1') ? 'harimu.v1' : null;
-  const pair = new PairCtor();
-  const session = attachRealtimeWorld(pair[1], { env, getDatabase });
-  pair[1].addEventListener?.('message', (event: MessageEvent) => { void session.onMessage(textOf(event.data)); });
-  return upgradeResponse(pair[0], protocol);
+type WorldNamespace = { idFromName(name: string): unknown; get(id: unknown): { fetch(request: Request): Promise<Response> } };
+const refuse = (error: string) => Response.json({ error, reason: 'upgrade_required' }, { status: 426, headers: { 'Cache-Control': 'private, no-store' } });
+export const offeredProtocol = (request: Request) =>
+  request.headers.get('Sec-WebSocket-Protocol')?.split(',').map(part => part.trim()).includes('harimu.v1') ? 'harimu.v1' : null;
+
+/** Flag on: a non-upgrade is 426 before the Durable Object is touched. An upgrade goes to the one WorldRealtime instance. */
+export function realtimeUpgrade(request: Request, env: unknown): Response | Promise<Response> {
+  if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return refuse('Expected WebSocket upgrade.');
+  const ns = (env as { WORLD_REALTIME?: WorldNamespace } | null)?.WORLD_REALTIME;
+  if (!ns) return refuse('WebSocket is unavailable.');
+  return ns.get(ns.idFromName(WORLD_TOPIC)).fetch(request);
 }

@@ -1,7 +1,7 @@
 /** #1727: GET /api/realtime world topic producer behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 137, dense index 136 on dev
  *  67f9ef68). If #1758 merges first, this re-pins to GRAY 138 at index 137. Flag on: hello has no topic;
  *  subscribe to world yields seq 1 world.snapshot (the #1740 readWorldSnapshot shape, topic world) then world.headline
- *  with increasing seq; a bad or missing topic is an error with no topic; ping is a pong with no topic. Flag off: the
+ *  with increasing seq; a bad or missing topic is an error with no topic; ping is a pong with no topic. Flag on: forwarded to the DO. Flag off: the
  *  route is the same 404 a missing path gets today, and the database is not opened. SQLite and PGlite. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
@@ -20,22 +20,6 @@ const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'
 const strip = text => JSON.parse(text.replace(/^\s*\/\/.*$/gm, ''));
 const writePattern = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i;
 const on = { [FLAG]: 'true' };
-
-class Sock extends EventTarget {
-  constructor() { super(); this.sent = []; }
-  accept() {}
-  send(data) { this.sent.push(String(data)); }
-}
-function usePair() {
-  const prev = globalThis.WebSocketPair;
-  globalThis.WebSocketPair = class { constructor() {
-    const client = new Sock(), server = new Sock();
-    server.send = data => { client.sent.push(String(data)); };
-    client.send = data => { server.dispatchEvent(new MessageEvent('message', { data: String(data) })); };
-    this[0] = client; this[1] = server;
-  }; };
-  return () => { if (prev === undefined) delete globalThis.WebSocketPair; else globalThis.WebSocketPair = prev; };
-}
 
 /** Loads worker/entry.ts with the real realtime, protocol and flag-pack modules. The snapshot import is stubbed here:
  *  hello and pong do not read. The database cases use localRuntime's compiled module. */
@@ -69,7 +53,7 @@ async function loadWorker() {
     '../lib/better-auth': `export const isBetterAuthPath = p => p === '/api/auth' || p.startsWith('/api/auth/'); export function createAuth() { return null; }`,
     '../lib/account-suspension': `export async function accountSuspensionGate() { return null; }`,
   };
-  let source = read('worker/entry.ts').replace(/export \{ CityPresence \} from '\.\/city-presence';\n/, '');
+  let source = read('worker/entry.ts').replace(/export \{ (CityPresence|WorldRealtime) \} from '\.\/[a-z-]+';.*\n/g, '');
   source = source.replace(/from (['"])([^'"]+)\1/g, (_m, _q, spec) => {
     if (spec === '../lib/protocol-header.ts') return `from ${JSON.stringify(protocolUrl)}`;
     if (spec === '../lib/http-error-envelope.ts') return `from ${JSON.stringify(httpUrl)}`;
@@ -111,7 +95,8 @@ test('flags: GRAY 137 at dense index 136, preview true, production false, not it
   assert.equal(flagOn({ HARIMU_GRAY_PACK_2: prod.vars.HARIMU_GRAY_PACK_2 }, FLAG), false);
   assert.equal(flagOn({ HARIMU_GRAY_PACK_2: preview.vars.HARIMU_GRAY_PACK_2, [FLAG]: 'false' }, FLAG), false, 'a direct string wins');
   assert.match(read('tests/helpers/local-runtime.mjs'), /'lib\/realtime-world\.ts'/);
-  assert.doesNotMatch(read('lib/realtime-world.ts'), /DurableObject|migrations/);
+  assert.match(read('worker/entry.ts'), /export \{ WorldRealtime \} from '\.\/world-realtime';/); // #1727 DO (tests/world-realtime-do-1727.test.mjs)
+  for (const cfg of [preview, prod]) assert.deepEqual([cfg.durable_objects.bindings.at(-1), cfg.migrations.at(-1)], [{ name: 'WORLD_REALTIME', class_name: 'WorldRealtime' }, { tag: 'v2-world-realtime', new_sqlite_classes: ['WorldRealtime'] }]);
   assert.doesNotMatch(read('worker/entry.ts'), /protocol-envelope/);
 });
 
@@ -119,7 +104,8 @@ test('flag off: /api/realtime stays byte-identical', async () => {
   const w = await loadWorker();
   const missing = await w.fetch('/api/nope');
   assert.equal(missing.status, 404);
-  for (const env of [{}, { [FLAG]: 'false' }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'false' }) }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true' }), [FLAG]: 'false' }]) {
+  const trap = { idFromName() { throw new Error('flag off touched WORLD_REALTIME'); }, get() { throw new Error('flag off touched WORLD_REALTIME'); } };
+  for (const env of [{}, { [FLAG]: 'false', WORLD_REALTIME: trap }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'false' }), WORLD_REALTIME: trap }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true' }), [FLAG]: 'false', WORLD_REALTIME: trap }]) {
     for (const headers of [{}, { Upgrade: 'websocket' }, { 'Harimu-Protocol': '2' }]) {
       assert.deepEqual(await w.fetch('/api/realtime', { env, headers }), missing, `${JSON.stringify(env)} ${JSON.stringify(headers)}`);
     }
@@ -130,37 +116,16 @@ test('flag off: /api/realtime stays byte-identical', async () => {
   assert.deepEqual(world, missing, 'another route is unchanged when the flag is on');
 });
 
-test('hello has no topic; ping gives pong with no topic; a non-upgrade is 426', async () => {
-  const restore = usePair();
-  try {
-    const w = await loadWorker();
-    const denied = await w.fetch('/api/realtime', { env: on });
-    assert.equal(denied.status, 426);
-    assert.deepEqual(JSON.parse(denied.text), { error: 'Expected WebSocket upgrade.', reason: 'upgrade_required' });
-    assert.equal(denied.headers.find(([k]) => k.toLowerCase() === 'cache-control')?.[1], 'private, no-store');
-    assert.equal(w.opens, 0);
-    const up = await w.fetch('/api/realtime', { env: on, headers: { Upgrade: 'websocket', 'Sec-WebSocket-Protocol': 'harimu.v1, other' } });
-    assert.equal(up.status, 101, up.text);
-    assert.equal(up.headers.find(([k]) => k.toLowerCase() === 'sec-websocket-protocol')?.[1], 'harimu.v1');
-    assert.equal(w.calls.includes('/api/realtime'), false, 'flag on does not reach vinext');
-    const hello = JSON.parse(up.socket.sent[0]);
-    assert.equal(hello.type, 'hello');
-    assert.equal(hello.v, 1);
-    assert.equal(hello.seq, 1);
-    assert.equal('topic' in hello, false);
-    assert.equal(up.socket.sent[0].includes('"topic"'), false);
-    assert.equal(w.opens, 0, 'hello does not read');
-    up.socket.send('ping');
-    const pong = JSON.parse(up.socket.sent[1]);
-    assert.equal(pong.type, 'pong');
-    assert.equal(pong.seq, 2);
-    assert.equal('topic' in pong, false);
-    assert.equal(up.socket.sent[1].includes('"topic"'), false);
-    assert.equal(w.opens, 0, 'pong does not read');
-    const packed = await w.fetch('/api/realtime', { env: { HARIMU_GRAY_PACK_2: JSON.stringify(on) }, headers: { Upgrade: 'WebSocket' } });
-    assert.equal(packed.status, 101, 'the flag works packed, and Upgrade is case-insensitive');
-    assert.equal('topic' in JSON.parse(packed.socket.sent[0]), false);
-  } finally { restore(); }
+test('flag on: a non-upgrade is 426 without the DO; an upgrade is forwarded to WORLD_REALTIME idFromName(world)', async () => {
+  const w = await loadWorker(), seen = [];
+  const env = { HARIMU_GRAY_PACK_2: JSON.stringify(on), WORLD_REALTIME: { idFromName: name => { seen.push(name); return name; }, get: id => ({ fetch: async () => new Response(id, { status: 299 }) }) } };
+  const denied = await w.fetch('/api/realtime', { env });
+  assert.deepEqual([denied.status, JSON.parse(denied.text), seen], [426, { error: 'Expected WebSocket upgrade.', reason: 'upgrade_required' }, []]);
+  assert.equal(denied.headers.find(([k]) => k.toLowerCase() === 'cache-control')?.[1], 'private, no-store');
+  const up = await w.fetch('/api/realtime', { env, headers: { Upgrade: 'WebSocket' } });
+  assert.deepEqual([up.status, up.text, seen], [299, 'world', ['world']], 'packed flag, case-insensitive Upgrade');
+  assert.equal((await w.fetch('/api/realtime', { env: on, headers: { Upgrade: 'websocket' } })).status, 426, 'no binding');
+  assert.deepEqual([w.calls.includes('/api/realtime'), w.opens], [false, 0], 'flag on skips vinext and the database');
 });
 
 for (const backend of ['sqlite', 'postgres']) test(`${backend}: subscribe to world is seq 1 world.snapshot then world.headline; a bad or missing topic is an error with no topic`, async t => {
@@ -244,8 +209,8 @@ test('mutants: removing the flag gate, or emitting topic on hello, is caught', (
   const tree = mutantTree();
   try {
     const restoreGate = tree.mutate('worker/entry.ts',
-      'if (url.pathname === REALTIME_PATH && realtimeWorldEnabled(env)) return realtimeUpgrade(request, env, getDatabase);',
-      'if (url.pathname === REALTIME_PATH) return realtimeUpgrade(request, env, getDatabase);');
+      'if (url.pathname === REALTIME_PATH && realtimeWorldEnabled(env)) return realtimeUpgrade(request, env);',
+      'if (url.pathname === REALTIME_PATH) return realtimeUpgrade(request, env);');
     try {
       const gate = tree.run(['tests/realtime-world-1727.test.mjs'], 'flag off: /api/realtime stays byte-identical');
       assert.notEqual(gate.status, 0, `flag-gate mutant survived:\n${gate.stdout}\n${gate.stderr}`);
@@ -254,7 +219,7 @@ test('mutants: removing the flag gate, or emitting topic on hello, is caught', (
       'const helloOptions = { seq: connSeq(), at: stamp() };',
       'const helloOptions = { topic: WORLD_TOPIC, seq: connSeq(), at: stamp() };');
     try {
-      const hello = tree.run(['tests/realtime-world-1727.test.mjs'], 'hello has no topic');
+      const hello = tree.run(['tests/realtime-world-1727.test.mjs'], 'subscribe to world is seq 1');
       assert.notEqual(hello.status, 0, `hello-topic mutant survived:\n${hello.stdout}\n${hello.stderr}`);
     } finally { restoreHello(); }
   } finally { tree.close(); }

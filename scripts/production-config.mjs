@@ -58,7 +58,7 @@ export const readPreviewHyperdriveId = () => JSON.parse(readFileSync('wrangler.j
 const allowedKeys = ['$schema', 'name', 'account_id', 'main', 'compatibility_date', 'compatibility_flags', 'placement', 'triggers', 'hyperdrive', 'ai', 'workers_dev', 'preview_urls', 'vars', 'durable_objects', 'migrations', 'assets', 'routes', 'route',
   'configPath', 'userConfigPath', 'topLevelName', 'definedEnvironments', 'jsx_factory', 'jsx_fragment', 'rules', 'dev', 'no_bundle', 'python_modules'];
 const isEmptyDeep = value => Array.isArray(value) ? value.every(isEmptyDeep) : value !== null && typeof value === 'object' && Object.values(value).every(isEmptyDeep);
-const pinned = { placement: { region: 'gcp:us-central1' }, ai: { binding: 'AI' }, compatibility_flags: ['nodejs_compat'], durable_objects: { bindings: [{ name: 'CITY_PRESENCE', class_name: 'CityPresence' }] }, migrations: [{ tag: 'v1-city-presence', new_sqlite_classes: ['CityPresence'] }] };
+const pinned = { placement: { region: 'gcp:us-central1' }, ai: { binding: 'AI' }, compatibility_flags: ['nodejs_compat'], durable_objects: { bindings: [{ name: 'CITY_PRESENCE', class_name: 'CityPresence' }, { name: 'WORLD_REALTIME', class_name: 'WorldRealtime' }] }, migrations: [{ tag: 'v1-city-presence', new_sqlite_classes: ['CityPresence'] }, { tag: 'v2-world-realtime', new_sqlite_classes: ['WorldRealtime'] }] }; // #1727 WorldRealtime (ARC 7787289264)
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 export function productionKeyProblems(config) {
   const problems = [];
