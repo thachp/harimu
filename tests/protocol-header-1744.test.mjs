@@ -37,7 +37,10 @@ async function loadWorker(r, routes) {
       const route = g.routes[new URL(request.url).pathname]; if (route) return route(request);
       return Response.json({ error: 'Not found.', reason: 'not_found', path: new URL(request.url).pathname }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } }); } };`,
     'cloudflare:workers': `export const env = new Proxy({}, { get: (_, key) => globalThis.__protocol1744.env?.[key], has: (_, key) => key in (globalThis.__protocol1744.env ?? {}) });`,
-    '../lib/city-presence': `export const presenceSocketPath = '/api/presence/ws'; export async function presenceUpgrade() { globalThis.__protocol1744.calls.push(['presence']); return new Response('Upgrade Required', { status: 426 }); }`,
+    '../lib/city-presence': `export const presenceSocketPath = '/api/presence/ws'; export async function presenceUpgrade() { const g = globalThis.__protocol1744; g.calls.push(['presence']);
+      // #1748: Node cannot build a 101 Response, so a successful upgrade is a stand-in with status 101 that records any header write.
+      if (g.upgrade101) { const headers = new Headers({ 'Sec-WebSocket-Accept': 'stub' }); const upgrade = { status: 101, headers, body: null, webSocket: {}, writes: [] }; const set = headers.set.bind(headers); headers.set = (k, v) => { upgrade.writes.push(k); return set(k, v); }; g.lastUpgrade = upgrade; return upgrade; }
+      return new Response('Upgrade Required', { status: 426 }); }`,
     '../lib/better-auth': `export const isBetterAuthPath = p => p === '/api/auth' || p.startsWith('/api/auth/'); export function createAuth() { globalThis.__protocol1744.calls.push(['better-auth']); return null; }`,
     '../lib/account-suspension': `export async function accountSuspensionGate(request) { globalThis.__protocol1744.calls.push(['suspension', request.method]); return globalThis.__protocol1744.suspend && request.method === 'POST' ? Response.json({ error: 'Account suspended.', reason: 'account_suspended' }, { status: 403 }) : null; }`,
   };
@@ -60,6 +63,7 @@ async function loadWorker(r, routes) {
       globalThis.__protocol1744.env = env; globalThis.__protocol1744.suspend = suspend; calls.length = 0;
       const request = new Request(`https://fixture.invalid${path}`, { method, headers, ...(body === undefined ? {} : { body }) });
       const response = await worker.fetch(request, {}, { waitUntil() {} });
+      if (response.status === 101) return { response, status: 101, headers: [...response.headers.entries()].sort(), text: '', protocol: response.headers.get('Harimu-Protocol'), calls: [...calls] };
       return { response, status: response.status, headers: [...response.headers.entries()].sort(), text: await response.clone().text(), protocol: response.headers.get('Harimu-Protocol'), calls: [...calls] };
     },
   };
@@ -154,5 +158,74 @@ test('flag on: GET /api/version gains protocol and features from env only, with 
     const mod = await r.importModule('lib/protocol-header.ts');
     assert.deepEqual(Object.values(mod.PROTOCOL_FEATURES).sort(), ['HARIMU_FAITH_FESTIVAL_HUD_ENABLED', 'HARIMU_MAP_OVERLAYS_ENABLED', 'HARIMU_MVP_JOB_TYPES_ENABLED', 'HARIMU_REALTIME_PRESENCE', 'HARIMU_WORLD_AGES_ENABLED', 'HARIMU_WORLD_ATLAS_READS_ENABLED', 'HARIMU_WORLD_SNAPSHOT_ENABLED']);
     assert.deepEqual([...read('lib/protocol-header.ts').matchAll(/^import .* from '([^']+)'/gm)].map(m => m[1]), ['./flag-pack.mjs'], 'only the flag pack is imported: no DB, no advanceWorld');
+  } finally { await r.close(); }
+});
+
+test('#1748 flag on: only the exact digit string 1 is supported; 01, +1 and 1.0 get 426', async () => {
+  const r = await localRuntime();
+  try {
+    const w = await loadWorker(r, {});
+    const on = { [FLAG]: 'true' };
+    for (const path of ['/api/world', '/api/version', '/api/presence/ws']) {
+      const plain = await w.fetch(path, { env: on });
+      const ok = await w.fetch(path, { env: on, headers: { 'Harimu-Protocol': ' 1 ' } });
+      assert.deepEqual(await snapshot(ok), await snapshot(plain), `${path}: "1" (Headers trims) is supported`);
+      if (path === '/api/presence/ws') assert.deepEqual(plain.calls, [['presence']], 'supported version reaches presence');
+      for (const asked of ['01', '001', '+1', '1.0', '1, 1']) {
+        const bad = await w.fetch(path, { env: on, headers: { 'Harimu-Protocol': asked } });
+        assert.equal(bad.status, 426, `${path} ${JSON.stringify(asked)}`);
+        assert.deepEqual(JSON.parse(bad.text), refusal);
+        assert.deepEqual(bad.calls, [], 'refused before routing');
+      }
+    }
+    for (const env of [{}, { [FLAG]: 'false' }]) {
+      const plain = await snapshot(await w.fetch('/api/world', { env }));
+      assert.deepEqual(await snapshot(await w.fetch('/api/world', { env, headers: { 'Harimu-Protocol': '01' } })), plain, 'flag off: "01" is ignored');
+    }
+  } finally { await r.close(); }
+});
+
+test('#1748 flag on: HEAD /api/version has the same headers as GET, including Harimu-Protocol: 1, no body, and capabilities stay GET-only', async () => {
+  const r = await localRuntime();
+  try {
+    const versionRouteModule = version;
+    // vinext answers HEAD like GET without a body.
+    const w = await loadWorker(r, { '/api/version': request => { const res = versionRouteModule.GET(); return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res; } });
+    const on = { [FLAG]: 'true', HARIMU_WORLD_SNAPSHOT_ENABLED: 'true' };
+    const get = await w.fetch('/api/version', { env: on });
+    const head = await w.fetch('/api/version', { method: 'HEAD', env: on });
+    assert.equal(head.status, 200);
+    assert.equal(head.protocol, '1');
+    assert.deepEqual(head.headers, get.headers, 'HEAD headers equal GET headers');
+    assert.equal(head.text, '', 'HEAD has no body');
+    assert.deepEqual(Object.keys(JSON.parse(get.text)), ['sha', 'builtAt', 'protocol', 'features']);
+    const badHead = await w.fetch('/api/version', { method: 'HEAD', env: on, headers: { 'Harimu-Protocol': '01' } });
+    assert.equal(badHead.status, 426, 'HEAD with an unsupported version is refused like GET');
+    for (const env of [{}, { [FLAG]: 'false' }]) {
+      const offHead = await w.fetch('/api/version', { method: 'HEAD', env });
+      assert.equal(offHead.protocol, null);
+      assert.equal(offHead.text, '');
+    }
+  } finally { await r.close(); }
+});
+
+test('#1748 flag on: a 101 WebSocket upgrade passes through untouched', async () => {
+  const r = await localRuntime();
+  try {
+    const w = await loadWorker(r, {});
+    for (const env of [{ [FLAG]: 'true' }, {}, { [FLAG]: 'false' }]) {
+      globalThis.__protocol1744.upgrade101 = true;
+      try {
+        const up = await w.fetch('/api/presence/ws', { env, headers: { Upgrade: 'websocket' } });
+        const upgrade = globalThis.__protocol1744.lastUpgrade;
+        assert.equal(up.response, upgrade, 'the same 101 object is returned');
+        assert.equal(up.status, 101);
+        assert.deepEqual(upgrade.writes, [], 'no header written on the 101');
+        assert.equal(upgrade.headers.get('Harimu-Protocol'), null);
+        assert.deepEqual([...upgrade.headers.entries()], [['sec-websocket-accept', 'stub']]);
+      } finally { globalThis.__protocol1744.upgrade101 = false; }
+    }
+    const refused = await w.fetch('/api/presence/ws', { env: { [FLAG]: 'true' }, headers: { 'Harimu-Protocol': '2', Upgrade: 'websocket' } });
+    assert.equal(refused.status, 426); assert.deepEqual(JSON.parse(refused.text), refusal);
   } finally { await r.close(); }
 });
