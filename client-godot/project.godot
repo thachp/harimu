@@ -18,6 +18,9 @@ window/stretch/aspect="expand"
 accessibility/text_scale=100
 graphics/quality="high"
 walk/nation="aurelle"
+world/base_url="https://preview.harimu.com"
+world/timeout_seconds=8.0
+world/live=false
 
 [input]
 
