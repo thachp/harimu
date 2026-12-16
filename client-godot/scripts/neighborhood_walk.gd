@@ -75,6 +75,13 @@ func _ready() -> void:
 	last_usec = Time.get_ticks_usec()
 
 
+## QA3 nit: the test-only --test-residents injection works only in debug builds, and --test-residents=false turns it off.
+static func test_residents_enabled(opts: Dictionary, debug := OS.is_debug_build()) -> bool:
+	if not debug or not opts.has("test-residents"):
+		return false
+	return str(opts["test-residents"]).strip_edges().to_lower() not in ["false", "0", "off", "no"]
+
+
 func _args() -> Dictionary:
 	var out := {}
 	for arg in OS.get_cmdline_user_args():
@@ -132,7 +139,8 @@ func _build_world() -> void:
 	_add(ground, Vector3.ZERO, palette.stone)
 	# The web uses houseSlots(Math.max(people.length, 4)); with at most 3 residents this stays 4.
 	# Test-only injection for screenshots: --test-residents shows the AI sample as if the server had returned it.
-	if server_residents == null and opts.has("test-residents"):
+	# Debug builds only, and --test-residents=false turns it off.
+	if server_residents == null and test_residents_enabled(opts):
 		server_residents = Residents.sample_for(nation_id)
 	residents = Residents.clean(server_residents) if typeof(server_residents) == TYPE_ARRAY else []
 	plots = WalkLogic.house_slots(maxi(residents.size(), 4)).map(func(h): return WalkLogic.house_plot(h, kit))

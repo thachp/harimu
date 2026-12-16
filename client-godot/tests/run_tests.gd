@@ -29,7 +29,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 491
+const EXPECTED_CHECKS := 499
 
 
 var passed := 0
@@ -39,6 +39,7 @@ var tol := 1e-6
 
 # The scene tests need the root window in the tree, which happens after _init, so they run on the first frame.
 var started := false
+var error_counter: Logger = null
 
 
 func _init() -> void:
@@ -46,6 +47,9 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> bool:
+	if error_counter == null:
+		error_counter = load("res://tests/error_counter.gd").new()
+		OS.add_logger(error_counter)
 	if started:
 		return false
 	started = true
@@ -73,8 +77,16 @@ func _run() -> void:
 	test_resident_scene()
 	test_tag_vectors(v)
 	test_tag_scene()
+	test_test_residents_flag()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
+	var script_errors: int = error_counter.script_errors if error_counter else 0
+	if script_errors > 0:
+		for m in error_counter.messages:
+			printerr("run_tests: SCRIPT ERROR ", m)
+		printerr("run_tests: %d SCRIPT ERROR line(s) during the run, failing" % script_errors)
+		quit(1)
+		return
 	if ran != EXPECTED_CHECKS:
 		printerr("run_tests: %d of %d checks ran; %d skipped, failing" % [ran, EXPECTED_CHECKS, EXPECTED_CHECKS - ran])
 		quit(3)
@@ -358,7 +370,7 @@ func test_live() -> void:
 	check(not WS.has_pure_read({"world-read-pure": "true"}) and not WS.has_pure_read({"world-read-pure": 1}) and not WS.has_pure_read({"world-read-pure": 1.0}), "has_pure_read: truthy non-boolean values do not count")
 	check(not WS.has_pure_read("world-read-pure") and not WS.has_pure_read(1) and not WS.has_pure_read(null), "has_pure_read: features as a string, a number or null do not count")
 	# HTTP header names are case-insensitive; preview sends `harimu-protocol: 1`.
-	var lower_version: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), VERSION_OK), world_ok)
+	var lower_version: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), raw))
 	check(lower_version.origin == "live" and lower_version.world_requests == 1, "lowercase harimu-protocol header on /api/version and /api/world: live read")
 	var mixed_world: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["HARIMU-PROTOCOL: 1"]), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["harimu-protocol: 1"]), raw))
 	check(mixed_world.origin == "live", "uppercase version header and lowercase world header: live read")
@@ -586,3 +598,12 @@ func test_tag_scene() -> void:
 		check(vs_body >= 3.0, "%s: a rim band vs body %.2f:1 >= 3:1" % [id, vs_body])
 	check(contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR) >= 3.0, "light outer rim vs dark inner rim %.2f:1 >= 3:1" % contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR))
 	check(contrast.call(NW.HINT_FG, NW.RIM_COLOR) >= 4.5, "tag outline against plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.RIM_COLOR))
+
+
+func test_test_residents_flag() -> void:
+	check(NW.test_residents_enabled({}, true) == false, "--test-residents absent: no injection")
+	check(NW.test_residents_enabled({"test-residents": "true"}, true) == true, "--test-residents in a debug build: injection")
+	for off in ["false", "0", "off", "FALSE"]:
+		check(NW.test_residents_enabled({"test-residents": off}, true) == false, "--test-residents=%s turns it off" % off)
+	check(NW.test_residents_enabled({"test-residents": "true"}, false) == false, "--test-residents does nothing outside debug builds")
+	check(OS.is_debug_build(), "the test runner is a debug build, so --test-residents works for screenshots")
