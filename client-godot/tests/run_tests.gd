@@ -1,5 +1,6 @@
 ## #1729. Headless tests, no addon:
-##   godot --headless --path client-godot --script res://tests/run_tests.gd
+##   godot --headless --path client-godot --import   (first, on a fresh checkout)
+##   godot --headless --path client-godot -s tests/run_tests.gd
 ## Compares the GDScript port with vectors generated from the TypeScript (tools/gen-vectors.mjs).
 extends SceneTree
 
@@ -10,12 +11,31 @@ const NW := preload("res://scripts/neighborhood_walk.gd")
 const StubHttp := preload("res://tests/stub_http.gd")
 const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
 
+
+# Checked again at runtime so a script that failed to compile is reported and
+# fails the run. Refs #1729, QA3 review of #1747.
+const SCRIPT_PATHS := {
+	"WL": "res://scripts/walk_logic.gd",
+	"WS": "res://scripts/world_source.gd",
+	"PD": "res://scripts/place_data.gd",
+	"NW": "res://scripts/neighborhood_walk.gd",
+}
+const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData"]
+# Every check this suite runs. A runtime error inside a test skips the rest of
+# that test without counting a failure, so the total must match exactly.
+const EXPECTED_CHECKS := 172
+
+
 var passed := 0
 var failed := 0
 var tol := 1e-6
 
 
 func _init() -> void:
+	if not scripts_load():
+		printerr("run_tests: a script failed to load or a class is missing; run --headless --import first on a fresh checkout")
+		quit(2)
+		return
 	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/vectors.json"))
 	tol = v.tolerance
 	test_house_plots(v.nations)
@@ -26,8 +46,45 @@ func _init() -> void:
 	test_hint()
 	test_hud()
 	await test_live()
+	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
+	if ran != EXPECTED_CHECKS:
+		printerr("run_tests: %d of %d checks ran; %d skipped, failing" % [ran, EXPECTED_CHECKS, EXPECTED_CHECKS - ran])
+		quit(3)
+		return
 	quit(1 if failed else 0)
+
+
+# True only if every script loads, compiles (can_instantiate) and each global
+# class_name is registered. Without .godot/ from --import the class names are
+# unknown and world_source.gd / neighborhood_walk.gd fail to compile.
+func scripts_load() -> bool:
+	var ok := true
+	for key in SCRIPT_PATHS:
+		var path: String = SCRIPT_PATHS[key]
+		var script: Variant = load(path) if ResourceLoader.exists(path) else null
+		if script == null or not (script is GDScript):
+			printerr("LOAD FAIL ", path, " (null)")
+			ok = false
+			continue
+		if not script.can_instantiate():
+			printerr("LOAD FAIL ", path, " (does not compile)")
+			ok = false
+			continue
+	var known := {}
+	for entry in ProjectSettings.get_global_class_list():
+		known[entry["class"]] = true
+	for c in GLOBAL_CLASSES:
+		if not known.has(c):
+			printerr("MISSING CLASS ", c)
+			ok = false
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW}
+	for key in preloaded:
+		var ps: Variant = preloaded[key]
+		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
+			printerr("LOAD FAIL preload ", SCRIPT_PATHS[key])
+			ok = false
+	return ok
 
 
 func check(ok: bool, label: String) -> void:

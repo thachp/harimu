@@ -6,10 +6,12 @@ Refs #1729, #1727. A findings spike, not a shipped client. Godot **4.7.2 stable*
 
 ```sh
 G=/workspace/tools/godot   # not on PATH on the team box
-$G --headless --path client-godot --import                        # once, builds .godot/ (class names)
-$G --headless --path client-godot --script res://tests/run_tests.gd
+timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless --import   # once, builds .godot/ (class names)
+timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s tests/run_tests.gd
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
+
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 172 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 

@@ -212,6 +212,10 @@ const previewOnFlags = [
   'HARIMU_KORUND_BRIEF_RATIONS_ENABLED', // #1713 packed in HARIMU_GRAY_PACK_2 (GRAY 129, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_WORLD_SNAPSHOT_ENABLED', // #1728 packed in HARIMU_GRAY_PACK_2 (GRAY 131, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_SCHEDULED_WORLD_TICK_ENABLED', // #1733 packed in HARIMU_GRAY_PACK_2 (GRAY 132, dense index 131, appended at the tip). indexOf only; pack length is not pinned.
+  'HARIMU_PROTOCOL_HEADER_ENABLED', // #1744 packed in HARIMU_GRAY_PACK_2 (GRAY 133, dense index 132, appended at the tip). indexOf only; pack length is not pinned.
+  'HARIMU_PROTOCOL_ENVELOPE_ENABLED', // #1727 build (a) packed in HARIMU_GRAY_PACK_2 (GRAY 134, dense index 133, appended at the tip). indexOf only; pack length is not pinned.
+  'HARIMU_CITY_ID_SUMMARY_ENABLED', // #1727 item (b) packed in HARIMU_GRAY_PACK_2 (GRAY 135, dense index 134, appended at the tip). indexOf only; pack length is not pinned.
+  'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED', // #1727 §8.1 packed in HARIMU_GRAY_PACK_2 (GRAY 136, dense index 135). Re-pins to GRAY 137 (index 136) if #1683 merges first. indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED', // #1687 packed in HARIMU_GRAY_PACK_2 (GRAY 126, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED', // #1703 packed in HARIMU_GRAY_PACK_2 (GRAY 127, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED', // #1700 packed in HARIMU_GRAY_PACK_2 (GRAY 128, appended at the tip). indexOf only; pack length is not pinned.
