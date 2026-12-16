@@ -182,3 +182,42 @@ The scene uses only `load_live(host)`, `snapshot()`, `nation(id)`, `events()`, `
 - three.js divides light by PI and Godot does not, so both web intensities are divided by PI here.
 - `Vector2`/`Vector3` are 32-bit floats in standard Godot builds; the walk maths uses `float` (64-bit) and `PackedFloat64Array` to match the TypeScript to 1e-6.
 - Screen-reader output for Godot UI is limited; the hint and the place panel are real text with a theme font size, not textures.
+
+## Export and build size
+
+#1729 asks for a Godot **web export** and, if a Linux export template is available, a **Linux export**, reporting compressed and uncompressed size and comparing with the web client's walk chunk. `export_presets.cfg` has two release presets, both on the Compatibility renderer the project uses:
+
+- **Linux**: x86_64, `.pck` beside the binary.
+- **Web**: no threads, so it does not need cross-origin isolation headers.
+
+Both presets exclude `tests/*`, `tools/*`, `fixtures/residents-ai-sample.json` (test input only) and `fixtures/raw/*` (the raw preview capture, read only by the tests). They keep `fixtures/world-visitor.json`, which the client reads in offline mode, and `data/*.json`.
+
+```sh
+# Templates: Godot 4.7.2 export templates in ~/.local/share/godot/export_templates/4.7.2.stable/
+# (web_*.zip were already there; linux_release.x86_64 came from the official export_templates.tpz, kept outside the repo).
+godot --headless --path client-godot --import
+godot --headless --path client-godot --export-release Linux /tmp/harimu-export/linux/harimu-walk.x86_64
+godot --headless --path client-godot --export-release Web /tmp/harimu-export/web/index.html
+# or only the pack:
+godot --headless --path client-godot --export-pack Linux /tmp/harimu-walk.pck
+node client-godot/tools/check-export-pack.mjs /tmp/harimu-walk.pck
+node --test client-godot/tools/check-export-pack.test.mjs
+```
+
+`tools/check-export-pack.mjs` lists the files in an exported `.pck` and fails if an excluded file is in it or if the world fixture, the data tables, the walk scene or a script is missing. Export output goes outside the repo and is never committed.
+
+Measured Dec 16, 2026, Godot 4.7.2 release exports. Compressed means gzip -9 of each file, and a zip -9 of the whole export folder.
+
+| Export | File | Uncompressed | gzip -9 |
+|---|---|---|---|
+| Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,308,791 B |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 58,284 B | 42,996 B |
+| Linux x86_64 | folder total / zip of folder | 73,577,700 B | 28,351,991 B (zip) |
+| Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,054,758 B |
+| Web | `index.pck` (game data) | 58,284 B | 42,996 B |
+| Web | `index.js` | 279,815 B | 68,471 B |
+| Web | folder total (9 files) / zip of folder | 39,907,664 B | 10,209,618 B (zip) |
+
+The game data is small (58 KB). Almost all of the size is the engine.
+
+**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 42,996 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
