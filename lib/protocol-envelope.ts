@@ -40,7 +40,6 @@ const isSeq = (value: unknown) => typeof value === 'number' && Number.isSafeInte
 const isHttpStatus = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 100 && value <= 599;
 /** QA1 nit 1 on #1752: world.snapshot and world.headline are messages on topic `world` (§7.2 type row, ARC ruling on #1727). */
 export const WORLD_TOPIC_TYPES: readonly string[] = Object.freeze(['world.snapshot', 'world.headline']);
-const ERROR_DATA_KEYS: readonly string[] = ['error', 'reason', 'status'];
 const isMajor = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 const isType = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(value);
 /** `world`, `player:me`, `city:<id>`, `region:<id>`, `nation:<id>` (A5), plus `chat:city` from the client subscribe example. */
@@ -74,15 +73,13 @@ export function envelopeProblem(value: unknown): string | null {
   return null;
 }
 
-/** null when an `error` message's data is { error: string, reason?: string, status?: integer 100–599 } with no other keys, otherwise why not
+/** null when an `error` message's data is { error: string, reason?: string, status?: integer 100–599 }, otherwise why not. Extra keys are ignored (Section 6: clients ignore unknown fields)
  *  (QA1 nit 2 on #1752). */
 export function errorDataProblem(data: unknown): string | null {
   if (!isRecord(data)) return 'error data must be an object';
   if (typeof data.error !== 'string') return 'error data.error must be a string';
   if (data.reason !== undefined && typeof data.reason !== 'string') return 'error data.reason must be a string';
   if (data.status !== undefined && !isHttpStatus(data.status)) return 'error data.status must be an HTTP status (integer 100 to 599)';
-  const extra = Object.keys(data).find(key => !ERROR_DATA_KEYS.includes(key));
-  if (extra !== undefined) return `error data has an unknown key: ${extra}`;
   return null;
 }
 
