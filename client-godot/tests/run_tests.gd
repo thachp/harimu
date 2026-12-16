@@ -29,7 +29,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 499
+const EXPECTED_CHECKS := 502
 
 
 var passed := 0
@@ -78,6 +78,7 @@ func _run() -> void:
 	test_tag_vectors(v)
 	test_tag_scene()
 	test_test_residents_flag()
+	test_default_nation()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	var script_errors: int = error_counter.script_errors if error_counter else 0
@@ -607,3 +608,28 @@ func test_test_residents_flag() -> void:
 		check(NW.test_residents_enabled({"test-residents": off}, true) == false, "--test-residents=%s turns it off" % off)
 	check(NW.test_residents_enabled({"test-residents": "true"}, false) == false, "--test-residents does nothing outside debug builds")
 	check(OS.is_debug_build(), "the test runner is a debug build, so --test-residents works for screenshots")
+
+
+func _scene_unset() -> Node3D:
+	var scene: Node3D = load("res://scenes/neighborhood_walk.tscn").instantiate()
+	if tag_viewport == null:
+		tag_viewport = SubViewport.new()
+		tag_viewport.size = Vector2i(1280, 800)
+		root.add_child(tag_viewport)
+	tag_viewport.add_child(scene)
+	return scene
+
+
+func test_default_nation() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	var scene := _scene_unset()
+	check(scene.nation_id == str(ProjectSettings.get_setting("harimu/walk/nation")), "no --nation and no preset nation: the walk uses the [harimu] walk/nation project setting")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", "kindle")
+	scene = _scene_unset()
+	check(scene.nation_id == "kindle", "the default nation comes from the [harimu] walk/nation project setting, not a hardcoded aurelle")
+	_drop(scene)
+	scene = _scene("aurelle")
+	check(scene.nation_id == "aurelle", "a nation set before the node enters the tree is kept, even when it is aurelle")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", saved)
