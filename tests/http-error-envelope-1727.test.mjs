@@ -47,7 +47,7 @@ async function loadWorker(routes) {
     '../lib/better-auth': `export const isBetterAuthPath = p => p === '/api/auth' || p.startsWith('/api/auth/'); export function createAuth() { return null; }`,
     '../lib/account-suspension': `export async function accountSuspensionGate() { return null; }`,
   };
-  let source = read('worker/entry.ts').replace(/export \{ CityPresence \} from '\.\/city-presence';\n/, '');
+  let source = read('worker/entry.ts').replace(/export \{ (CityPresence|WorldRealtime) \} from '\.\/[a-z-]+';.*\n/g, '');
   source = source.replace(/from (['"])([^'"]+)\1/g, (_match, _q, spec) => {
     if (spec === '../lib/protocol-header.ts') return `from ${JSON.stringify(protocolUrl)}`;
     if (spec === '../lib/http-error-envelope.ts') return `from ${JSON.stringify(envelopeUrl)}`;
@@ -90,6 +90,7 @@ test('flags: GRAY 136 at dense index 135, preview "true", production "false", re
   assert.equal(gray.indexOf(FLAG), gray.indexOf('HARIMU_CITY_ID_SUMMARY_ENABLED') + 1);
   assert.equal(gray.indexOf('HARIMU_REALTIME_WORLD_ENABLED'), 136, '#1760 keeps GRAY 137');
   assert.equal(gray.indexOf('HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED'), 137, '#1683 is GRAY 138, dense index 137, after #1760');
+  assert.equal(gray[138], 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', '#1727 item (c) appended GRAY 139 at dense index 138, after #1758 (GRAY 138, index 137)');
   const preview = strip(read('wrangler.jsonc')), prod = strip(read('wrangler.prod.jsonc'));
   assert.equal(grayPackOf(preview.vars)[FLAG], 'true');
   assert.equal(grayPackOf(prod.vars)[FLAG], 'false');

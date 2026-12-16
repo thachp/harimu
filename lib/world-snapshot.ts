@@ -10,6 +10,7 @@ import { nationIsPreview } from './nation-discovery.ts';
 import { populationBands } from './population-bands.ts';
 import { readWorldSimulation, type SimulationState } from './world-simulation.ts';
 import { cityIdSummaryEnabled, withCapitalCityIds } from './city-summary.ts'; // #1727 item (b)
+import { worldNumericFieldsEnabled, withOccurredAtUnix } from './world-numeric.ts'; // #1727 item (c)
 
 export const WORLD_SNAPSHOT_FLAG = 'HARIMU_WORLD_SNAPSHOT_ENABLED';
 export const worldSnapshotCache = 'public, s-maxage=60';
@@ -51,5 +52,6 @@ export async function readWorldSnapshot(db: GameDatabase, env: unknown, now = Ma
     readWorldSquares(db),
   ]);
   const snapshot = buildWorldSnapshot(sim, nations.results, Object.fromEntries(counts.results.map(r => [r.nation_id, Number(r.citizens)])), events.results, squares.squares);
-  return cityIdSummaryEnabled(env) ? { ...snapshot, nations: withCapitalCityIds(snapshot.nations, env) } : snapshot; // #1727 item (b): capitalCityId per nation, flag off returns the same object
+  const withIds = cityIdSummaryEnabled(env) ? { ...snapshot, nations: withCapitalCityIds(snapshot.nations, env) } : snapshot; // #1727 item (b): capitalCityId per nation, flag off returns the same object
+  return worldNumericFieldsEnabled(env) ? { ...withIds, news: withOccurredAtUnix(withIds.news, env) } : withIds; // #1727 item (c): occurredAtUnix per news item, flag off returns the same object
 }

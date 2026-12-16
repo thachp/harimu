@@ -163,3 +163,41 @@ test('source: the summary and the snapshot additions never advance the world, wr
   assert.doesNotMatch(code, /advanceWorld|authenticatedUserId|clerk|cookies/i);
   assert.doesNotMatch(code, /\b(INSERT|UPDATE|DELETE)\b/);
 });
+
+test('QA1 #1753 nit 2: cityId format and length validation is pinned (removing the regex fails here)', async t => {
+  const r = await localRuntime(); t.after(() => r.close());
+  r.setFixtureEnv(FLAG, 'true'); r.setCityFounding(true);
+  assert.equal((await r.call('world')).status, 200);
+  const founded = await r.call('world/found-city', 'alice', { action: 'kindle-charter', x: 21, y: 13, name: 'Emberford', requestId: 'found-1727-02' });
+  assert.equal(founded.status, 200, JSON.stringify(founded.data));
+  const mod = await r.importModule('lib/city-summary.ts');
+  // Ids that pass the founded-id pattern but fail ^[a-z0-9-]{1,64}$: only the regex stops them before the bound SELECT.
+  const tooLong = ['city-kindle-' + '0'.repeat(50) + '-21-13', 'city-kindle-21-' + '0'.repeat(50) + '13', 'city-' + 'a'.repeat(60) + '-1-1'];
+  for (const id of tooLong) {
+    assert.ok(id.length > 64, id);
+    assert.equal(await mod.resolvePublicCity(r.db, id), null, id);
+    const res = await summary(r, `?cityId=${id}`);
+    assert.equal(res.status, 404, id); assert.deepEqual([...res.reads, ...res.writes], [], `${id}: rejected before any SQL`);
+  }
+  for (const id of ['Forgehaven', 'forge_haven', 'forge.haven', 'forge haven', 'forge/haven', '-'.repeat(65), 'a'.repeat(65)]) {
+    assert.equal(await mod.resolvePublicCity(r.db, id), null, id);
+    const res = await summary(r, `?cityId=${encodeURIComponent(id)}`);
+    assert.equal(res.status, 404, id); assert.deepEqual([...res.reads, ...res.writes], [], `${id}: rejected before any SQL`);
+  }
+  const ok64 = 'city-kindle-' + '0'.repeat(46) + '-1';
+  assert.equal(ok64.length, 60); assert.match(ok64, /^[a-z0-9-]{1,64}$/);
+  const probe = await summary(r, `?cityId=${ok64}`); assert.equal(probe.status, 404); assert.equal(probe.reads.length, 1, 'a valid-format founded-shaped id does run the one bound SELECT');
+  assert.equal((await summary(r, '?cityId=' + 'a'.repeat(64))).reads.length, 0, '64 lower-case letters pass the regex and miss every catalog city without SQL');
+  assert.equal((await summary(r, '?cityId=city-kindle-21-13')).status, 200);
+});
+
+test('QA1 #1753 nit 4: a repeated cityId parameter uses the first value', async t => {
+  const r = await localRuntime(); t.after(() => r.close());
+  r.setFixtureEnv(FLAG, 'true');
+  const first = await summary(r, '?cityId=forgehaven&cityId=stonehearth');
+  assert.equal(first.status, 200, first.text); assert.equal(JSON.parse(first.text).cityId, 'forgehaven');
+  const swapped = await summary(r, '?cityId=stonehearth&cityId=forgehaven');
+  assert.equal(JSON.parse(swapped.text).cityId, 'stonehearth');
+  const badFirst = await summary(r, '?cityId=no-such-city&cityId=forgehaven');
+  assert.equal(badFirst.status, 404, 'the first value decides, even when a later one is valid');
+});

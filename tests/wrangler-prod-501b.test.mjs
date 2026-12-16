@@ -218,6 +218,7 @@ const previewOnFlags = [
   'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED', // #1727 §8.1 packed in HARIMU_GRAY_PACK_2 (GRAY 136, dense index 135). Re-pins to GRAY 137 (index 136) if #1683 merges first. indexOf only; pack length is not pinned.
   'HARIMU_REALTIME_WORLD_ENABLED', // #1760 packed in HARIMU_GRAY_PACK_2 (GRAY 137, dense index 136). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED', // #1683 packed in HARIMU_GRAY_PACK_2 (GRAY 138, dense index 137, appended after #1760). indexOf only; pack length is not pinned.
+  'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', // #1727 item (c) packed in HARIMU_GRAY_PACK_2 (GRAY 139, dense index 138, appended at the tip after #1758). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED', // #1687 packed in HARIMU_GRAY_PACK_2 (GRAY 126, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED', // #1703 packed in HARIMU_GRAY_PACK_2 (GRAY 127, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED', // #1700 packed in HARIMU_GRAY_PACK_2 (GRAY 128, appended at the tip). indexOf only; pack length is not pinned.
