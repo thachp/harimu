@@ -23,14 +23,20 @@ export const PROTOCOL_FEATURES: Readonly<Record<string, string>> = {
   realtimePresence: 'HARIMU_REALTIME_PRESENCE',
 };
 export function protocolFeatures(env: unknown): Record<string, boolean> {
-  return Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
+  const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
+  // ARC (Godot client): `world-read-pure` is listed, true, only when GRAY 132 (HARIMU_SCHEDULED_WORLD_TICK_ENABLED) is on, i.e. GET /api/world
+  // reads the scheduled tick's state (readWorldSimulation) instead of advancing the clock. GRAY 132 off: the key is absent, so the map is unchanged.
+  if (flagOn(env, 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED')) features['world-read-pure'] = true;
+  return features;
 }
 
 /** null when the request has no Harimu-Protocol header or names a supported version; otherwise the 426 refusal. */
 export function protocolRefusal(request: Request): Response | null {
   const asked = request.headers.get(PROTOCOL_HEADER);
   if (asked === null) return null;
-  const version = /^[0-9]+$/.test(asked.trim()) ? Number(asked.trim()) : NaN;
+  // #1748: only the canonical digit string counts, so "01", "+1" and "1.0" are unsupported.
+  const canonical = asked.trim();
+  const version = /^(0|[1-9][0-9]*)$/.test(canonical) ? Number(canonical) : NaN;
   if (version >= PROTOCOL_MIN && version <= PROTOCOL_MAX) return null;
   return Response.json({ error: 'Unsupported Harimu-Protocol version.', reason: 'protocol_unsupported', min: PROTOCOL_MIN, max: PROTOCOL_MAX },
     { status: 426, headers: { 'Cache-Control': 'private, no-store', [PROTOCOL_HEADER]: String(PROTOCOL_MAX) } });
@@ -46,7 +52,7 @@ async function withVersionCapabilities(response: Response, env: unknown): Promis
   return new Response(JSON.stringify({ ...body, protocol: { min: PROTOCOL_MIN, max: PROTOCOL_MAX }, features: protocolFeatures(env) }), { status: response.status, statusText: response.statusText, headers });
 }
 
-/** Adds `Harimu-Protocol: 1` to an /api/* response (and the capabilities to GET /api/version). A 101 upgrade is returned as is: rebuilding it would drop its socket. */
+/** Adds `Harimu-Protocol: 1` to an /api/* response (and the capabilities to GET /api/version; HEAD /api/version gets the same headers and no body, #1748). A 101 upgrade is returned as is: rebuilding it would drop its socket. */
 export async function withProtocolHeader(request: Request, response: Response, env: unknown): Promise<Response> {
   if (response.status === 101) return response;
   const url = new URL(request.url);
