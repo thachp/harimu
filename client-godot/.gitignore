@@ -1,0 +1,4 @@
+# Godot import cache and editor state (#1729). Never commit.
+.godot/
+*.import
+export/
