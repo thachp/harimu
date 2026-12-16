@@ -11,7 +11,7 @@ $G --headless --path client-godot --script res://tests/run_tests.gd
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-User args after `--`: `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
+User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
 Controls: W A S D or arrows walk, drag with the left mouse button to look, Esc leaves. Keys are InputMap actions (`walk_forward`, `walk_back`, `walk_left`, `walk_right`, `walk_back_out`), so they can be remapped.
 
@@ -58,6 +58,43 @@ Every message:
 - `world.headline` v1, payload is one `/api/world` `worldEvents[]` row `{ id, kind, headline, detail, location, occurredAt }`.
 
 File shape: `{ source: { request, capturedAt, raw, note }, snapshot: <message>, events: [<message>] }`.
+
+## Live read and offline fallback (#1729 follow-up)
+
+On scene load, `WorldSource.load_live()` makes **one** `GET <base_url>/api/world` with `HTTPRequest`, sending `Harimu-Protocol: 1` and `Accept: application/json`, with a timeout. There is no polling loop, and a second `load_live()` sends nothing.
+
+Settings in `project.godot` under `[harimu]`:
+
+| Setting | Default |
+|---|---|
+| `world/base_url` | `https://preview.harimu.com` |
+| `world/timeout_seconds` | `8.0` |
+| `world/live` | `true` |
+
+`--offline`, `--shot` and `--bench` skip the live read, so screenshots and frame-time runs stay on the fixture and send no request.
+
+**Only safe while the server has GRAY 132 on** (`HARIMU_SCHEDULED_WORLD_TICK_ENABLED`, #1742). With it on, `GET /api/world` reads stored state (`readWorldSimulation`) instead of calling `advanceWorld`. Set `world/live=false` against any server where it is off.
+
+The client falls back to the checked-in fixture on any of these:
+- a connection error or timeout;
+- any status other than 200, including the 426 `protocol_unsupported` refusal;
+- a `Harimu-Protocol` response header other than `1`;
+- bad JSON, or JSON without `nations[]` and `simulation.clock`.
+
+A missing response `Harimu-Protocol` header is accepted. A server with GRAY 133 off (#1745) sends none.
+
+A live body is mapped into the fixture's messages: one `world.snapshot` v1 and one `world.headline` v1 per `worldEvents[]` row, with the same fields. The test compares it with the fixture built from the same capture.
+
+The place panel's third line shows the source:
+- `Visitor · live` after a live read;
+- `Visitor · offline snapshot <date>` otherwise. This uses the same `#f6ead3` on `#0b1c24` as the hint (14.62:1) and follows the text scale.
+
+SDE4's protocol envelope replaces this mapping later, once it lands.
+
+`tests/stub_http.gd` is a stub transport, so the headless tests make no network request. They cover:
+- live OK, with and without the response header;
+- the URL, the request header, the timeout and the no-second-request rule;
+- timeout, cannot connect, 503, 426, a wrong version, bad JSON and the wrong shape, each leading to the fallback.
 
 `WorldSource` accepts a message only if it knows the `type` and the `version` is at most the one it supports (`KNOWN`). Anything else goes to `skipped` and is not guessed at. The scene uses only `snapshot()`, `nation(id)`, `events()` and `poll()`, so a socket client can replace the file without touching the scene.
 
