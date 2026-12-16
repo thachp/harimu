@@ -140,7 +140,7 @@ test('page wiring: the flag comes from the snapshot, off passes the default sour
   const set = at('setBriefNotificationsFlag(snapshot.flags?.briefNotifications === true)');
   assert.ok(set > at('setAccountExportFlag(snapshot.flags?.accountExport === true)'), 'read beside the other snapshot flags');
   // #1698 (ARC A3): the flag gate moved into the exported helper briefSectionsFor() in lib/morning-brief.ts; the page's one brief call site passes the flag as `enabled`.
-  const use = at('}, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }');
+  const use = at('}, { enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election, assemblyEnabled: briefAssemblyBallotFlag, assembly }');
   assert.ok(use > at('const briefSections = citizenNation && !guestActive ? briefSectionsFor('), 'the page passes the flag to the helper');
   assert.equal(page.split('briefSectionsFor(').length - 1, 1, 'one call site');
   const lib = read('lib/morning-brief.ts');

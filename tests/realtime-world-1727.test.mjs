@@ -99,7 +99,8 @@ test('flags: GRAY 137 at dense index 136, preview true, production false, not it
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.equal(gray.indexOf(FLAG), 136);
   assert.equal(gray.indexOf(FLAG), gray.indexOf('HARIMU_HTTP_ERROR_ENVELOPE_ENABLED') + 1);
-  assert.equal(gray.length, 137);
+  assert.equal(gray.indexOf('HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED'), 137, '#1683 is GRAY 138, after this flag');
+  assert.equal(gray.length, 138);
   const preview = strip(read('wrangler.jsonc')), prod = strip(read('wrangler.prod.jsonc'));
   assert.equal(grayPackOf(preview.vars)[FLAG], 'true');
   assert.equal(grayPackOf(prod.vars)[FLAG], 'false');
