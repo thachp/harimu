@@ -36,7 +36,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 676
+const EXPECTED_CHECKS := 679
 
 
 var passed := 0
@@ -96,8 +96,12 @@ func _run() -> void:
 	await test_feed_reconnect()
 	await test_feed_never_blocks()
 	test_feed_exit()
+	await test_feed_late_reply_after_stop()
 	test_ticker()
 	await test_ticker_scene()
+	for t in realtime_stubs:
+		if is_instance_valid(t) and t.get_parent() == null:
+			t.free()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	var script_errors: int = error_counter.script_errors if error_counter else 0
@@ -286,6 +290,9 @@ func test_hud() -> void:
 
 
 var stub: Node
+## Template stubs made by the realtime tests (each live_case/_feed makes one and none is freed otherwise).
+## Freed at the end so the exit leak count matches dev (QA3 nit on #1773).
+var realtime_stubs: Array = []
 
 
 func _stub(_host: Node) -> Node:
@@ -856,6 +863,7 @@ func _feed(snapshot_reply: Dictionary = {}) -> RefCounted:
 	sockets = []
 	next_connect_result = OK
 	stub = StubHttp.new()
+	realtime_stubs.append(stub)
 	var body := FileAccess.get_file_as_string(RAW_SNAPSHOT)
 	stub.reply_map = {"/api/world/snapshot": snapshot_reply if not snapshot_reply.is_empty() else reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), body)}
 	var feed: RefCounted = WF.new()
@@ -904,12 +912,16 @@ func test_feed_version_gate() -> void:
 	var both := '{"protocol":{"min":1,"max":1},"features":{"world-read-pure":true,"realtimeWorld":true}}'
 	var world := reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), FileAccess.get_file_as_string(RAW))
 	var source: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), both), world)
+	realtime_stubs.append(stub)
 	check(WF.gate(true, false, source.version_protocol, source.version_features) == "", "version read with Harimu-Protocol: 1 and realtimeWorld: true opens the realtime gate")
 	source = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json"]), both), world)
+	realtime_stubs.append(stub)
 	check(WF.gate(true, false, source.version_protocol, source.version_features) != "", "version read without the Harimu-Protocol header keeps the realtime gate closed")
 	source = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), '{"features":{"realtimeWorld":true}}'), world)
+	realtime_stubs.append(stub)
 	check(WF.gate(true, false, source.version_protocol, source.version_features) == "" and source.is_offline(), "lowercase header and realtimeWorld without world-read-pure: realtime gate open, /api/world stays on the fixture")
 	source = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), world)
+	realtime_stubs.append(stub)
 	check(WF.gate(true, false, source.version_protocol, source.version_features) != "", "version features without realtimeWorld (today's preview): realtime gate closed")
 
 
@@ -1093,6 +1105,23 @@ func test_feed_exit() -> void:
 	feed.step(60.0)
 	check(feed.connects == connects and sockets.size() == 1 and feed.state == "off", "after the scene exit the feed does not reconnect")
 	scene.free()
+
+
+## QA3 nit on #1773: a stopped feed starts no HTTPS read, and a reply that arrives after stop() is ignored.
+func test_feed_late_reply_after_stop() -> void:
+	var feed: RefCounted = _feed()
+	var snaps: Array = []
+	var got: Array = []
+	feed.snapshot_received.connect(func(e): snaps.append(e))
+	feed.headline_received.connect(func(item): got.append(item))
+	feed.start(root, "")
+	feed.read_snapshot()
+	check(feed.http_reads == 1 and snapshot_calls() == 1, "HTTPS snapshot read started")
+	feed.stop()
+	await _http_answered()
+	check(feed.http_ok == 0 and feed.snapshot.is_empty() and snaps.is_empty() and got.is_empty(), "a late HTTPS reply after stop() is ignored: no snapshot, no headlines")
+	feed.read_snapshot()
+	check(feed.http_reads == 1 and snapshot_calls() == 1, "read_snapshot() after stop() starts no request")
 
 func test_ticker() -> void:
 	var items := fixture_headlines()

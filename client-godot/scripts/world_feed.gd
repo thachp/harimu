@@ -283,6 +283,8 @@ func _resync() -> void:
 ## GET /api/world/snapshot with Harimu-Protocol: 1. Accepted only with a 200, a "Harimu-Protocol: 1" response header and the
 ## World Dashboard snapshot shape {asOf, news[] ...}; then it becomes the snapshot and its news[] items go to headline_received.
 func read_snapshot() -> void:
+	if stopped:
+		return
 	fallback_left = FALLBACK_REFRESH
 	if _http_busy or _host == null or not is_instance_valid(_host):
 		return
