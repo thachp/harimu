@@ -278,3 +278,83 @@ test('ARC world-read-pure: listed in features only when GRAY 133 and GRAY 132 ar
     }
   } finally { await r.close(); }
 });
+
+test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and httpErrorEnvelope are each listed only when its own GRAY flag is on, behind GRAY 133', async () => {
+  const r = await localRuntime();
+  const TICK = 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED';
+  const caps = { realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED', citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED', worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED' };
+  const keys = Object.keys(caps);
+  const today = { worldSnapshot: false, mapOverlays: false, mvpJobTypes: false, worldAges: false, faithFestivalHud: false, worldAtlasReads: false, realtimePresence: false };
+  const allOn = Object.fromEntries(Object.values(caps).map(f => [f, 'true']));
+  try {
+    const w = await loadWorker(r, { '/api/version': request => { const res = version.GET(); return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res; } });
+    const featuresOf = async env => {
+      const v = await w.fetch('/api/version', { env });
+      assert.equal(v.status, 200);
+      return { body: JSON.parse(v.text), text: v.text, protocol: v.protocol, headers: v.headers };
+    };
+    const mod = await r.importModule('lib/protocol-header.ts');
+    assert.deepEqual(mod.PROTOCOL_CAPABILITIES, caps);
+    const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
+    assert.deepEqual(Object.values(caps).map(f => gray.indexOf(f) + 1), [137, 135, 139, 136], 'GRAY numbers');
+
+    // each flag on alone, flat and packed in HARIMU_GRAY_PACK_2: only its key is added, true, and the other three are absent
+    for (const key of keys) {
+      for (const [label, env] of [
+        ['flat', { [FLAG]: 'true', [caps[key]]: 'true' }],
+        ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [caps[key]]: 'true' }) }],
+      ]) {
+        const got = await featuresOf(env);
+        assert.equal(got.protocol, '1', `${key} ${label}`);
+        assert.deepEqual(got.body.features, { ...today, [key]: true }, `${key} ${label}`);
+        for (const other of keys.filter(k => k !== key)) assert.equal(Object.hasOwn(got.body.features, other), false, `${key} ${label}: ${other} absent`);
+      }
+      // the same flag set to "false" or "TRUE" does not add the key
+      for (const value of ['false', 'TRUE', '1']) {
+        const got = await featuresOf({ [FLAG]: 'true', [caps[key]]: value });
+        assert.deepEqual(got.body.features, today, `${key}=${value}`);
+      }
+    }
+
+    // all 4 plus GRAY 132 on: world-read-pure, then the four keys in order, all true
+    for (const [label, env] of [
+      ['flat', { [FLAG]: 'true', [TICK]: 'true', ...allOn }],
+      ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [TICK]: 'true', ...allOn }) }],
+    ]) {
+      const got = await featuresOf(env);
+      assert.deepEqual(got.body.features, { ...today, 'world-read-pure': true, realtimeWorld: true, citySummary: true, worldNumericFields: true, httpErrorEnvelope: true }, label);
+      assert.deepEqual(Object.keys(got.body.features).slice(-5), ['world-read-pure', ...keys], label);
+      assert.deepEqual(Object.keys(got.body), ['sha', 'builtAt', 'protocol', 'features'], label);
+    }
+
+    // GRAY 133 on, all 4 off: none of the keys, map unchanged (whether unset or "false", flat or packed)
+    const allFalse = Object.fromEntries(Object.values(caps).map(f => [f, 'false']));
+    const base = await featuresOf({ [FLAG]: 'true' });
+    for (const env of [{ [FLAG]: 'true', ...allFalse }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', ...allFalse }) }]) {
+      const got = await featuresOf(env);
+      assert.deepEqual(got.body.features, today, JSON.stringify(env));
+      for (const key of keys) assert.equal(Object.hasOwn(got.body.features, key), false, key);
+      assert.equal(got.text, base.text, 'all 4 off gives the body from before this change');
+    }
+
+    // HEAD /api/version: same headers as GET, no body, with the 4 on
+    const headEnv = { [FLAG]: 'true', ...allOn };
+    const head = await w.fetch('/api/version', { method: 'HEAD', env: headEnv });
+    const get = await featuresOf(headEnv);
+    assert.equal(head.status, 200); assert.equal(head.text, '', 'HEAD has no body');
+    const noId = hs => hs.filter(([k]) => k !== 'x-request-id');
+    assert.deepEqual(noId(head.headers), noId(get.headers), 'HEAD headers equal GET headers (X-Request-Id is per request)');
+
+    // GRAY 133 off with all 4 on: no features, no protocol, byte-identical to the plain version body
+    const plain = await (version.GET()).text();
+    for (const env of [allOn, { [FLAG]: 'false', ...allOn }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'false', ...allOn }) }, { ...allOn, [TICK]: 'true' }]) {
+      const off = await featuresOf(env);
+      assert.deepEqual(Object.keys(off.body), ['sha', 'builtAt'], JSON.stringify(env));
+      assert.equal(off.body.features, undefined);
+      assert.equal(off.protocol, null);
+      assert.equal(off.text, plain, 'GRAY 133 off: plain version body');
+      const offHead = await w.fetch('/api/version', { method: 'HEAD', env });
+      assert.equal(offHead.text, ''); assert.equal(offHead.protocol, null);
+    }
+  } finally { await r.close(); }
+});

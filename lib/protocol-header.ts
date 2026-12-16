@@ -22,11 +22,21 @@ export const PROTOCOL_FEATURES: Readonly<Record<string, string>> = {
   worldAtlasReads: 'HARIMU_WORLD_ATLAS_READS_ENABLED',
   realtimePresence: 'HARIMU_REALTIME_PRESENCE',
 };
+/** #1727 capability key -> the existing GRAY flag that gates it: realtimeWorld GRAY 137, citySummary GRAY 135, worldNumericFields GRAY 139, httpErrorEnvelope GRAY 136. */
+export const PROTOCOL_CAPABILITIES: Readonly<Record<string, string>> = {
+  realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED',
+  citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED',
+  worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED',
+  httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED',
+};
 export function protocolFeatures(env: unknown): Record<string, boolean> {
   const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
   // ARC (Godot client): `world-read-pure` is listed, true, only when GRAY 132 (HARIMU_SCHEDULED_WORLD_TICK_ENABLED) is on, i.e. GET /api/world
   // reads the scheduled tick's state (readWorldSimulation) instead of advancing the clock. GRAY 132 off: the key is absent, so the map is unchanged.
   if (flagOn(env, 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED')) features['world-read-pure'] = true;
+  // #1727 (ARC ruling 7788465869, SDE4): four capability keys, each listed as true only when its own GRAY flag is on, the same
+  // pattern as `world-read-pure`. A flag that is off omits its key (never false), so the map is unchanged while all four are off.
+  for (const [key, flag] of Object.entries(PROTOCOL_CAPABILITIES)) if (flagOn(env, flag)) features[key] = true;
   return features;
 }
 
