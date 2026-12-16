@@ -43,25 +43,41 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 
 No sign-in, no `/api/city`, no residents. So there are no resident capsules, name tags or E-to-talk card, and the hint is `W A S D walk · drag to look · Esc back`. The one capsule is the walker's own avatar, as on the web.
 
-## Data: the fixture as protocol messages
+## Data: protocol messages (harimu-docs#42 §7.2)
 
-`/api/world` advances the simulation on every request, so it was fetched **once** and is never polled. `tools/build-fixture.mjs` wraps the raw capture in the minimal message shape below. It follows the #1727 direction (realtime over a WebSocket to the city or region Durable Object, commands over HTTPS, typed JSON). It is a placeholder until SDE4's P1 spec lands, not that spec.
-
-Every message:
+Architect's ruling on #1750: the envelope follows harimu-docs#42 §7.2, `{ v, type, topic, seq, at, data }`. Inside the client every message has that shape:
 
 ```json
-{ "type": "world.snapshot", "version": 1, "seq": 0, "at": 1797439914, "payload": { } }
+{ "v": 1, "type": "world.snapshot", "topic": "world", "seq": 0, "at": 1797439914, "data": { } }
 ```
 
-- `type`: dotted message name. `version`: integer, per type. `seq`: order within one stream, the snapshot is 0. `at`: server time in Unix seconds (`simulation.clock.nowSeconds`).
-- `world.snapshot` v1, payload `{ clock: { gameDay, nowSeconds, latestTick, cadenceSeconds, compression }, nations: [{ id, name, shortName, capital, population, populationBand, color, softColor, motto, government }] }`.
-- `world.headline` v1, payload is one `/api/world` `worldEvents[]` row `{ id, kind, headline, detail, location, occurredAt }`.
+- `v`: protocol major version (§6). There is no per-type schema version: changes inside a type are additive, and a breaking change gets a new `type` name or bumps `v`.
+- `type`: dotted event name.
+- `topic`: the subscription the message belongs to. §7.2 defines the `world` topic ("World clock tick, global changes"), so world data uses `topic: "world"`. `topic` is optional in §7.2 and in #1750.
+- `seq`: per-topic sequence number, starting at 1 after a snapshot. The snapshot itself is `seq` 0.
+- `at`: server time, Unix seconds (`simulation.clock.nowSeconds`).
+- `data`: the payload for `type` at version `v`.
+
+**Type names.** §7.2 lists `world.clock` but no type for a world snapshot or for headlines. The client keeps its earlier names, **`world.snapshot`** and **`world.headline`** [flag: not defined in §7.2; SDE4 to confirm or rename].
+- `world.snapshot` `data`: `{ clock: { gameDay, nowSeconds, latestTick, cadenceSeconds, compression }, nations: [{ id, name, shortName, capital, population, populationBand, color, softColor, motto, government }] }`.
+- `world.headline` `data`: one `/api/world` `worldEvents[]` row `{ id, kind, headline, detail, location, occurredAt }`.
+
+**Skip rule** (#1750 `decodeEnvelope`, the skip-unknown rule): a message whose `type` is unknown, or whose `v` is above the supported major (1), is skipped and kept in `skipped` with a reason (`unknown_type`, `newer_major`). A message that is not an envelope is skipped as `malformed`. Unknown extra fields are ignored (§6).
+
+**Fixture.** `/api/world` advanced the simulation on every request when it was captured, so it was fetched **once** and is never polled. The checked-in `fixtures/world-visitor.json` is still in the spike's placeholder shape from #1747, `{ type, version, seq, at, payload }`, so #1747's files stay untouched. `WorldSource.to_envelope()` adapts it on load: `version` becomes `v`, `payload` becomes `data`, and `topic` becomes `world`. A fixture already in the §7.2 shape loads as it is, so this branch rebases cleanly once #1747 merges.
 
 File shape: `{ source: { request, capturedAt, raw, note }, snapshot: <message>, events: [<message>] }`.
 
-## Live read and offline fallback (#1729 follow-up)
+## Live read and offline fallback
 
-On scene load, `WorldSource.load_live()` makes **one** `GET <base_url>/api/world` with `HTTPRequest`, sending `Harimu-Protocol: 1` and `Accept: application/json`, with a timeout. There is no polling loop, and a second `load_live()` sends nothing.
+**`world/live` is `false` by default** (Architect's production-safety ruling). With it off, the scene makes no requests and shows the fixture with the "offline snapshot" indicator.
+
+When live is on, on scene load:
+1. `GET <base_url>/api/version` with `Harimu-Protocol: 1`.
+2. `GET <base_url>/api/world` with `Harimu-Protocol: 1` **only if** the version response is 200, carries a `Harimu-Protocol: 1` header, and its `features` includes `"world-read-pure"` (a list entry, or an object key set to `true`).
+3. Otherwise no world read: the fixture stays, with the "offline snapshot" indicator.
+
+There is no polling loop, and at most one `/api/world` request per scene load. `--offline`, `--shot` and `--bench` never read live.
 
 Settings in `project.godot` under `[harimu]`:
 
@@ -69,34 +85,30 @@ Settings in `project.godot` under `[harimu]`:
 |---|---|
 | `world/base_url` | `https://preview.harimu.com` |
 | `world/timeout_seconds` | `8.0` |
-| `world/live` | `true` |
+| `world/live` | `false` |
 
-`--offline`, `--shot` and `--bench` skip the live read, so screenshots and frame-time runs stay on the fixture and send no request.
-
-**Only safe while the server has GRAY 132 on** (`HARIMU_SCHEDULED_WORLD_TICK_ENABLED`, #1742). With it on, `GET /api/world` reads stored state (`readWorldSimulation`) instead of calling `advanceWorld`. Set `world/live=false` against any server where it is off.
-
-The client falls back to the checked-in fixture on any of these:
+After the gate passes, the client falls back to the fixture on any of these for `/api/world`:
 - a connection error or timeout;
 - any status other than 200, including the 426 `protocol_unsupported` refusal;
-- a `Harimu-Protocol` response header other than `1`;
+- a missing `Harimu-Protocol` response header, or one other than `1` (a missing header is no longer accepted once live is enabled);
 - bad JSON, or JSON without `nations[]` and `simulation.clock`.
 
-A missing response `Harimu-Protocol` header is accepted. A server with GRAY 133 off (#1745) sends none.
-
-A live body is mapped into the fixture's messages: one `world.snapshot` v1 and one `world.headline` v1 per `worldEvents[]` row, with the same fields. The test compares it with the fixture built from the same capture.
+A live body is mapped into §7.2 envelopes: one `world.snapshot` and one `world.headline` per `worldEvents[]` row, on topic `world`. The test compares the result with the adapted fixture built from the same capture.
 
 The place panel's third line shows the source:
 - `Visitor · live` after a live read;
 - `Visitor · offline snapshot <date>` otherwise. This uses the same `#f6ead3` on `#0b1c24` as the hint (14.62:1) and follows the text scale.
 
-SDE4's protocol envelope replaces this mapping later, once it lands.
+Preview does not serve `world-read-pure` yet (SDE4 is doing the server side), so live reads there would stop at the version check.
 
 `tests/stub_http.gd` is a stub transport, so the headless tests make no network request. They cover:
-- live OK, with and without the response header;
-- the URL, the request header, the timeout and the no-second-request rule;
-- timeout, cannot connect, 503, 426, a wrong version, bad JSON and the wrong shape, each leading to the fallback.
+- the default `world/live=false` makes no requests at all;
+- feature present (as a list or an object): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
+- feature missing, no `features`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
+- after the gate: world timeout, missing or wrong world header, 426, 503, bad JSON and wrong shape: fixture;
+- the §7.2 names: fixture adapted on load, §7.2 messages loaded as they are, and the skip reasons.
 
-`WorldSource` accepts a message only if it knows the `type` and the `version` is at most the one it supports (`KNOWN`). Anything else goes to `skipped` and is not guessed at. The scene uses only `snapshot()`, `nation(id)`, `events()` and `poll()`, so a socket client can replace the file without touching the scene.
+The scene uses only `load_live(host)`, `snapshot()`, `nation(id)`, `events()`, `poll()`, `is_offline()` and `status_text()`, so a socket client can replace the file without touching the scene.
 
 ## Known gaps
 
