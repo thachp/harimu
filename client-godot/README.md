@@ -44,6 +44,8 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | `fixtures/raw/` | That capture, unchanged (Dec 16, 2026 16:51:55 UTC) |
 | `tests/run_tests.gd`, `tests/vectors.json` | Headless tests; vectors come from the TypeScript, tolerance 1e-6 |
 | `tests/error_counter.gd` | Logger used by `run_tests.gd`; any SCRIPT ERROR fails the suite |
+| `export_presets.cfg` | Release export presets `Linux` (x86_64) and `Web` (no threads); both leave out `tests/`, `tools/`, the residents AI sample and `fixtures/raw/` |
+| `tools/check-export-pack.mjs`, `tools/check-export-pack.test.mjs` | Lists the files in an exported `.pck` and fails if an excluded file is in it or a required file is missing; a file that is not a Godot pack gets a one-line error and exit 1 |
 
 ## Residents
 
@@ -185,3 +187,42 @@ The scene uses only `load_live(host)`, `snapshot()`, `nation(id)`, `events()`, `
 - three.js divides light by PI and Godot does not, so both web intensities are divided by PI here.
 - `Vector2`/`Vector3` are 32-bit floats in standard Godot builds; the walk maths uses `float` (64-bit) and `PackedFloat64Array` to match the TypeScript to 1e-6.
 - Screen-reader output for Godot UI is limited; the hint and the place panel are real text with a theme font size, not textures.
+
+## Export and build size
+
+#1729 asks for a Godot **web export** and, if a Linux export template is available, a **Linux export**, reporting compressed and uncompressed size and comparing with the web client's walk chunk. `export_presets.cfg` has two release presets, both on the Compatibility renderer the project uses:
+
+- **Linux**: x86_64, `.pck` beside the binary.
+- **Web**: no threads, so it does not need cross-origin isolation headers.
+
+Both presets exclude `tests/*`, `tools/*`, `fixtures/residents-ai-sample.json` (test input only) and `fixtures/raw/*` (the raw preview capture, read only by the tests). They keep `fixtures/world-visitor.json`, which the client reads in offline mode, and `data/*.json`.
+
+```sh
+# Templates: Godot 4.7.2 export templates in ~/.local/share/godot/export_templates/4.7.2.stable/
+# (web_*.zip were already there; linux_release.x86_64 came from the official export_templates.tpz, kept outside the repo).
+godot --headless --path client-godot --import
+godot --headless --path client-godot --export-release Linux /tmp/harimu-export/linux/harimu-walk.x86_64
+godot --headless --path client-godot --export-release Web /tmp/harimu-export/web/index.html
+# or only the pack:
+godot --headless --path client-godot --export-pack Linux /tmp/harimu-walk.pck
+node client-godot/tools/check-export-pack.mjs /tmp/harimu-walk.pck
+node --test client-godot/tools/check-export-pack.test.mjs
+```
+
+`tools/check-export-pack.mjs` lists the files in an exported `.pck` and fails if an excluded file is in it or if the world fixture, the data tables, the walk scene or a script is missing. Export output goes outside the repo and is never committed.
+
+Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command.
+
+| Export | File | Uncompressed | gzip -9 |
+|---|---|---|---|
+| Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 59,868 B | 44,432 B |
+| Linux x86_64 | folder total / zip of folder | 73,579,284 B | 28,353,526 B (zip) |
+| Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
+| Web | `index.pck` (game data) | 59,868 B | 44,426 B |
+| Web | `index.js` | 279,815 B | 68,400 B |
+| Web | folder total (9 files) / zip of folder | 39,909,248 B | 10,211,151 B (zip) |
+
+The game data is small (about 60 KB). Almost all of the size is the engine.
+
+**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 44,426 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
