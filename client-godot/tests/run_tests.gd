@@ -10,7 +10,9 @@ const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
 const RS := preload("res://scripts/residents.gd")
-const StubHttp := preload("res://tests/stub_http.gd")
+# Loaded at runtime, not preloaded: a preload of a stub_http.gd that does not compile stops run_tests.gd itself
+# from compiling, and Godot then exits 1 before scripts_load() can report exit 2 (QA3 nit 3 on #1759).
+var StubHttp: GDScript
 const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
 
 
@@ -21,12 +23,13 @@ const SCRIPT_PATHS := {
 	"WS": "res://scripts/world_source.gd",
 	"PD": "res://scripts/place_data.gd",
 	"NW": "res://scripts/neighborhood_walk.gd",
+	"SH": "res://tests/stub_http.gd",
 	"RS": "res://scripts/residents.gd",
 }
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 505
+const EXPECTED_CHECKS := 546
 
 
 var passed := 0
@@ -99,6 +102,7 @@ func _run() -> void:
 # unknown and world_source.gd / neighborhood_walk.gd fail to compile.
 func scripts_load() -> bool:
 	var ok := true
+	StubHttp = load("res://tests/stub_http.gd") if ResourceLoader.exists("res://tests/stub_http.gd") else null
 	for key in SCRIPT_PATHS:
 		var path: String = SCRIPT_PATHS[key]
 		var script: Variant = load(path) if ResourceLoader.exists(path) else null
@@ -117,7 +121,7 @@ func scripts_load() -> bool:
 		if not known.has(c):
 			printerr("MISSING CLASS ", c)
 			ok = false
-	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "RS": RS}
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS}
 	for key in preloaded:
 		var ps: Variant = preloaded[key]
 		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
@@ -352,6 +356,30 @@ func test_live() -> void:
 	expect_fallback(vtimeout, fixture_snapshot, "version timeout", true)
 	var vbad: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), "{nope"), world_ok)
 	expect_fallback(vbad, fixture_snapshot, "version bad JSON", true)
+	# QA3 nits on #1759: truthy non-boolean feature values, features that are neither a map nor a list, lowercase header names.
+	var str_true: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":{"world-read-pure":"true"}}'), world_ok)
+	expect_fallback(str_true, fixture_snapshot, "feature value the string \"true\"", true)
+	var num_one: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":{"world-read-pure":1}}'), world_ok)
+	expect_fallback(num_one, fixture_snapshot, "feature value the number 1", true)
+	var obj_value: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":{"world-read-pure":{}}}'), world_ok)
+	expect_fallback(obj_value, fixture_snapshot, "feature value an object", true)
+	var features_string: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":"world-read-pure"}'), world_ok)
+	expect_fallback(features_string, fixture_snapshot, "features a string", true)
+	var features_number: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":1}'), world_ok)
+	expect_fallback(features_number, fixture_snapshot, "features a number", true)
+	var features_null: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":null}'), world_ok)
+	expect_fallback(features_null, fixture_snapshot, "features null", true)
+	check(WS.has_pure_read({"world-read-pure": true}), "has_pure_read: boolean true counts")
+	check(not WS.has_pure_read({"world-read-pure": "true"}) and not WS.has_pure_read({"world-read-pure": 1}) and not WS.has_pure_read({"world-read-pure": 1.0}), "has_pure_read: truthy non-boolean values do not count")
+	check(not WS.has_pure_read("world-read-pure") and not WS.has_pure_read(1) and not WS.has_pure_read(null), "has_pure_read: features as a string, a number or null do not count")
+	# HTTP header names are case-insensitive; preview sends `harimu-protocol: 1`.
+	var lower_version: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), raw))
+	check(lower_version.origin == "live" and lower_version.world_requests == 1, "lowercase harimu-protocol header on /api/version and /api/world: live read")
+	var mixed_world: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["HARIMU-PROTOCOL: 1"]), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["harimu-protocol: 1"]), raw))
+	check(mixed_world.origin == "live", "uppercase version header and lowercase world header: live read")
+	var lower_wrong: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["harimu-protocol: 2"]), VERSION_OK), world_ok)
+	expect_fallback(lower_wrong, fixture_snapshot, "lowercase harimu-protocol: 2 on /api/version", true)
+	check(WS.response_protocol(PackedStringArray(["harimu-protocol: 1"])) == "1" and WS.response_protocol(PackedStringArray(["HARIMU-PROTOCOL: 1"])) == "1", "response_protocol matches the header name in any case")
 	# World read failures after the gate passed.
 	var timed_out: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), ""))
 	expect_fallback(timed_out, fixture_snapshot, "world timeout")
@@ -575,6 +603,15 @@ func test_tag_scene() -> void:
 	check(contrast.call(NW.HINT_FG, NW.RIM_COLOR) >= 4.5, "tag outline against plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.RIM_COLOR))
 
 
+func test_test_residents_flag() -> void:
+	check(NW.test_residents_enabled({}, true) == false, "--test-residents absent: no injection")
+	check(NW.test_residents_enabled({"test-residents": "true"}, true) == true, "--test-residents in a debug build: injection")
+	for off in ["false", "0", "off", "FALSE"]:
+		check(NW.test_residents_enabled({"test-residents": off}, true) == false, "--test-residents=%s turns it off" % off)
+	check(NW.test_residents_enabled({"test-residents": "true"}, false) == false, "--test-residents does nothing outside debug builds")
+	check(OS.is_debug_build(), "the test runner is a debug build, so --test-residents works for screenshots")
+
+
 func _key(code: Key) -> InputEventKey:
 	var e := InputEventKey.new()
 	e.physical_keycode = code
@@ -687,10 +724,3 @@ func test_talk_click() -> void:
 	_drop(scene)
 
 
-func test_test_residents_flag() -> void:
-	check(NW.test_residents_enabled({}, true) == false, "--test-residents absent: no injection")
-	check(NW.test_residents_enabled({"test-residents": "true"}, true) == true, "--test-residents in a debug build: injection")
-	for off in ["false", "0", "off", "FALSE"]:
-		check(NW.test_residents_enabled({"test-residents": off}, true) == false, "--test-residents=%s turns it off" % off)
-	check(NW.test_residents_enabled({"test-residents": "true"}, false) == false, "--test-residents does nothing outside debug builds")
-	check(OS.is_debug_build(), "the test runner is a debug build, so --test-residents works for screenshots")
