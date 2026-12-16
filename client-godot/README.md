@@ -11,9 +11,9 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 570 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 668 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
-User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
+User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
 Controls: W A S D or arrows walk, drag with the left mouse button to look, Esc leaves. Keys are InputMap actions (`walk_forward`, `walk_back`, `walk_left`, `walk_right`, `walk_back_out`), so they can be remapped.
 
@@ -35,15 +35,18 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | `scenes/neighborhood_walk.tscn` | Main scene: one Node3D with the walk script |
 | `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes. Draws the resident name tags (plate, outline) and the two-tone resident rim. E-to-talk and click-to-talk, the talk prompt and the talk card with the AI badge |
 | `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts). Name-tag helpers: tag text (`<name> · AI citizen` / `Citizen`, plus ` (you)`), tag screen positions and hiding overlapping tags. Talk helpers: `nearest_resident`, `walk_talk_prompt`, `has_talkable_resident`, the card status line |
-| `scripts/world_source.gd` | **The only data adapter.** Reads the fixture today; a P1 client replaces it |
+| `scripts/world_source.gd` | **The only data adapter.** Reads the fixture today; a P1 client replaces it. Keeps the version read's header and features for the realtime gate |
+| `scripts/world_feed.gd` | Realtime world feed (off by default): gate, `/api/realtime` WebSocket, seq rules, reconnect and the HTTPS `/api/world/snapshot` fallback |
+| `scripts/headline_ticker.gd` | Headline ticker queue: order, repeats, reading time, hand wrap |
 | `scripts/place_data.gd` | Reads `data/*.json` |
 | `scripts/residents.gd` | Reads a server resident list (GET /api/city `coResidents`); reads the test-only AI sample for tests |
 | `data/*.json` | Kits, capital palettes and scene colours, crest colours copied from `lib/` by `tools/sync-data.mjs` |
 | `fixtures/world-visitor.json` | Protocol messages built from one capture of `GET /api/world` |
 | `fixtures/residents-ai-sample.json` | Test input only: AI residents per capital, generated from `aiCoResidents` by `tools/build-residents-fixture.mjs` |
-| `fixtures/raw/` | That capture, unchanged (Dec 16, 2026 16:51:55 UTC) |
+| `fixtures/raw/` | That capture, unchanged (Dec 16, 2026 16:51:55 UTC), and one capture of `GET /api/world/snapshot` (Dec 16, 2026 22:58 UTC) for the realtime fallback tests |
 | `tests/run_tests.gd`, `tests/vectors.json` | Headless tests; vectors come from the TypeScript, tolerance 1e-6 |
 | `tests/error_counter.gd` | Logger used by `run_tests.gd`; any SCRIPT ERROR fails the suite |
+| `tests/stub_socket.gd` | Stub `WebSocketPeer` for the realtime feed tests |
 | `export_presets.cfg` | Release export presets `Linux` (x86_64) and `Web` (no threads); both leave out `tests/`, `tools/`, the residents AI sample and `fixtures/raw/` |
 | `tools/check-export-pack.mjs`, `tools/check-export-pack.test.mjs` | Lists the files in an exported `.pck` and fails if an excluded file is in it or a required file is missing; a file that is not a Godot pack gets a one-line error and exit 1 |
 
@@ -181,6 +184,58 @@ The place panel's third line shows the source:
 
 The scene uses only `load_live(host)`, `snapshot()`, `nation(id)`, `events()`, `poll()`, `is_offline()` and `status_text()`, so a socket client can replace the file without touching the scene.
 
+## Realtime world feed (off by default)
+
+Refs #1729, #1727. `scripts/world_feed.gd` (`WorldFeed`) optionally connects to the server's realtime world topic. Researched from the server code on dev (`lib/realtime-world.ts`, `lib/world-realtime-do.ts`, `worker/world-realtime.ts`, `worker/entry.ts`, `lib/protocol-header.ts`, `lib/protocol-envelope.ts`, `tests/realtime-world-1727.test.mjs`, `tests/world-realtime-do-1727.test.mjs`) and harimu-docs `client-protocol-spec` §7.2.
+
+**Gate.** Realtime starts only after the scene's version read, and only when all three hold:
+1. `world/live` is `true` (default `false`), and the scene is not `--offline`, `--shot` or `--bench`;
+2. the `GET /api/version` response carries `Harimu-Protocol: 1` (header names compared case-insensitively, as for the world read);
+3. its `features` map has `"realtimeWorld": true`, the same map-bool rule as `"world-read-pure"` (`WorldSource.has_feature`; a list, a string, `"true"`, `1` or a missing key do not count).
+
+`realtimeWorld` does not need `world-read-pure`: with only `realtimeWorld`, the socket opens and `/api/world` stays on the fixture. With the gate closed there is no socket and no request.
+
+**Protocol (as built on dev).**
+- One WebSocket to `GET /api/realtime` (`wss://` for an `https://` base URL), behind the server flag `HARIMU_REALTIME_WORLD_ENABLED` (GRAY 137; off, the path is a 404). The client offers subprotocol `harimu.v1` (the server echoes it when offered and does not require it) and sends `Harimu-Protocol: 1`. Topic `world` is public: no session, no Origin check.
+- On connect the server sends `hello` (no topic): `{protocol:{min,max}, cityKey:null, topics:["world"], heartbeatMs:20000, staleMs:60000}`.
+- The client sends `{"v":1,"type":"subscribe","topics":["world"]}`. The server answers `world.snapshot` (topic `world`, seq 1, the `GET /api/world/snapshot` shape `{asOf, gameDay, nations[], map, wars[], treaties[], priceIndex, news[]}`) and then one `world.headline` per news item (seq 2..n, `{kind, headline, detail, location, occurredAt}`). A later news row is not pushed; the server has no live fan-out yet.
+- Keepalive: the text `ping` every `heartbeatMs` (20 s). The runtime answers the text `pong` without waking the Durable Object. The server closes a socket idle for 5 minutes with code 4000 `idle`.
+- Envelope `{v, type, topic, seq, at, data}`. Frames that are not envelopes, an unknown `type`, `v` above 1, or a world type on another topic are skipped (#1750 skip-unknown).
+
+**Delivery (§7.2: at most once, in order per topic).**
+- `world.snapshot` is recognised by its type and resets the topic's baseline to its seq.
+- A `world.headline` before the snapshot is dropped.
+- A headline whose seq is not above the last one is a duplicate and is dropped.
+- A gap (seq more than one above the last) sends `{"v":1,"type":"resync","topic":"world"}` and re-reads `GET /api/world/snapshot` over HTTPS. The headline after the gap is kept and becomes the new baseline; the missing items come from the snapshot's `news[]`. A server `resync` on topic `world` does the same.
+
+**Reconnect and fallback.**
+- A lost or refused socket waits with jittered backoff (75 to 100 percent of 1, 2, 4, 8, 16, then 30 s) and reconnects. A socket stuck connecting for 10 s counts as a failure. A socket that delivered a snapshot resets the failure count.
+- After 3 failures in a row, the client reads `GET /api/world/snapshot` (with `Harimu-Protocol: 1`; accepted only with a 200, a `Harimu-Protocol: 1` response header and an `asOf` plus a `news[]` array), and re-reads it every 60 s while the socket stays down. It keeps trying the socket; a new socket snapshot turns the fallback off.
+- `step()` runs once a frame and only polls `WebSocketPeer` and `HTTPRequest`. It never waits, so the walk never blocks, whether realtime is off, refused or failing.
+
+**Headline ticker (UX).** `scripts/headline_ticker.gd` (`HeadlineTicker`) queues `world.headline` items and the scene shows them on a plate under the place panel, top left:
+- Placement: clear of the bottom walk hint and the top-right talk card at text scales 100, 125 and 150 (checked in tests), on its own canvas layer above the name tags.
+- Plate `#0b1c24` with the 2 px `#f6ead3` tag outline. Headline and detail `#f6ead3` on the plate, **14.62:1**. Meta line (`World news · <kind> · <location> · <time>`) `#d0ad54` on the plate, **8.12:1**. The text sits on an opaque plate, so it reads the same on every nation's sky, ground and road; the plate edge (dark plate or light outline) is at least **3.94:1** against all 10 nations' sky, stone and road colours and the measured Aurelle, Kindle and Korund grounds.
+- Each headline shows once, in arrival order, for 3 s plus 60 ms per character (6 to 14 s), then a 0.6 s pause. Repeats (same kind, headline, location and time, for example after a re-subscribe or an HTTPS re-read) are not shown again. At most 12 wait; when full, the oldest waiting one is dropped.
+- Text scale: fonts and the 340 px width follow `--text-scale` (510 px at 150).
+- Motion: a 0.2 s fade-in, no movement. The project has no reduced-motion setting, so the motion stays this small.
+- Wrapping: by hand between words (`HeadlineTicker.wrap_text`); labels never auto-wrap, and a word is never split.
+- Screen readers: the plate is a polite live region.
+
+```sh
+# test-only, debug builds: the fixture's captured headlines in the ticker (for screenshots)
+xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=kindle --test-headlines
+```
+
+**Tests** (stub transports, no network): `tests/stub_socket.gd` stands in for `WebSocketPeer` and `tests/stub_http.gd` for `HTTPRequest`. They cover every gate combination, including the version read; snapshot then headlines in order; duplicates; a headline before the snapshot; a gap with resync and the HTTPS re-read; skip-unknown; the heartbeat; lost sockets, reconnect with backoff, connect timeout, the HTTPS fallback after 3 failures and its 60 s refresh, recovery; refused fallbacks; a real `WebSocketPeer` to a closed local port never blocking a step; the ticker queue, timing, repeats, overflow and wrapping; and the ticker in the scene (placement, text scale, live region, contrast). Breaking the gate, duplicate, gap, before-snapshot, fallback, backoff, repeat or placement logic on purpose makes the suite fail.
+
+**Preview (Dec 16, 2026, about 3 PM PT).** `https://preview.harimu.com/api/version` (build `cbefbbad`, #1745) lists `worldSnapshot`, `mapOverlays`, `mvpJobTypes`, `worldAges`, `faithFestivalHud`, `worldAtlasReads` and `realtimePresence`, but not `realtimeWorld`. `GET /api/realtime` returns 404 and a WebSocket upgrade gets no 101 (that build predates #1760 and #1768). `GET /api/world/snapshot` returns 200 with `Harimu-Protocol: 1`; it was captured once in `fixtures/raw/preview-api-world-snapshot-2026-12-16T2258Z.json` (test input only). So with `world/live=true` on today's preview, the realtime gate stays closed.
+
+**Server gaps.**
+- No `realtimeWorld` key in `PROTOCOL_FEATURES` (`lib/protocol-header.ts`), so `/api/version` never advertises the feed and the gate cannot open against any server yet. The client is built to the spec with stubs.
+- The server ignores a client `resync` (it handles `subscribe` and `ping`), so the client re-reads over HTTPS as §7.2 says.
+- No live fan-out: headlines are only the snapshot's news, sent once per subscribe.
+
 ## Known gaps
 
 - Godot has no hemisphere light. The web's `HemisphereLight` is approximated by a flat ambient; walls read slightly flatter than on the web.
@@ -211,18 +266,18 @@ node --test client-godot/tools/check-export-pack.test.mjs
 
 `tools/check-export-pack.mjs` lists the files in an exported `.pck` and fails if an excluded file is in it or if the world fixture, the data tables, the walk scene or a script is missing. Export output goes outside the repo and is never committed.
 
-Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command.
+Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command: every file in the export folder, sorted by name, stored under its bare name. `gzip -c` also stores the file name in its header, so measure the files under these names.
 
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 59,868 B | 44,432 B |
-| Linux x86_64 | folder total / zip of folder | 73,579,284 B | 28,353,526 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 75,116 B | 59,048 B |
+| Linux x86_64 | folder total / zip of folder | 73,594,532 B | 28,368,116 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 59,868 B | 44,426 B |
+| Web | `index.pck` (game data) | 75,116 B | 59,042 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,909,248 B | 10,211,151 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,924,496 B | 10,225,744 B (zip) |
 
-The game data is small (about 60 KB). Almost all of the size is the engine.
+The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
-**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 44,426 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
+**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 59,042 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).

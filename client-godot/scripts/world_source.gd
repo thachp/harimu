@@ -5,6 +5,8 @@
 ## Messages use the harimu-docs#42 §7.2 envelope `{ v, type, topic, seq, at, data }` (Architect ruling on #1750).
 ## The checked-in fixture is still in the spike's placeholder shape and is adapted on load.
 ## The scene calls load_live(host), snapshot(), nation(), events(), poll(), is_offline() and status_text().
+## The version response's Harimu-Protocol header and features map are kept (version_protocol, version_features) for the realtime
+## gate in WorldFeed, which needs "realtimeWorld": true in the same map.
 class_name WorldSource
 extends RefCounted
 
@@ -42,6 +44,9 @@ var requests := 0
 var world_requests := 0
 var version_requests := 0
 var _settled := false
+## From the GET /api/version response: its Harimu-Protocol header ("" if none) and its features value (null if none or bad JSON).
+var version_protocol := ""
+var version_features: Variant = null
 var base_url := DEFAULT_BASE_URL
 var timeout := DEFAULT_TIMEOUT
 var _request: Node
@@ -130,10 +135,15 @@ static func version_refusal(result: int, code: int, headers: PackedStringArray, 
 ## Only a map with "world-read-pure" set to the boolean true allows a live read. A list, a string, a number, null,
 ## a missing key, or a truthy non-boolean value ("true", 1) does not.
 static func has_pure_read(features: Variant) -> bool:
+	return has_feature(features, PURE_READ_FEATURE)
+
+
+## The map-bool rule for any feature key: true only for a map whose key is the boolean true.
+static func has_feature(features: Variant, key: String) -> bool:
 	if typeof(features) != TYPE_DICTIONARY:
 		return false
 	# Check the type before comparing: "true", 1 or an object would raise a SCRIPT ERROR in `== true` (QA3 nit 1 on #1759).
-	var value: Variant = features.get(PURE_READ_FEATURE, false)
+	var value: Variant = features.get(key, false)
 	return typeof(value) == TYPE_BOOL and value
 
 
@@ -141,6 +151,10 @@ func _on_version(result: int, code: int, headers: PackedStringArray, body: Packe
 	var host: Node = _request.get_parent() if is_instance_valid(_request) else null
 	if is_instance_valid(_request):
 		_request.queue_free()
+	if result == HTTPRequest.RESULT_SUCCESS and code == 200:
+		version_protocol = response_protocol(headers)
+		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
+		version_features = parsed.get("features") if typeof(parsed) == TYPE_DICTIONARY else null
 	var refusal := version_refusal(result, code, headers, body)
 	if refusal != "" or host == null:
 		_fallback(refusal if refusal != "" else "no host for the world read")

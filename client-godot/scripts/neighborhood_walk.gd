@@ -4,6 +4,8 @@
 ## The client cannot sign in yet, so the running walk shows no residents, the same as the signed-out web walk.
 ## `--test-residents` injects the AI sample fixture for screenshots and checks only. Residents carry the web's
 ## name tags (#1714) and E-to-talk.
+## Realtime world feed (WorldFeed, off by default) and a headline ticker under the place panel. `--test-headlines` (debug builds
+## only) queues the fixture's captured headlines for screenshots and checks.
 ## User args (after `--`): --nation=aurelle --graphics=high|low --text-scale=100|125|150
 ##   --shot=/abs/path.png [--shot-frames=12]   save one frame and quit
 ##   --bench=/abs/path.json [--bench-seconds=20] frame times at spawn, then walking, then quit
@@ -53,6 +55,19 @@ var bench := {"spawn": [], "walk": []}
 var last_usec := 0
 var bench_start := 0
 var place_label: Label
+var place_panel: PanelContainer
+## #1729 realtime world feed and headline ticker (UX). Plate #0b1c24 with the 2 px #f6ead3 tag outline, text #f6ead3 (14.62:1),
+## meta line #d0ad54 (8.12:1). Top left under the place panel: clear of the bottom hint and the top-right talk card.
+const TICKER_META := Color("#d0ad54")
+const TICKER_WIDTH := 340.0
+const TICKER_FADE := 0.2
+var feed: WorldFeed
+var ticker := HeadlineTicker.new()
+var ticker_box: PanelContainer
+var ticker_meta: Label
+var ticker_title: Label
+var ticker_detail: Label
+var hud_font_size := BASE_FONT
 
 
 func _ready() -> void:
@@ -70,9 +85,18 @@ func _ready() -> void:
 	_build_hud()
 	# One live read on load, no polling. --offline, and the shot and bench modes, stay on the fixture.
 	var live: bool = bool(WorldSource.setting("live", false)) and not opts.has("offline") and not opts.has("shot") and not opts.has("bench")
+	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
+	feed = WorldFeed.from_settings()
+	feed.headline_received.connect(_on_headline)
 	if live:
 		source.loaded.connect(_refresh_place)
+		source.loaded.connect(_start_feed)
 		source.load_live(self)
+	else:
+		feed.start(self, WorldFeed.gate(bool(WorldSource.setting("live", false)), true, "", null))
+	if test_headlines_enabled(opts):
+		for event in source.events():
+			_on_headline(event.get("data", {}))
 	if opts.has("bench"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -80,6 +104,22 @@ func _ready() -> void:
 
 
 ## QA3 nit: the test-only --test-residents injection works only in debug builds, and --test-residents=false turns it off.
+## Test-only, like --test-residents: queues the fixture's captured world.headline items in the ticker. Debug builds only.
+static func test_headlines_enabled(opts: Dictionary, debug := OS.is_debug_build()) -> bool:
+	if not debug or not opts.has("test-headlines"):
+		return false
+	return str(opts["test-headlines"]).strip_edges().to_lower() not in ["false", "0", "off", "no"]
+
+
+func _start_feed() -> void:
+	if feed.connects == 0:
+		feed.start(self, WorldFeed.gate(true, false, source.version_protocol, source.version_features))
+
+
+func _on_headline(item: Variant) -> void:
+	ticker.push(item)
+
+
 static func test_residents_enabled(opts: Dictionary, debug := OS.is_debug_build()) -> bool:
 	if not debug or not opts.has("test-residents"):
 		return false
@@ -246,6 +286,7 @@ func _build_hud() -> void:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var font_size := roundi(BASE_FONT * text_scale / 100.0)
+	hud_font_size = font_size
 	var hint := Label.new()
 	hint.name = "Hint"
 	hint.text = WalkLogic.walk_talk_prompt(-1, residents)
@@ -271,6 +312,7 @@ func _build_hud() -> void:
 	layer.add_child(box)
 	var nation := source.nation(nation_id)
 	var panel := PanelContainer.new()
+	place_panel = panel
 	panel.add_theme_stylebox_override("panel", style)
 	panel.position = Vector2(12, 12)
 	var info := Label.new()
@@ -284,6 +326,7 @@ func _build_hud() -> void:
 	layer.add_child(panel)
 	_build_tags(layer, font_size)
 	_build_talk(layer, font_size)
+	_build_ticker(font_size)
 	_update_prompt()
 
 
@@ -472,7 +515,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw -= event.relative.x * 0.006
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	frames += 1
 	var forward := Input.get_action_strength("walk_forward") - Input.get_action_strength("walk_back")
 	var strafe := Input.get_action_strength("walk_right") - Input.get_action_strength("walk_left")
@@ -490,6 +533,9 @@ func _process(_delta: float) -> void:
 	_place_camera()
 	_update_tags()
 	_update_prompt()
+	if feed:
+		feed.step(delta)
+	_update_ticker(delta)
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):
@@ -704,3 +750,83 @@ func resident_at(screen: Vector2) -> int:
 		return -1
 	var collider: Object = hit.collider
 	return int(collider.get_meta("resident_index", -1)) if collider.has_meta("resident_index") else -1
+
+
+## The headline ticker: one plate on its own canvas layer above the name tags, top left under the place panel.
+func _build_ticker(font_size: int) -> void:
+	var layer := CanvasLayer.new()
+	layer.layer = 2
+	add_child(layer)
+	ticker_box = PanelContainer.new()
+	ticker_box.name = "Ticker"
+	var style := StyleBoxFlat.new()
+	style.bg_color = HINT_BG
+	style.border_color = HINT_FG
+	style.set_border_width_all(2)
+	style.content_margin_left = 12
+	style.content_margin_right = 12
+	style.content_margin_top = 8
+	style.content_margin_bottom = 8
+	ticker_box.add_theme_stylebox_override("panel", style)
+	ticker_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticker_box.accessibility_live = AccessibilityServer.LIVE_POLITE
+	ticker_box.accessibility_name = "World headline"
+	ticker_box.custom_minimum_size.x = ticker_text_width() + 24.0
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ticker_box.add_child(column)
+	ticker_meta = _ticker_label("TickerMeta", TICKER_META, font_size)
+	ticker_title = _ticker_label("TickerTitle", HINT_FG, roundi(font_size * 1.15))
+	ticker_detail = _ticker_label("TickerDetail", HINT_FG, font_size)
+	for label in [ticker_meta, ticker_title, ticker_detail]:
+		column.add_child(label)
+	ticker_box.visible = false
+	layer.add_child(ticker_box)
+
+
+func _ticker_label(id: String, color: Color, size: int) -> Label:
+	var label := Label.new()
+	label.name = id
+	label.add_theme_color_override("font_color", color)
+	label.add_theme_font_size_override("font_size", size)
+	# Wrapped by hand between words (HeadlineTicker.wrap_text); the label itself never breaks a word.
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func ticker_text_width() -> float:
+	return TICKER_WIDTH * text_scale / 100.0
+
+
+func _show_ticker_item() -> void:
+	if ticker.current.is_empty() or ticker_box == null:
+		return
+	var t := HeadlineTicker.text_of(ticker.current)
+	var width := ticker_text_width()
+	var meta: String = "World news" + (" · " + t.meta if t.meta != "" else "")
+	ticker_meta.text = _wrap_label(ticker_meta, meta, width)
+	ticker_title.text = _wrap_label(ticker_title, t.title, width)
+	ticker_detail.text = _wrap_label(ticker_detail, t.detail, width)
+	ticker_detail.visible = t.detail != ""
+	ticker_box.accessibility_name = "World headline: %s. %s %s" % [t.title, t.detail, t.meta]
+	ticker_box.reset_size()
+
+
+func _wrap_label(label: Label, text: String, width: float) -> String:
+	return HeadlineTicker.wrap_text(text, label.get_theme_font("font"), label.get_theme_font_size("font_size"), width)
+
+
+func _update_ticker(delta: float) -> void:
+	if ticker.step(delta):
+		_show_ticker_item()
+	if ticker_box == null:
+		return
+	ticker_box.visible = not ticker.current.is_empty()
+	if ticker_box.visible:
+		# Fade in only (opacity over 0.2 s), no movement. The project has no reduced-motion setting, so motion stays this subtle.
+		ticker_box.modulate.a = clampf(ticker.shown_for / TICKER_FADE, 0.0, 1.0) if not opts.has("shot") else 1.0
+		# The place panel's laid-out height, or its minimum before the first layout pass.
+		var place_h := maxf(place_panel.size.y, place_panel.get_combined_minimum_size().y)
+		ticker_box.position = Vector2(12, place_panel.position.y + place_h + 8.0)
