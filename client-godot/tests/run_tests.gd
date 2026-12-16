@@ -29,7 +29,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 546
+const EXPECTED_CHECKS := 561
 
 
 var passed := 0
@@ -245,8 +245,8 @@ func test_world_source() -> void:
 
 
 func test_hint() -> void:
-	check(WL.HINT == "W A S D walk · drag to look · Esc back", "the base hint constant is unchanged")
-	check(WL.walk_talk_prompt(-1, []) == WL.WALK_HINT, "with no resident nearby the hint offers E talk")
+	check(WL.HINT == "W A S D walk · drag to look · Esc back", "visitor hint has no E talk")
+	check(not WL.HINT.contains("E talk"), "no talk prompt in visitor mode")
 
 
 func luminance(c: Color) -> float:
@@ -637,6 +637,10 @@ func test_talk_logic() -> void:
 	var people := RS.sample_for("aurelle")
 	check(WL.walk_talk_prompt(0, people) == "E · Talk to %s" % people[0].name, "walkTalkPrompt names the nearest resident")
 	check(WL.walk_talk_prompt(-1, people) == "W A S D walk · drag to look · E talk · Esc back", "walkTalkPrompt falls back to the walk hint")
+	check(WL.walk_talk_prompt(-1, people).contains("E talk"), "E talk appears in the hint when residents are present")
+	check(not WL.walk_talk_prompt(-1, []).contains("E talk") and WL.walk_talk_prompt(-1, []) == WL.HINT, "an empty resident list gets no E talk")
+	var only_you := [{"key": "h:0", "name": "Citizen", "nationId": "aurelle", "kind": "human", "status": "idle", "you": true}]
+	check(not WL.has_talkable_resident(only_you) and not WL.walk_talk_prompt(-1, only_you).contains("E talk"), "a list with only the viewer's own resident gets no E talk")
 	check(WL.walk_talk_prompt(9, people) == WL.WALK_HINT, "walkTalkPrompt: an index past the list gives the walk hint")
 	check(WL.resident_status_label("working") == "Working" and WL.resident_status_label("idle") == "Idle" and WL.resident_status_label("") == "", "residentStatusLabel capitalises the stored status")
 	var working: Array = people.filter(func(p): return p.status == "working")
@@ -668,6 +672,10 @@ func test_talk_scene() -> void:
 		check(scene.talking == -1 and not scene.talk_card.visible and not scene.talk_close.has_focus(), "%s: Esc closes the card" % id)
 		scene.open_talk(1)
 		check(scene.talking == 1 and scene.talk_name.text == people[1].name, "%s: a card can open for another resident" % id)
+		var badge_text: Label = scene.talk_badge.get_child(0)
+		check(people[0].kind == "ai" and scene.talk_badge.visible and badge_text.text == "AI" and scene.talk_badge.tooltip_text == "AI citizen" and scene.talk_badge.accessibility_name == "AI citizen", "%s: AI resident card shows the AI badge beside the name, labelled AI citizen" % id)
+		check(scene.talk_badge.get_parent() == scene.talk_name.get_parent() and scene.talk_badge.get_index() > scene.talk_name.get_index(), "%s: the AI badge sits beside the name" % id)
+		check(scene.talk_line.text.begins_with("AI citizen · "), "%s: the card keeps the AI citizen status line" % id)
 		scene.talk_close.pressed.emit()
 		check(scene.talking == -1 and not scene.talk_card.visible, "%s: the Close button closes the card" % id)
 		# Walk away: out of range, the hint is the walk hint and E does nothing.
@@ -680,8 +688,16 @@ func test_talk_scene() -> void:
 	var visitor := _scene("aurelle")
 	visitor._update_prompt()
 	visitor._unhandled_input(_key(KEY_E))
-	check(visitor.hint_label.text == WL.WALK_HINT and visitor.talking == -1 and not visitor.talk_card.visible, "visitor: no residents, so no talk prompt and E opens nothing")
+	check(visitor.hint_label.text == WL.HINT and not visitor.hint_label.text.contains("E talk") and visitor.talking == -1 and not visitor.talk_card.visible, "visitor: no residents, so no talk prompt and E opens nothing")
 	_drop(visitor)
+	var human := {"key": "h:1", "name": "Citizen", "nationId": "kindle", "kind": "human", "status": "idle", "you": false}
+	var mixed := _scene("kindle", [human] + RS.sample_for("kindle"))
+	mixed.open_talk(0)
+	check(not mixed.talk_badge.visible, "a human resident's card has no AI badge")
+	mixed.open_talk(1)
+	check(mixed.talk_badge.visible, "an AI resident's card after a human one shows the AI badge")
+	_drop(mixed)
+	check(contrast_ratio(NW.AI_BADGE_FG, NW.AI_BADGE_BG) >= 4.5, "AI badge text %.2f:1 >= 4.5:1" % contrast_ratio(NW.AI_BADGE_FG, NW.AI_BADGE_BG))
 	check(contrast_ratio(NW.HINT_FG, NW.HINT_BG) >= 4.5, "prompt and card text on #0b1c24 %.2f:1 >= 4.5:1" % contrast_ratio(NW.HINT_FG, NW.HINT_BG))
 
 

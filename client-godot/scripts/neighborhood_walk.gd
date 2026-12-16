@@ -537,6 +537,10 @@ var talking := -1
 var hint_label: Label
 var talk_card: PanelContainer
 var talk_name: Label
+var talk_badge: PanelContainer
+const AI_BADGE_FG := Color("#cce9df")
+const AI_BADGE_BG := Color("#234a48")
+const AI_BADGE_BORDER := Color("#6c998d")
 var talk_line: Label
 var talk_close: Button
 var press_at := Vector2.ZERO
@@ -558,11 +562,40 @@ func _build_talk(layer: CanvasLayer, font_size: int) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 6)
 	talk_card.add_child(column)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	column.add_child(name_row)
 	talk_name = Label.new()
 	talk_name.name = "TalkName"
 	talk_name.add_theme_color_override("font_color", HINT_FG)
 	talk_name.add_theme_font_size_override("font_size", roundi(font_size * 1.25))
-	column.add_child(talk_name)
+	name_row.add_child(talk_name)
+	# docs §23.2 "AI is always visible": a separate AI badge beside the name of an AI resident, in the web's
+	# .ai-badge style (#cce9df on #234a48, 1 px #6c998d border, 3 px corners). Tooltip and accessible name "AI citizen".
+	talk_badge = PanelContainer.new()
+	talk_badge.name = "TalkAIBadge"
+	var badge_style := StyleBoxFlat.new()
+	badge_style.bg_color = AI_BADGE_BG
+	badge_style.border_color = AI_BADGE_BORDER
+	badge_style.set_border_width_all(1)
+	badge_style.set_corner_radius_all(3)
+	badge_style.content_margin_left = 5
+	badge_style.content_margin_right = 5
+	badge_style.content_margin_top = 2
+	badge_style.content_margin_bottom = 2
+	talk_badge.add_theme_stylebox_override("panel", badge_style)
+	talk_badge.tooltip_text = "AI citizen"
+	talk_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	talk_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	talk_badge.accessibility_name = "AI citizen"
+	var badge_label := Label.new()
+	badge_label.name = "TalkAIBadgeText"
+	badge_label.text = "AI"
+	badge_label.add_theme_color_override("font_color", AI_BADGE_FG)
+	badge_label.add_theme_font_size_override("font_size", roundi(11.0 * text_scale / 100.0))
+	talk_badge.add_child(badge_label)
+	talk_badge.visible = false
+	name_row.add_child(talk_badge)
 	talk_line = Label.new()
 	talk_line.name = "TalkLine"
 	talk_line.add_theme_color_override("font_color", HINT_FG)
@@ -626,6 +659,7 @@ func open_talk(i: int) -> bool:
 	var card := WalkLogic.resident_card(person)
 	talk_name.text = "%s%s" % [card.name, " (you)" if card.you else ""]
 	talk_line.text = WalkLogic.resident_card_line(person)
+	talk_badge.visible = person.get("kind") == "ai"
 	talk_card.visible = true
 	talk_close.grab_focus()
 	return true
