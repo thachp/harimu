@@ -6,6 +6,7 @@ extends SceneTree
 const WL := preload("res://scripts/walk_logic.gd")
 const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
+const NW := preload("res://scripts/neighborhood_walk.gd")
 
 var passed := 0
 var failed := 0
@@ -21,6 +22,7 @@ func _init() -> void:
 	test_walks(v.nations, v.walks)
 	test_world_source()
 	test_hint()
+	test_hud()
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	quit(1 if failed else 0)
 
@@ -127,3 +129,19 @@ func test_world_source() -> void:
 func test_hint() -> void:
 	check(WL.HINT == "W A S D walk · drag to look · Esc back", "visitor hint has no E talk")
 	check(not WL.HINT.contains("E talk"), "no talk prompt in visitor mode")
+
+
+func luminance(c: Color) -> float:
+	var lin := func(v: float) -> float: return v / 12.92 if v <= 0.03928 else pow((v + 0.055) / 1.055, 2.4)
+	return 0.2126 * lin.call(c.r) + 0.7152 * lin.call(c.g) + 0.0722 * lin.call(c.b)
+
+
+func test_hud() -> void:
+	var a := luminance(NW.HINT_FG)
+	var b := luminance(NW.HINT_BG)
+	var ratio := (maxf(a, b) + 0.05) / (minf(a, b) + 0.05)
+	check(ratio >= 4.5, "hint contrast %.2f:1 is at least 4.5:1" % ratio)
+	check(absf(ratio - 14.62) < 0.01, "hint contrast matches the web pill (14.62:1)")
+	check(NW.TEXT_SCALES == [100, 125, 150], "text scale steps 100/125/150")
+	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "walk_back_out"]:
+		check(InputMap.has_action(action) and not InputMap.action_get_events(action).is_empty(), "remappable InputMap action %s" % action)
