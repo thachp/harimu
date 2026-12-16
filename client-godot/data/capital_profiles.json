@@ -1,0 +1,192 @@
+{
+  "kindle": {
+    "capital": "Forgehaven",
+    "spacing": 1,
+    "landmark": "fountain",
+    "palette": {
+      "wall": "#a76643",
+      "roof": "#343e43",
+      "trim": "#cda65b",
+      "stone": "#555c5d"
+    },
+    "scene": {
+      "sky": "#fff3d7",
+      "ground": "#b6714d",
+      "road": "#bb9c61",
+      "hemisphereGround": "#5d412e",
+      "sun": "#ffd794",
+      "sunIntensity": 1
+    }
+  },
+  "confluence": {
+    "capital": "Meetwater",
+    "spacing": 0.94,
+    "landmark": "forum",
+    "palette": {
+      "wall": "#9abcc4",
+      "roof": "#315e78",
+      "trim": "#579ab5",
+      "stone": "#6b8389"
+    },
+    "scene": {
+      "sky": "#eef6d6",
+      "ground": "#66827c",
+      "road": "#6da39c",
+      "hemisphereGround": "#274969",
+      "sun": "#fde2b2",
+      "sunIntensity": 0.98
+    }
+  },
+  "meridian": {
+    "capital": "Steamgate",
+    "spacing": 0.92,
+    "landmark": "beacon",
+    "palette": {
+      "wall": "#ad969f",
+      "roof": "#574659",
+      "trim": "#b88cac",
+      "stone": "#716975"
+    },
+    "scene": {
+      "sky": "#fef3d9",
+      "ground": "#947a6d",
+      "road": "#de896c",
+      "hemisphereGround": "#434751",
+      "sun": "#ffdba3",
+      "sunIntensity": 0.97
+    }
+  },
+  "korund": {
+    "capital": "Stonehearth",
+    "spacing": 0.88,
+    "landmark": "spire",
+    "palette": {
+      "wall": "#929890",
+      "roof": "#465454",
+      "trim": "#aabbb3",
+      "stone": "#687774"
+    },
+    "scene": {
+      "sky": "#fff3d7",
+      "ground": "#887e6e",
+      "road": "#c29850",
+      "hemisphereGround": "#43493f",
+      "sun": "#ffe097",
+      "sunIntensity": 0.94
+    }
+  },
+  "aurelle": {
+    "capital": "Highspire",
+    "spacing": 0.9,
+    "landmark": "spire",
+    "palette": {
+      "wall": "#e8e2ca",
+      "roof": "#7eaaa8",
+      "trim": "#d0ad54",
+      "stone": "#c9c9b9"
+    },
+    "scene": {
+      "sky": "#fcf3de",
+      "ground": "#7f7e7e",
+      "road": "#b99d58",
+      "hemisphereGround": "#294b5e",
+      "sun": "#ffe296",
+      "sunIntensity": 0.98
+    }
+  },
+  "ilmar": {
+    "capital": "Mirrorhall",
+    "spacing": 0.86,
+    "landmark": "beacon",
+    "palette": {
+      "wall": "#e4d9b5",
+      "roof": "#8b7840",
+      "trim": "#e0bb59",
+      "stone": "#a69f82"
+    },
+    "scene": {
+      "sky": "#fef3d7",
+      "ground": "#837e96",
+      "road": "#b79e5b",
+      "hemisphereGround": "#3f4564",
+      "sun": "#ffe29c",
+      "sunIntensity": 1
+    }
+  },
+  "hoarvale": {
+    "capital": "Rimehall",
+    "spacing": 1.04,
+    "landmark": "fountain",
+    "palette": {
+      "wall": "#b4c8c9",
+      "roof": "#42747e",
+      "trim": "#8ac1c6",
+      "stone": "#71888d"
+    },
+    "scene": {
+      "sky": "#fcf3df",
+      "ground": "#6c8087",
+      "road": "#97999a",
+      "hemisphereGround": "#2b4b59",
+      "sun": "#fae3b7",
+      "sunIntensity": 0.96
+    }
+  },
+  "varkand": {
+    "capital": "Watchfast",
+    "spacing": 1.02,
+    "landmark": "spire",
+    "palette": {
+      "wall": "#7e8a78",
+      "roof": "#364a43",
+      "trim": "#a6a078",
+      "stone": "#535f59"
+    },
+    "scene": {
+      "sky": "#fef3d9",
+      "ground": "#8b6969",
+      "road": "#b08883",
+      "hemisphereGround": "#3c494e",
+      "sun": "#ffc69a",
+      "sunIntensity": 0.86
+    }
+  },
+  "veldwood": {
+    "capital": "Ringhall",
+    "spacing": 0.84,
+    "landmark": "forum",
+    "palette": {
+      "wall": "#b1a981",
+      "roof": "#426b42",
+      "trim": "#96b66d",
+      "stone": "#7e8d70"
+    },
+    "scene": {
+      "sky": "#fff3d7",
+      "ground": "#5a8563",
+      "road": "#c2984d",
+      "hemisphereGround": "#2a4e3c",
+      "sun": "#ffe095",
+      "sunIntensity": 0.98
+    }
+  },
+  "fulmara": {
+    "capital": "Arcport",
+    "spacing": 0.98,
+    "landmark": "beacon",
+    "palette": {
+      "wall": "#c5b4d1",
+      "roof": "#574075",
+      "trim": "#b598d3",
+      "stone": "#8a8098"
+    },
+    "scene": {
+      "sky": "#fef3dc",
+      "ground": "#697e95",
+      "road": "#9e91ac",
+      "hemisphereGround": "#44436b",
+      "sun": "#e5e7d3",
+      "sunIntensity": 1
+    }
+  }
+}

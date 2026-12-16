@@ -1,0 +1,189 @@
+{
+  "source": {
+    "request": "GET https://preview.harimu.com/api/world",
+    "capturedAt": "2026-12-16T16:51:55Z",
+    "raw": "raw/preview-api-world-2026-12-16T1651Z.json",
+    "note": "Captured once. /api/world advances the sim on every call, so it is never polled. Visitor mode: no sign-in, no /api/city."
+  },
+  "snapshot": {
+    "type": "world.snapshot",
+    "version": 1,
+    "seq": 0,
+    "at": 1797439914,
+    "payload": {
+      "clock": {
+        "gameDay": 770,
+        "nowSeconds": 1797439914,
+        "latestTick": 650,
+        "cadenceSeconds": 7200,
+        "compression": 12
+      },
+      "nations": [
+        {
+          "id": "kindle",
+          "name": "Kindle Republic",
+          "shortName": "Kindle",
+          "capital": "Forgehaven",
+          "population": "1.42m",
+          "populationBand": "thriving",
+          "color": "#cf4b32",
+          "softColor": "#edc1b8",
+          "motto": "Anyone can rise - and anyone can fall.",
+          "government": "Liberal democracy"
+        },
+        {
+          "id": "confluence",
+          "name": "The Confluence",
+          "shortName": "Confluence",
+          "capital": "Meetwater",
+          "population": "1.16m",
+          "populationBand": "coming-soon",
+          "color": "#2776a6",
+          "softColor": "#b7d4e5",
+          "motto": "Many rivers, one current.",
+          "government": "Single-party socialist state"
+        },
+        {
+          "id": "meridian",
+          "name": "Meridian",
+          "shortName": "Meridian",
+          "capital": "Steamgate",
+          "population": "1.87m",
+          "populationBand": "coming-soon",
+          "color": "#a1639c",
+          "softColor": "#dec7dc",
+          "motto": "Order today, prosperity tomorrow.",
+          "government": "Party-state"
+        },
+        {
+          "id": "korund",
+          "name": "Korund",
+          "shortName": "Korund",
+          "capital": "Stonehearth",
+          "population": "1.31m",
+          "populationBand": "needs-citizens",
+          "color": "#75654e",
+          "softColor": "#d3cabd",
+          "motto": "Nobody falls through the stone.",
+          "government": "Full communism; leader for life"
+        },
+        {
+          "id": "aurelle",
+          "name": "Aurelle",
+          "shortName": "Aurelle",
+          "capital": "Highspire",
+          "population": "924k",
+          "populationBand": "needs-citizens",
+          "color": "#94afbf",
+          "softColor": "#d9e2e8",
+          "motto": "Win the crown's favor - or take the crown.",
+          "government": "Absolute hereditary monarchy"
+        },
+        {
+          "id": "ilmar",
+          "name": "Ilmar Sanctum",
+          "shortName": "Ilmar",
+          "capital": "Mirrorhall",
+          "population": "778k",
+          "populationBand": "coming-soon",
+          "color": "#d3a72f",
+          "softColor": "#efe1af",
+          "motto": "Every duty is a step toward the light.",
+          "government": "Theocracy"
+        },
+        {
+          "id": "hoarvale",
+          "name": "Hoarvale",
+          "shortName": "Hoarvale",
+          "capital": "Rimehall",
+          "population": "1.09m",
+          "populationBand": "coming-soon",
+          "color": "#45a7b8",
+          "softColor": "#bee0e5",
+          "motto": "The Crown endures; governments answer to you.",
+          "government": "Constitutional monarchy"
+        },
+        {
+          "id": "varkand",
+          "name": "Varkand",
+          "shortName": "Varkand",
+          "capital": "Watchfast",
+          "population": "846k",
+          "populationBand": "coming-soon",
+          "color": "#526b68",
+          "softColor": "#c5d0ce",
+          "motto": "Order first. Everything else after.",
+          "government": "Military junta"
+        },
+        {
+          "id": "veldwood",
+          "name": "Veldwood",
+          "shortName": "Veldwood",
+          "capital": "Ringhall",
+          "population": "1.04m",
+          "populationBand": "coming-soon",
+          "color": "#5b8d42",
+          "softColor": "#c9dcbf",
+          "motto": "Every voice, every season.",
+          "government": "Federal direct democracy"
+        },
+        {
+          "id": "fulmara",
+          "name": "Fulmara",
+          "shortName": "Fulmara",
+          "capital": "Arcport",
+          "population": "1.22m",
+          "populationBand": "coming-soon",
+          "color": "#6440a0",
+          "softColor": "#cbbde1",
+          "motto": "Fortune is the franchise.",
+          "government": "Mercantile oligarchic republic"
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "type": "world.headline",
+      "version": 1,
+      "seq": 1,
+      "at": 1797439914,
+      "payload": {
+        "id": 1,
+        "kind": "Work",
+        "headline": "Capacity grant closes",
+        "detail": "Forgehaven closes allocations for tomorrow’s savanna harvest.",
+        "location": "Forgehaven",
+        "occurredAt": "Today · 20:00"
+      }
+    },
+    {
+      "type": "world.headline",
+      "version": 1,
+      "seq": 2,
+      "at": 1797439914,
+      "payload": {
+        "id": 2,
+        "kind": "Civic",
+        "headline": "District assembly session",
+        "detail": "The eastern waterworks proposal enters public debate.",
+        "location": "Forgehaven East",
+        "occurredAt": "Day 43 · 09:00"
+      }
+    },
+    {
+      "type": "world.headline",
+      "version": 1,
+      "seq": 3,
+      "at": 1797439914,
+      "payload": {
+        "id": 3,
+        "kind": "Ballot",
+        "headline": "Trade corridor vote",
+        "detail": "Citizens decide the Kindle-Confluence corridor mandate.",
+        "location": "Kindle Assembly",
+        "occurredAt": "Day 45 · 18:00"
+      }
+    }
+  ]
+}

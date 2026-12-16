@@ -333,7 +333,9 @@
       // #1744: Harimu-Protocol: 1 response header on every /api/* response, GET /api/version gains protocol { min, max } and features, and an unsupported Harimu-Protocol request header gets 426 protocol_unsupported (harimu-docs#42 §6, A3). No DB reads, writes or advanceWorld. Off: every response is byte-identical to today and the request header is ignored. GRAY 133 (HARIMU_GRAY_PACK_2, dense index 132). Preview-on, production-off.
       "HARIMU_PROTOCOL_HEADER_ENABLED": "false",
       // #1727 build (a): protocol message envelope { v, type, topic, seq, at, data } (harimu-docs#42 §7.2), the error message type and the skip-unknown rule (lib/protocol-envelope.ts; #1747 item 2). Nothing sends envelopes yet, so no response changes. GRAY 134 (HARIMU_GRAY_PACK_2, dense index 133). Preview-on, production-off.
-      "HARIMU_PROTOCOL_ENVELOPE_ENABLED": "false"
+      "HARIMU_PROTOCOL_ENVELOPE_ENABLED": "false",
+      // #1727 item (b): nations[] in GET /api/world and GET /api/world/snapshot gain capitalCityId (the capital's catalog slug), and public GET /api/cities/summary?cityId=<id> returns the visitor city summary (lib/city-summary.ts; #1747 items 3-5). Flag off: both world reads are byte-identical and the summary is a 404 before any read. GRAY 135 (HARIMU_GRAY_PACK_2, dense index 134). Preview-on, production-off.
+      "HARIMU_CITY_ID_SUMMARY_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",
