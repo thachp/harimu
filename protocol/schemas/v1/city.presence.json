@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 city.presence. topic is city:<bare slug> (§7.2, ruling 7781043230). The spec example data is an empty object; no field list is published and no producer emits this type yet.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type", "topic", "seq", "at", "data"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "const": "city.presence" },
+    "topic": { "type": "string", "pattern": "^city:[a-z0-9-]{1,64}$" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "integer", "minimum": 0 },
+    "data": { "type": "object", "additionalProperties": false }
+  }
+}

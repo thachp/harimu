@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 client ping object {v, type}. The bare string ping is the legacy heartbeat and is not this JSON envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "const": "ping" }
+  }
+}
