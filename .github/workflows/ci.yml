@@ -74,7 +74,7 @@ jobs:
     # Throwaway runner-local service with a fixed test password; no secrets. Other Postgres tests keep using PGlite.
     services:
       postgres:
-        image: postgres:17
+        image: public.ecr.aws/docker/library/postgres:17
         env:
           POSTGRES_PASSWORD: pw
         ports:
