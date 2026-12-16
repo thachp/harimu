@@ -45,6 +45,22 @@ test('flags: GRAY 135 at dense index 134, preview "true", production "false"; ne
   for (const m of ['lib/city-summary.ts', 'app/api/cities/summary/route.ts', 'lib/neighborhood-walk.ts', 'lib/city-presence.ts']) assert.ok(helper.includes(`'${m}'`), m);
 });
 
+test('ARC ruling on #1727 (7781043230): city ids are globally unique, so the §7.2 topic city:<id> uses the bare slug the summary route takes', () => {
+  const owners = new Map();
+  const add = (id, nation) => owners.set(id, (owners.get(id) ?? new Set()).add(nation));
+  for (const n of nations) {
+    for (const c of [...cities.citiesForNation(n), ...cities.residentCitiesForNation(n), ...cities.gatedResidentCitiesForNation(n)]) add(c.id, n);
+    const o = cities.outpostCityForNation(n); if (o) add(o.id, n);
+  }
+  const slugs = [...owners.keys()];
+  assert.ok(slugs.length >= 45, `collected ${slugs.length} distinct slugs`);
+  assert.equal(new Set(slugs).size, slugs.length, 'catalog slugs are a Set with the same size');
+  assert.deepEqual(slugs.filter(id => owners.get(id).size > 1), [], 'no slug belongs to two nations: globally unique, not just per nation');
+  const founded = /^city-[a-z]+-\d+-\d+$/;
+  assert.deepEqual(slugs.filter(id => founded.test(id) || id.startsWith('city-')), [], 'no catalog slug can collide with a founded id city-<nation>-<x>-<y>');
+  for (const id of ['city-kindle-21-13', 'city-korund-0-0', 'city-aurelle-123-45']) assert.ok(founded.test(id));
+});
+
 test('city ids are stable catalog slugs, unique across all nations, outposts and gated residents, and never display names', () => {
   const all = [];
   for (const n of nations) {
