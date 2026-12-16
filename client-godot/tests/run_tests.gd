@@ -8,6 +8,7 @@ const WL := preload("res://scripts/walk_logic.gd")
 const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
+const RS := preload("res://scripts/residents.gd")
 
 # Checked again at runtime so a script that failed to compile is reported and
 # fails the run. Refs #1729, QA3 review of #1747.
@@ -16,11 +17,12 @@ const SCRIPT_PATHS := {
 	"WS": "res://scripts/world_source.gd",
 	"PD": "res://scripts/place_data.gd",
 	"NW": "res://scripts/neighborhood_walk.gd",
+	"RS": "res://scripts/residents.gd",
 }
-const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData"]
+const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 172
+const EXPECTED_CHECKS := 265
 
 
 var passed := 0
@@ -28,7 +30,23 @@ var failed := 0
 var tol := 1e-6
 
 
+# The scene tests need the root window in the tree, which happens after _init, so they run on the first frame.
+var started := false
+
+
 func _init() -> void:
+	pass
+
+
+func _process(_delta: float) -> bool:
+	if started:
+		return false
+	started = true
+	_run()
+	return false
+
+
+func _run() -> void:
 	if not scripts_load():
 		printerr("run_tests: a script failed to load or a class is missing; run --headless --import first on a fresh checkout")
 		quit(2)
@@ -42,6 +60,9 @@ func _init() -> void:
 	test_world_source()
 	test_hint()
 	test_hud()
+	test_resident_spots(v["residentSpots"])
+	test_residents_fixture()
+	test_resident_scene()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	if ran != EXPECTED_CHECKS:
@@ -74,7 +95,7 @@ func scripts_load() -> bool:
 		if not known.has(c):
 			printerr("MISSING CLASS ", c)
 			ok = false
-	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW}
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "RS": RS}
 	for key in preloaded:
 		var ps: Variant = preloaded[key]
 		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
@@ -201,3 +222,68 @@ func test_hud() -> void:
 	check(NW.TEXT_SCALES == [100, 125, 150], "text scale steps 100/125/150")
 	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "walk_back_out"]:
 		check(InputMap.has_action(action) and not InputMap.action_get_events(action).is_empty(), "remappable InputMap action %s" % action)
+
+
+func test_resident_spots(by_count: Dictionary) -> void:
+	for key in by_count:
+		var want: Array = by_count[key]
+		var got := WL.resident_spots(int(key))
+		check(got.size() == want.size(), "residentSpots %s count" % key)
+		for i in mini(got.size(), want.size()):
+			check(near(got[i].x, want[i].x) and near(got[i].z, want[i].z), "residentSpots %s #%d" % [key, i])
+
+
+func test_residents_fixture() -> void:
+	var rs := RS.from_fixture()
+	check(rs.nations().size() == 10, "residents fixture covers 10 nations")
+	var world := WS.from_fixture()
+	check(int(rs.source.get("nowSeconds", 0)) == int(world.snapshot().get("at", -1)), "residents fixture uses the world fixture clock")
+	var counts := {"aurelle": 3, "kindle": 3, "korund": 3, "meridian": 0, "confluence": 0, "ilmar": 0, "hoarvale": 0, "varkand": 0, "veldwood": 0, "fulmara": 0}
+	for id in counts:
+		check(rs.residents_for(id).size() == counts[id], "%s capital has %d AI residents" % [id, counts[id]])
+	var names := func(id: String) -> Array: return rs.residents_for(id).map(func(r): return r.name)
+	check(names.call("aurelle") == ["Aelis of Windrest", "Sieran Vale", "Corwen Highmere"], "aurelle AI residents are the Highspire Notable sample")
+	check(names.call("kindle") == ["Kaya Tarrek", "Mara Vale", "Odo Brasswell"], "kindle AI residents are the Forgehaven Notable sample")
+	check(names.call("korund") == ["Vardo Krel", "Strova Gren", "Gruna Toss"], "korund AI residents are the Stonehearth Notable sample")
+	check(rs.city_id("aurelle") == "highspire" and rs.city_id("kindle") == "forgehaven", "residents are for the capital city id")
+	var all_ai := true
+	var none_you := true
+	for id in counts:
+		for r in rs.residents_for(id):
+			all_ai = all_ai and r.get("kind") == "ai"
+			none_you = none_you and r.get("you") == false
+	check(all_ai, "visitor residents are all AI")
+	check(none_you, "no visitor resident is 'you'")
+	check(rs.residents_for("atlantis").is_empty(), "unknown nation has no residents")
+
+
+func _scene(id: String) -> Node3D:
+	var scene: Node3D = load("res://scenes/neighborhood_walk.tscn").instantiate()
+	scene.nation_id = id
+	root.add_child(scene)
+	return scene
+
+
+func test_resident_scene() -> void:
+	var rs := RS.from_fixture()
+	for id in ["aurelle", "kindle", "korund", "meridian"]:
+		var scene := _scene(id)
+		var people := rs.residents_for(id)
+		var spots := WL.resident_spots(people.size())
+		check(scene.resident_nodes.size() == people.size(), "%s scene draws one capsule per resident (%d)" % [id, people.size()])
+		var mark := Color(PD.crest(id).get("mark", "#d0ad54"))
+		var placed := true
+		var colored := true
+		var named := true
+		for i in scene.resident_nodes.size():
+			var node: MeshInstance3D = scene.resident_nodes[i]
+			placed = placed and near(node.position.x, spots[i].x) and near(node.position.y, 0.7) and near(node.position.z, spots[i].z)
+			colored = colored and node.material_override.albedo_color.is_equal_approx(mark)
+			named = named and node.get_meta("resident").name == people[i].name
+		check(placed, "%s residents stand on the residentSpots ring at y 0.7" % id)
+		check(colored, "%s AI residents use the crest mark colour" % id)
+		check(named, "%s resident capsules carry their resident row" % id)
+		check(scene.plots.size() == 4, "%s keeps 4 houses" % id)
+		check(scene.avatar != null and near(scene.avatar.position.z, -2.0), "%s walker avatar still at spawn" % id)
+		root.remove_child(scene)
+		scene.free()

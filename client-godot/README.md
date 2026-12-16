@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 172 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 265 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -23,6 +23,7 @@ Node checks (the JSON tables and test vectors against the TypeScript):
 node --experimental-strip-types --test client-godot/tools/data-drift.test.mjs
 node --experimental-strip-types client-godot/tools/sync-data.mjs      # rewrite data/*.json from lib/
 node --experimental-strip-types client-godot/tools/gen-vectors.mjs    # rewrite tests/vectors.json from lib/
+node --experimental-strip-types client-godot/tools/build-residents-fixture.mjs [--check]   # rewrite / verify fixtures/residents-visitor.json from lib/
 ```
 
 They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing to the web app or its CI.
@@ -32,18 +33,26 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | Path | What |
 |---|---|
 | `scenes/neighborhood_walk.tscn` | Main scene: one Node3D with the walk script |
-| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, avatar, camera and HUD; input; shot and bench modes |
-| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts) |
+| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes |
+| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts) |
 | `scripts/world_source.gd` | **The only data adapter.** Reads the fixture today; a P1 client replaces it |
 | `scripts/place_data.gd` | Reads `data/*.json` |
+| `scripts/residents.gd` | Reads `fixtures/residents-visitor.json`: the visitor residents of each capital |
 | `data/*.json` | Kits, capital palettes and scene colours, crest colours copied from `lib/` by `tools/sync-data.mjs` |
 | `fixtures/world-visitor.json` | Protocol messages built from one capture of `GET /api/world` |
+| `fixtures/residents-visitor.json` | Visitor residents per capital, generated from `aiCoResidents` by `tools/build-residents-fixture.mjs` |
 | `fixtures/raw/` | That capture, unchanged (Dec 16, 2026 16:51:55 UTC) |
 | `tests/run_tests.gd`, `tests/vectors.json` | Headless tests; vectors come from the TypeScript, tolerance 1e-6 |
 
 ## Visitor mode
 
-No sign-in, no `/api/city`, no residents. So there are no resident capsules, name tags or E-to-talk card, and the hint is `W A S D walk · drag to look · Esc back`. The one capsule is the walker's own avatar, as on the web.
+No sign-in and no `/api/city` (it needs a citizen, 401 signed out). On the web the walk's residents are `coResidents` from `GET /api/city`: up to 12 humans plus 3 AI. The AI part, `aiCoResidents(nationId, cityId, now)` in `lib/city-location.ts`, is deterministic: 3 of the nation's Notables (`nationNotables`), picked by a hash of city and Notable id, with a cosmetic working/idle status from the hour. So a visitor sees only those AI residents, and nobody is "you".
+
+`tools/build-residents-fixture.mjs` runs that TypeScript for each nation's capital at the world fixture's clock (`snapshot.at`, 1797439914) and writes `fixtures/residents-visitor.json`. Only Aurelle, Kindle and Korund have active Notables, so only their capitals have residents (3 each, real Notable names). The other 7 nations, Meridian among them, have an empty AI cast and so no residents. The Wave 2 Notable roster (`lib/wave2-notable-roster.ts`) is marked inactive and is not read by `nationNotables`, so it is not used. No resident is invented.
+
+In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. Name tags and E-to-talk are later follow-ups, so the hint stays `W A S D walk · drag to look · Esc back`.
+
+The runner now starts its tests on the first frame (`_process`), because the scene tests add the walk scene to the tree, and the root window is not in the tree during `_init`.
 
 ## Data: the fixture as protocol messages
 
