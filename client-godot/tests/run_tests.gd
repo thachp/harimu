@@ -26,7 +26,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 497
+const EXPECTED_CHECKS := 505
 
 
 var passed := 0
@@ -36,6 +36,7 @@ var tol := 1e-6
 
 # The scene tests need the root window in the tree, which happens after _init, so they run on the first frame.
 var started := false
+var error_counter: Logger = null
 
 
 func _init() -> void:
@@ -43,6 +44,9 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> bool:
+	if error_counter == null:
+		error_counter = load("res://tests/error_counter.gd").new()
+		OS.add_logger(error_counter)
 	if started:
 		return false
 	started = true
@@ -73,8 +77,16 @@ func _run() -> void:
 	test_talk_logic()
 	test_talk_scene()
 	await test_talk_click()
+	test_test_residents_flag()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
+	var script_errors: int = error_counter.script_errors if error_counter else 0
+	if script_errors > 0:
+		for m in error_counter.messages:
+			printerr("run_tests: SCRIPT ERROR ", m)
+		printerr("run_tests: %d SCRIPT ERROR line(s) during the run, failing" % script_errors)
+		quit(1)
+		return
 	if ran != EXPECTED_CHECKS:
 		printerr("run_tests: %d of %d checks ran; %d skipped, failing" % [ran, EXPECTED_CHECKS, EXPECTED_CHECKS - ran])
 		quit(3)
@@ -673,3 +685,12 @@ func test_talk_click() -> void:
 	scene._unhandled_input(_mouse(ground, false))
 	check(scene.talking == -1, "a click on the ground opens nothing")
 	_drop(scene)
+
+
+func test_test_residents_flag() -> void:
+	check(NW.test_residents_enabled({}, true) == false, "--test-residents absent: no injection")
+	check(NW.test_residents_enabled({"test-residents": "true"}, true) == true, "--test-residents in a debug build: injection")
+	for off in ["false", "0", "off", "FALSE"]:
+		check(NW.test_residents_enabled({"test-residents": off}, true) == false, "--test-residents=%s turns it off" % off)
+	check(NW.test_residents_enabled({"test-residents": "true"}, false) == false, "--test-residents does nothing outside debug builds")
+	check(OS.is_debug_build(), "the test runner is a debug build, so --test-residents works for screenshots")
