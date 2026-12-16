@@ -33,7 +33,7 @@ const REQUIRED = [
   'data/nation_crests.json',
   'data/place_kits.json',
   /^scenes\/neighborhood_walk\.tscn(\.remap)?$/,
-  ...['neighborhood_walk', 'walk_logic', 'world_source', 'place_data', 'residents'].map(s => new RegExp(`^scripts/${s}\\.(gd|gdc|gd\\.remap)$`)),
+  ...['neighborhood_walk', 'walk_logic', 'world_source', 'place_data', 'residents', 'world_feed', 'headline_ticker'].map(s => new RegExp(`^scripts/${s}\\.(gd|gdc|gd\\.remap)$`)),
 ];
 
 export function checkPack(files) {
