@@ -37,6 +37,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> => value !==
 const isCount = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 /** seq starts at 1 (ARC ruling on #1727); seq 0 is not reserved. */
 const isSeq = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
+const isHttpStatus = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 100 && value <= 599;
+/** QA1 nit 1 on #1752: world.snapshot and world.headline are messages on topic `world` (§7.2 type row, ARC ruling on #1727). */
+export const WORLD_TOPIC_TYPES: readonly string[] = Object.freeze(['world.snapshot', 'world.headline']);
+const ERROR_DATA_KEYS: readonly string[] = ['error', 'reason', 'status'];
 const isMajor = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 const isType = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(value);
 /** `world`, `player:me`, `city:<id>`, `region:<id>`, `nation:<id>` (A5), plus `chat:city` from the client subscribe example. */
@@ -53,7 +57,7 @@ export function buildEnvelope<D>(type: string, data: D, options: { seq: number; 
 export function errorEnvelope(data: ProtocolErrorData, options: { seq: number; at: number; topic?: string; v?: number }): ProtocolEnvelope<ProtocolErrorData> {
   if (!isRecord(data) || typeof data.error !== 'string') throw new TypeError('invalid protocol error: error must be a string');
   if (data.reason !== undefined && typeof data.reason !== 'string') throw new TypeError('invalid protocol error: reason must be a string');
-  if (data.status !== undefined && !isCount(data.status)) throw new TypeError('invalid protocol error: status must be an HTTP status');
+  if (data.status !== undefined && !isHttpStatus(data.status)) throw new TypeError('invalid protocol error: status must be an HTTP status');
   const clean: ProtocolErrorData = { error: data.error, ...(data.reason !== undefined ? { reason: data.reason } : {}), ...(data.status !== undefined ? { status: data.status } : {}) };
   return buildEnvelope(ERROR_MESSAGE_TYPE, clean, options);
 }
@@ -70,12 +74,23 @@ export function envelopeProblem(value: unknown): string | null {
   return null;
 }
 
-/** null when an `error` message's data is { error: string, reason?: string, status?: integer }, otherwise why not. */
+/** null when an `error` message's data is { error: string, reason?: string, status?: integer 100–599 } with no other keys, otherwise why not
+ *  (QA1 nit 2 on #1752). */
 export function errorDataProblem(data: unknown): string | null {
   if (!isRecord(data)) return 'error data must be an object';
   if (typeof data.error !== 'string') return 'error data.error must be a string';
   if (data.reason !== undefined && typeof data.reason !== 'string') return 'error data.reason must be a string';
-  if (data.status !== undefined && !isCount(data.status)) return 'error data.status must be an integer';
+  if (data.status !== undefined && !isHttpStatus(data.status)) return 'error data.status must be an HTTP status (integer 100 to 599)';
+  const extra = Object.keys(data).find(key => !ERROR_DATA_KEYS.includes(key));
+  if (extra !== undefined) return `error data has an unknown key: ${extra}`;
+  return null;
+}
+
+/** null when a supported world.snapshot or world.headline is well-formed, otherwise why not. Its data must be an object.
+ *  A topic, when present, must be `world`. An absent topic is accepted: §7.2 does not make topic required and its hello example carries none. */
+export function worldMessageProblem(m: ProtocolEnvelope): string | null {
+  if (m.topic !== undefined && m.topic !== 'world') return `${m.type} belongs to topic world`;
+  if (!isRecord(m.data)) return `${m.type} data must be an object`;
   return null;
 }
 
@@ -103,5 +118,6 @@ export function decodeEnvelope(text: string, known: Iterable<string>, supportedM
   if (!types.has(m.type)) return { ok: false, skip: true, reason: 'unknown_type', type: m.type, v: m.v };
   // Per-type data check for supported messages only: a skipped message is never inspected further.
   if (m.type === ERROR_MESSAGE_TYPE) { const problem = errorDataProblem(m.data); if (problem) return { ok: false, skip: false, reason: 'malformed', problem }; }
+  if (WORLD_TOPIC_TYPES.includes(m.type)) { const problem = worldMessageProblem(m); if (problem) return { ok: false, skip: false, reason: 'malformed', problem }; }
   return { ok: true, message: { v: m.v, type: m.type, ...(m.topic !== undefined ? { topic: m.topic } : {}), seq: m.seq, at: m.at, data: m.data } };
 }
