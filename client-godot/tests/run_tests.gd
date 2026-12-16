@@ -10,11 +10,13 @@ const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
 const RS := preload("res://scripts/residents.gd")
-const WF := preload("res://scripts/world_feed.gd")
-const HT := preload("res://scripts/headline_ticker.gd")
+# WF and HT are loaded at runtime too (QA3 blocker on #1773): as top-level preloads they made run_tests.gd itself
+# fail to parse on a fresh checkout without --import, so Godot exited 1 before scripts_load() could report exit 2.
 # Loaded at runtime, not preloaded: a preload of a stub_http.gd that does not compile stops run_tests.gd itself
 # from compiling, and Godot then exits 1 before scripts_load() can report exit 2 (QA3 nit 3 on #1759).
 var StubHttp: GDScript
+var WF: GDScript
+var HT: GDScript
 const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
 
 
@@ -34,7 +36,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 668
+const EXPECTED_CHECKS := 676
 
 
 var passed := 0
@@ -93,6 +95,7 @@ func _run() -> void:
 	await test_feed_stream()
 	await test_feed_reconnect()
 	await test_feed_never_blocks()
+	test_feed_exit()
 	test_ticker()
 	await test_ticker_scene()
 	var ran := passed + failed
@@ -118,6 +121,8 @@ func scripts_load() -> bool:
 	var ok := true
 	StubHttp = load("res://tests/stub_http.gd") if ResourceLoader.exists("res://tests/stub_http.gd") else null
 	StubSocket = load("res://tests/stub_socket.gd") if ResourceLoader.exists("res://tests/stub_socket.gd") else null
+	WF = load("res://scripts/world_feed.gd") if ResourceLoader.exists("res://scripts/world_feed.gd") else null
+	HT = load("res://scripts/headline_ticker.gd") if ResourceLoader.exists("res://scripts/headline_ticker.gd") else null
 	for key in SCRIPT_PATHS:
 		var path: String = SCRIPT_PATHS[key]
 		var script: Variant = load(path) if ResourceLoader.exists(path) else null
@@ -847,13 +852,13 @@ func _env(type: String, seq: int, data: Variant, topic := "world", v := 1) -> Di
 	return out
 
 
-func _feed(snapshot_reply: Dictionary = {}) -> WF:
+func _feed(snapshot_reply: Dictionary = {}) -> RefCounted:
 	sockets = []
 	next_connect_result = OK
 	stub = StubHttp.new()
 	var body := FileAccess.get_file_as_string(RAW_SNAPSHOT)
 	stub.reply_map = {"/api/world/snapshot": snapshot_reply if not snapshot_reply.is_empty() else reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), body)}
-	var feed := WF.new()
+	var feed: RefCounted = WF.new()
 	feed.base_url = "https://preview.harimu.com"
 	feed.socket_factory = _new_socket
 	feed.http_transport = _stub
@@ -953,6 +958,20 @@ func test_feed_stream() -> void:
 	s.push(_env("world.headline", 8, items[1]))
 	feed.step(0.016)
 	check(feed.last_seq == 8 and feed.gaps == 1, "seq 8 after the gap is in order")
+
+	var many: RefCounted = _feed()
+	many.start(root, "")
+	var ms: RefCounted = sockets[0]
+	ms.ready_state = WebSocketPeer.STATE_OPEN
+	ms.push(_env("world.snapshot", 1, raw))
+	var base: Dictionary = items[0]
+	for i in 70:
+		var copy: Dictionary = base.duplicate()
+		copy.occurredAt = "Day %d" % i
+		ms.push(_env("world.headline", i + 2, copy))
+	many.step(0.016)
+	check(many.headlines.size() == WF.HEADLINES_KEEP and many.headlines[0].occurredAt == "Day 6" and many.headlines[-1].occurredAt == "Day 69", "the feed keeps only the last 64 socket headlines (%d kept)" % many.headlines.size())
+	many.stop()
 	var before := got.size()
 	s.push("pong")
 	s.push(_env("world.clock", 9, {}))
@@ -1020,7 +1039,7 @@ func test_feed_reconnect() -> void:
 	for n in range(1, 8):
 		waits.append(WF.backoff(n))
 	check(waits == [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0], "backoff 1, 2, 4, 8, 16, then capped at 30 s")
-	var jittered := WF.new()
+	var jittered: RefCounted = WF.new()
 	jittered.attempts = 4
 	jittered._on_lost("x")
 	check(jittered.wait_left >= 0.75 * 16.0 and jittered.wait_left <= 16.0, "default jitter waits 75 to 100 percent of the backoff (%.2f s)" % jittered.wait_left)
@@ -1037,7 +1056,7 @@ func test_feed_reconnect() -> void:
 
 
 func test_feed_never_blocks() -> void:
-	var feed := WF.new()
+	var feed: RefCounted = WF.new()
 	feed.base_url = "http://127.0.0.1:9"
 	feed.http_transport = func(_host: Node) -> Node:
 		var s: Node = StubHttp.new()
@@ -1054,14 +1073,35 @@ func test_feed_never_blocks() -> void:
 	feed.stop()
 
 
+
+## QA3 nit on #1773: leaving the scene stops the feed.
+func test_feed_exit() -> void:
+	var scene := _scene("aurelle")
+	sockets = []
+	scene.feed.socket_factory = _new_socket
+	scene.feed.jitter = func(seconds: float) -> float: return seconds
+	scene.feed.start(scene, "")
+	var s: RefCounted = sockets[0]
+	s.ready_state = WebSocketPeer.STATE_OPEN
+	scene.feed.step(0.016)
+	check(scene.feed.state == "open" and s.closed_with == -1, "scene feed: socket open, not closed")
+	var feed: RefCounted = scene.feed
+	scene.get_parent().remove_child(scene)
+	check(s.closed_with == 1000 and feed.socket == null and feed.state == "off" and feed.stopped, "scene exit (_exit_tree): the socket is closed with 1000 and the feed is off")
+	var connects: int = feed.connects
+	feed.step(60.0)
+	feed.step(60.0)
+	check(feed.connects == connects and sockets.size() == 1 and feed.state == "off", "after the scene exit the feed does not reconnect")
+	scene.free()
+
 func test_ticker() -> void:
 	var items := fixture_headlines()
-	var t := HT.new()
+	var t: RefCounted = HT.new()
 	check(items.size() == 3 and t.push(items[0]) and t.push(items[1]) and t.push(items[2]), "ticker queues the 3 captured headlines")
 	check(not t.push(items[1]) and not t.push(items[1].duplicate()), "a repeat (same kind, headline, location, time) is not queued again")
 	check(not t.push({"kind": "Work"}) and not t.push("Capacity grant closes") and not t.push({"headline": "  "}), "items without a headline are not queued")
 	check(t.step(0.016) and t.current == items[0], "the first headline shows at once")
-	var d0 := HT.seconds_for(items[0])
+	var d0: float = HT.seconds_for(items[0])
 	check(d0 >= 6.0 and d0 <= 14.0 and is_equal_approx(d0, clampf(3.0 + 0.06 * (HT.text_of(items[0]).meta.length() + items[0].headline.length() + items[0].detail.length()), 6.0, 14.0)), "each headline shows 3 s + 60 ms per character, 6 to 14 s (%.1f s)" % d0)
 	check(HT.seconds_for({"headline": "Trade corridor vote"}) == 6.0 and HT.seconds_for({"headline": items[0].detail.repeat(6)}) == 14.0, "short text gets the 6 s floor, long text the 14 s cap")
 	t.step(d0 - 0.1)
@@ -1076,23 +1116,35 @@ func test_ticker() -> void:
 		if t.step(0.5) and not t.current.is_empty():
 			order.append(t.current)
 	check(order == items and t.shown == 3 and t.queue.is_empty(), "all three shown once, in order")
-	var full := HT.new()
+	var full: RefCounted = HT.new()
 	for i in 15:
 		var copy: Dictionary = items[i % 3].duplicate()
 		copy.occurredAt = "Day %d · 09:00" % (40 + i)
 		full.push(copy)
 	check(full.queue.size() == HT.MAX_QUEUE and full.dropped == 3 and full.queue[0].occurredAt == "Day 43 · 09:00", "a full queue (12) drops the oldest waiting headline")
-	var text := HT.text_of(items[0])
+	var text: Dictionary = HT.text_of(items[0])
 	check(text == {"meta": "Work · Forgehaven · Today · 20:00", "title": "Capacity grant closes", "detail": "Forgehaven closes allocations for tomorrow’s savanna harvest."}, "ticker text: kind · location · time, headline, detail")
 	check(HT.text_of({"headline": "Trade corridor vote", "location": null}).meta == "", "a null location is left out")
 	var font: Font = ThemeDB.fallback_font
-	var wrapped := HT.wrap_text(items[0].detail, font, 13, 120.0)
+	var wrapped: String = HT.wrap_text(items[0].detail, font, 13, 120.0)
 	var lines := wrapped.split("\n")
 	var fits := true
 	for line in lines:
 		fits = fits and (font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x <= 120.0 or not line.contains(" "))
 	check(lines.size() > 1 and fits and " ".join(lines) == items[0].detail, "hand wrap: breaks only between words, every line fits, no word is split")
 	check(HT.wrap_text("Forgehaven", font, 13, 10.0) == "Forgehaven", "a word wider than the line stays whole")
+
+	var seen_t: RefCounted = HT.new()
+	for i in 70:
+		var copy: Dictionary = items[0].duplicate()
+		copy.occurredAt = "Seen %d" % i
+		seen_t.push(copy)
+	check(seen_t.seen.size() == HT.SEEN_KEEP and HT.SEEN_KEEP == 64, "the ticker remembers at most 64 seen headlines (%d)" % seen_t.seen.size())
+	var recent: Dictionary = items[0].duplicate()
+	recent.occurredAt = "Seen 69"
+	var old: Dictionary = items[0].duplicate()
+	old.occurredAt = "Seen 0"
+	check(not seen_t.push(recent) and seen_t.push(old), "a recent repeat is still skipped; the oldest seen headline is forgotten once 64 newer ones arrived")
 
 
 ## Laid out or not: the control's position with its minimum size (the scene tests run without frame waits).
@@ -1128,6 +1180,19 @@ func test_ticker_scene() -> void:
 	check(not ticker.intersects(_rect(scene.place_panel)) and ticker.position.y >= _rect(scene.place_panel).end.y, "ticker sits under the place panel")
 	_drop(scene)
 	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", 125)
+	var mid := _scene("kindle")
+	for item in items:
+		mid._on_headline(item)
+	mid._process(0.016)
+	mid.talk_card.visible = true
+	mid.talk_name.text = "Kaya Tarrek"
+	mid.talk_line.text = "AI citizen · Working"
+	mid._process(0.016)
+	var mid_ticker := _rect(mid.ticker_box)
+	check(mid.ticker_title.get_theme_font_size("font_size") == roundi(roundi(13 * 1.25) * 1.15) and is_equal_approx(mid.ticker_text_width(), 425.0), "text scale 125: ticker fonts and width scale")
+	check(not mid_ticker.intersects(_rect(mid.hint_label.get_parent())) and not mid_ticker.intersects(_rect(mid.talk_card)) and not mid_ticker.intersects(_rect(mid.place_panel)), "text scale 125: ticker clear of the hint, the talk card and the place panel")
+	_drop(mid)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", 150)
 	var big := _scene("korund")
 	for item in items:

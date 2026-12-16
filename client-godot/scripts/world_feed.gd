@@ -29,11 +29,14 @@ const MAX_ATTEMPTS := 3
 const HEARTBEAT_DEFAULT := 20.0
 const CONNECT_TIMEOUT := 10.0
 const FALLBACK_REFRESH := 60.0
+const HEADLINES_KEEP := 64
 
 ## off, connecting, open (subscribed, waiting for the snapshot), live, waiting (backoff before the next connect).
 var state := "off"
 var off_reason := ""
 var lost_reason := ""
+## Set by stop(); a stopped feed does not connect, reconnect or read over HTTPS.
+var stopped := false
 var base_url := WorldSource.DEFAULT_BASE_URL
 var timeout := WorldSource.DEFAULT_TIMEOUT
 ## Test seams. socket_factory: Callable() -> a WebSocketPeer or a stub with the same methods. http_transport: Callable(host) -> an
@@ -45,6 +48,7 @@ var socket: Variant = null
 var snapshot: Dictionary = {}
 ## "socket" or "http": where the current snapshot came from.
 var snapshot_origin := ""
+## The last HEADLINES_KEEP socket headlines, oldest first (bounded, QA3 nit on #1773).
 var headlines: Array = []
 var last_seq := 0
 var have_snapshot := false
@@ -104,6 +108,7 @@ static func backoff(failures: int) -> float:
 
 func start(host: Node, gate_reason: String) -> void:
 	_host = host
+	stopped = false
 	if gate_reason != "":
 		state = "off"
 		off_reason = gate_reason
@@ -112,7 +117,9 @@ func start(host: Node, gate_reason: String) -> void:
 	_connect()
 
 
+## Closes the socket and stops reconnecting and the HTTPS fallback. The scene calls it when it leaves the tree.
 func stop() -> void:
+	stopped = true
 	if socket != null:
 		socket.close(1000, "bye")
 	socket = null
@@ -137,6 +144,8 @@ func _connect() -> void:
 
 ## Once a frame. Never waits.
 func step(delta: float) -> void:
+	if stopped:
+		return
 	match state:
 		"connecting", "open", "live":
 			_poll_socket(delta)
@@ -260,6 +269,8 @@ func _on_headline(envelope: Dictionary, seq: int) -> void:
 	last_seq = seq
 	if typeof(envelope.data) == TYPE_DICTIONARY:
 		headlines.append(envelope.data)
+		while headlines.size() > HEADLINES_KEEP:
+			headlines.pop_front()
 		headline_received.emit(envelope.data)
 
 
@@ -304,6 +315,10 @@ static func snapshot_refusal(result: int, code: int, headers: PackedStringArray,
 
 func _on_snapshot_read(result: int, code: int, headers: PackedStringArray, body: PackedByteArray, request: Node) -> void:
 	_http_busy = false
+	if stopped:
+		if is_instance_valid(request):
+			request.queue_free()
+		return
 	if is_instance_valid(request):
 		request.queue_free()
 	var refusal := snapshot_refusal(result, code, headers, body)

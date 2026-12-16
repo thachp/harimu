@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 668 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 676 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -193,6 +193,8 @@ Refs #1729, #1727. `scripts/world_feed.gd` (`WorldFeed`) optionally connects to 
 2. the `GET /api/version` response carries `Harimu-Protocol: 1` (header names compared case-insensitively, as for the world read);
 3. its `features` map has `"realtimeWorld": true`, the same map-bool rule as `"world-read-pure"` (`WorldSource.has_feature`; a list, a string, `"true"`, `1` or a missing key do not count).
 
+The key matches the server: since #1769 (dev `7dc09e94`), `PROTOCOL_CAPABILITIES` in `lib/protocol-header.ts` lists `realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED'`, and `protocolFeatures()` adds `realtimeWorld` with the boolean `true` only when that flag is on; with the flag off the key is absent (never `false`). So the client's `"realtimeWorld": true` check matches the server's key and value type.
+
 `realtimeWorld` does not need `world-read-pure`: with only `realtimeWorld`, the socket opens and `/api/world` stays on the fixture. With the gate closed there is no socket and no request.
 
 **Protocol (as built on dev).**
@@ -211,6 +213,8 @@ Refs #1729, #1727. `scripts/world_feed.gd` (`WorldFeed`) optionally connects to 
 **Reconnect and fallback.**
 - A lost or refused socket waits with jittered backoff (75 to 100 percent of 1, 2, 4, 8, 16, then 30 s) and reconnects. A socket stuck connecting for 10 s counts as a failure. A socket that delivered a snapshot resets the failure count.
 - After 3 failures in a row, the client reads `GET /api/world/snapshot` (with `Harimu-Protocol: 1`; accepted only with a 200, a `Harimu-Protocol: 1` response header and an `asOf` plus a `news[]` array), and re-reads it every 60 s while the socket stays down. It keeps trying the socket; a new socket snapshot turns the fallback off.
+- When the walk scene leaves the tree (`_exit_tree`), it calls `feed.stop()`: the socket closes with 1000, reconnects and the HTTPS fallback stop, and a late HTTPS reply is ignored.
+- The feed keeps only the last 64 socket headlines in `headlines`, and the ticker remembers only the last 64 seen headlines for repeat checks.
 - `step()` runs once a frame and only polls `WebSocketPeer` and `HTTPRequest`. It never waits, so the walk never blocks, whether realtime is off, refused or failing.
 
 **Headline ticker (UX).** `scripts/headline_ticker.gd` (`HeadlineTicker`) queues `world.headline` items and the scene shows them on a plate under the place panel, top left:
@@ -231,10 +235,11 @@ xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl
 
 **Preview (Dec 16, 2026, about 3 PM PT).** `https://preview.harimu.com/api/version` (build `cbefbbad`, #1745) lists `worldSnapshot`, `mapOverlays`, `mvpJobTypes`, `worldAges`, `faithFestivalHud`, `worldAtlasReads` and `realtimePresence`, but not `realtimeWorld`. `GET /api/realtime` returns 404 and a WebSocket upgrade gets no 101 (that build predates #1760 and #1768). `GET /api/world/snapshot` returns 200 with `Harimu-Protocol: 1`; it was captured once in `fixtures/raw/preview-api-world-snapshot-2026-12-16T2258Z.json` (test input only). So with `world/live=true` on today's preview, the realtime gate stays closed.
 
-**Server gaps.**
-- No `realtimeWorld` key in `PROTOCOL_FEATURES` (`lib/protocol-header.ts`), so `/api/version` never advertises the feed and the gate cannot open against any server yet. The client is built to the spec with stubs.
-- The server ignores a client `resync` (it handles `subscribe` and `ping`), so the client re-reads over HTTPS as §7.2 says.
-- No live fan-out: headlines are only the snapshot's news, sent once per subscribe.
+**Server side.**
+- `realtimeWorld` is now on dev (#1769, `7dc09e94`): `/api/version` lists `"realtimeWorld": true` when `HARIMU_REALTIME_WORLD_ENABLED` is on. The gate can open once the server is deployed with that flag and the realtime flag on.
+- The server ignores a client `resync` (it handles `subscribe` and `ping`), so the client re-reads over HTTPS as §7.2 says. Resync handling will be assigned under #1727.
+- No live fan-out yet: headlines are only the snapshot's news, sent once per subscribe. Live headline fan-out is in review as #1772.
+- Preview gets #1760, #1768 and #1769 on the next cut.
 
 ## Known gaps
 
@@ -271,13 +276,13 @@ Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 75,116 B | 59,048 B |
-| Linux x86_64 | folder total / zip of folder | 73,594,532 B | 28,368,116 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 75,756 B | 59,781 B |
+| Linux x86_64 | folder total / zip of folder | 73,595,172 B | 28,368,841 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 75,116 B | 59,042 B |
+| Web | `index.pck` (game data) | 75,756 B | 59,775 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,924,496 B | 10,225,744 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,925,136 B | 10,226,469 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
-**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 59,042 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
+**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 59,775 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).

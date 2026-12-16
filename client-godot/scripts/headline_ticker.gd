@@ -7,6 +7,8 @@ class_name HeadlineTicker
 extends RefCounted
 
 const MAX_QUEUE := 12
+## Repeats are recognised among the last SEEN_KEEP headlines.
+const SEEN_KEEP := 64
 const BASE_SECONDS := 3.0
 const SECONDS_PER_CHAR := 0.06
 const MIN_SECONDS := 6.0
@@ -72,6 +74,9 @@ func push(item: Variant) -> bool:
 	if seen.has(k):
 		return false
 	seen[k] = true
+	# Bounded: remember only the last SEEN_KEEP keys, oldest first (QA3 nit on #1773).
+	while seen.size() > SEEN_KEEP:
+		seen.erase(seen.keys()[0])
 	queue.append(item)
 	while queue.size() > MAX_QUEUE:
 		queue.pop_front()

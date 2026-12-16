@@ -515,6 +515,12 @@ func _unhandled_input(event: InputEvent) -> void:
 		yaw -= event.relative.x * 0.006
 
 
+## Leaving the scene closes the realtime socket and stops reconnects and HTTPS reads (QA3 nit on #1773).
+func _exit_tree() -> void:
+	if feed:
+		feed.stop()
+
+
 func _process(delta: float) -> void:
 	frames += 1
 	var forward := Input.get_action_strength("walk_forward") - Input.get_action_strength("walk_back")
