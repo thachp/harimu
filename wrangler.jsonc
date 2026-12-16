@@ -334,7 +334,7 @@
       "HARIMU_PROTOCOL_ENVELOPE_ENABLED": "true",
       // #1727 item (b): nations[] in GET /api/world and GET /api/world/snapshot gain capitalCityId (the capital's catalog slug), and public GET /api/cities/summary?cityId=<id> returns the visitor city summary (lib/city-summary.ts; #1747 items 3-5). Flag off: both world reads are byte-identical and the summary is a 404 before any read. GRAY 135 (HARIMU_GRAY_PACK_2, dense index 134). Preview-on, production-off.
       "HARIMU_CITY_ID_SUMMARY_ENABLED": "true",
-      // #1727 §8.1: HTTP error envelope on /api/* (X-Request-Id, JSON error code, requestId, and retryAfter seconds on 429/503 matching Retry-After). Off: byte-identical. GRAY 137, dense index 135 (HARIMU_GRAY_PACK_2, appended after GRAY 135; index 136 was free on dev 820d41eb). Preview-on, production-off.
+      // #1727 §8.1: HTTP error envelope on /api/* (X-Request-Id, JSON error code, requestId, and retryAfter seconds on 429/503 matching Retry-After). Off: byte-identical. GRAY 136, dense index 135 (HARIMU_GRAY_PACK_2). Re-pins to GRAY 137 (index 136) if #1683 merges first. Preview-on, production-off.
       "HARIMU_HTTP_ERROR_ENVELOPE_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.

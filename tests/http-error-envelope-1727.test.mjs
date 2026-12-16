@@ -1,5 +1,5 @@
 /** #1727 §8.1 (harimu-docs client protocol spec): HTTP error envelope behind HARIMU_HTTP_ERROR_ENVELOPE_ENABLED
- *  (GRAY 137, dense index 135). Flag on: every /api/* response carries X-Request-Id, and a JSON error body gains
+ *  (GRAY 136, dense index 135; re-pins to GRAY 137 if #1683 merges first). Flag on: every /api/* response carries X-Request-Id, and a JSON error body gains
  *  code, requestId and, on 429 or 503, retryAfter seconds equal to Retry-After. Flag off: the same response object
  *  dispatch returned, headers and body byte-identical. SQLite and PGlite cover the real account-export 429. */
 import assert from 'node:assert/strict';
@@ -84,7 +84,7 @@ const routes = {
   '/api/kept': () => Response.json({ error: 'Missing.', reason: 'not_found', details: { path: '/a' }, code: 'kept.code', requestId: 'already' }, { status: 404 }),
 };
 
-test('flags: GRAY 137 at dense index 135, preview "true", production "false", registered in local-runtime', () => {
+test('flags: GRAY 136 at dense index 135, preview "true", production "false", registered in local-runtime', () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.equal(gray.indexOf(FLAG), 135);
   assert.equal(gray.indexOf(FLAG), gray.indexOf('HARIMU_CITY_ID_SUMMARY_ENABLED') + 1);
@@ -153,6 +153,12 @@ test('flag on: X-Request-Id on every /api response, code and retryAfter on error
   assert.match(chat.requestId, UUID);
   assert.equal(chat.response.headers.get('Retry-After'), '10');
   assert.equal(chat.response.headers.get('Cache-Control'), 'private, no-store');
+  const prior = JSON.stringify({ error: 'Slow.', reason: 'rate_limited', retryAfter: 7 });
+  const rebuilt = await applyHttpErrorEnvelope(on, new Request('https://fixture.invalid/api/city-chat'), new Response(prior, { status: 429, headers: { 'Content-Type': 'application/json', 'Content-Length': '2', 'Retry-After': '540' } }));
+  const rebuiltText = await rebuilt.text();
+  assert.equal(JSON.parse(rebuiltText).retryAfter, 7, 'an existing numeric retryAfter is kept');
+  const len = rebuilt.headers.get('Content-Length');
+  assert.ok(len === null || Number(len) === Buffer.byteLength(rebuiltText), 'Content-Length matches the rebuilt body');
   assert.equal(JSON.parse((await w.fetch('/api/global-chat', { env: on })).text).code, 'chat.rate_limited');
 
   const exp = await w.fetch('/api/account/export', { env: on });

@@ -1,7 +1,7 @@
 import { flagOn } from './flag-pack.mjs';
 
 /** #1727 §8.1 (harimu-docs client protocol spec): HTTP error envelope behind HARIMU_HTTP_ERROR_ENVELOPE_ENABLED
- *  (GRAY 137, dense index 135). Flag on: every /api/* response carries X-Request-Id, and a JSON error body gains
+ *  (GRAY 136, dense index 135; re-pins to GRAY 137 if #1683 merges first). Flag on: every /api/* response carries X-Request-Id, and a JSON error body gains
  *  code, requestId and, on 429 or 503, retryAfter seconds equal to the Retry-After header. Flag off: worker/entry.ts's
  *  apply call returns the response unchanged, so headers and bodies stay byte-identical. */
 export const HTTP_ERROR_ENVELOPE_FLAG = 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED';
