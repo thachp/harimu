@@ -29,6 +29,7 @@ var frames := 0
 var bench := {"spawn": [], "walk": []}
 var last_usec := 0
 var bench_start := 0
+var place_label: Label
 
 
 func _ready() -> void:
@@ -41,6 +42,11 @@ func _ready() -> void:
 	source = WorldSource.from_fixture()
 	_build_world()
 	_build_hud()
+	# One live read on load, no polling. --offline, and the shot and bench modes, stay on the fixture.
+	var live: bool = bool(WorldSource.setting("live", false)) and not opts.has("offline") and not opts.has("shot") and not opts.has("bench")
+	if live:
+		source.loaded.connect(_refresh_place)
+		source.load_live(self)
 	if opts.has("bench"):
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		Engine.max_fps = 0
@@ -182,12 +188,24 @@ func _build_hud() -> void:
 	panel.position = Vector2(12, 12)
 	var info := Label.new()
 	info.name = "Place"
+	place_label = info
 	info.add_theme_color_override("font_color", HINT_FG)
 	info.add_theme_font_size_override("font_size", font_size)
 	var capital: String = nation.get("capital", PlaceData.profile(nation_id).capital)
-	info.text = "%s\nResidential · %s\nVisitor · fixture %s" % [nation.get("name", nation_id), capital, source.captured_at().left(10)]
+	info.text = _place_text()
 	panel.add_child(info)
 	layer.add_child(panel)
+
+
+func _place_text() -> String:
+	var nation := source.nation(nation_id)
+	var capital: String = nation.get("capital", PlaceData.profile(nation_id).capital)
+	return "%s\nResidential · %s\n%s" % [nation.get("name", nation_id), capital, source.status_text()]
+
+
+func _refresh_place() -> void:
+	if place_label:
+		place_label.text = _place_text()
 
 
 func _place_camera() -> void:
