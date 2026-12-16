@@ -10,7 +10,7 @@ const hex = n => `#${n.toString(16).padStart(6, '0')}`;
 export function tables() {
   const ids = placeNationIds;
   const profiles = Object.fromEntries(ids.map(id => { const p = capitalProfiles[id]; return [id, { capital: p.capital, spacing: p.spacing, landmark: p.landmark, palette: Object.fromEntries(Object.entries(p.palette).map(([k, v]) => [k, hex(v)])), scene: { sky: p.scene.sky, ground: hex(p.scene.ground), road: hex(p.scene.road), hemisphereGround: p.scene.hemisphereGround, sun: p.scene.sun, sunIntensity: p.scene.sunIntensity } }]; }));
-  const kits = { walkCamera, landmarkBlock, poleBlock, kits: Object.fromEntries(ids.map(id => { const { id: _id, ...kit } = placeKit(id); return [id, kit]; })) };
+  const kits = { walkCamera, landmarkBlock, poleBlock, kits: Object.fromEntries(ids.map(id => { const kit = { ...placeKit(id) }; delete kit.id; return [id, kit]; })) };
   const crests = { edge: crestEdge, crests: Object.fromEntries(ids.map(id => { const c = nationCrests[id]; return [id, { field: c.field, mark: c.mark, accent: c.accent }]; })) };
   return { 'capital_profiles.json': profiles, 'place_kits.json': kits, 'nation_crests.json': crests };
 }
