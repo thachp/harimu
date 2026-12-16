@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 450 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 491 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -152,7 +152,8 @@ The place panel's third line shows the source:
 `tests/stub_http.gd` is a stub transport, so the headless tests make no network request. They cover:
 - the default `world/live=false` makes no requests at all;
 - feature present (`features` as the server's map from #1749): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
-- feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
+- feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world`;
+- (QA3 nits on #1759) truthy non-boolean feature values (`"true"`, `1`, `{}`) and `features` as a string, a number or null: fixture, with no `/api/world` request and no SCRIPT ERROR, because `has_pure_read` checks the value type before comparing; lowercase `harimu-protocol: 1` header names are accepted (header names are case-insensitive), `harimu-protocol: 2` is not;
 - after the gate: world timeout, missing or wrong world header, 426, 503, bad JSON and wrong shape: fixture;
 - the §7.2 names: fixture adapted on load, §7.2 messages loaded as they are, and the skip reasons.
 
