@@ -3,7 +3,7 @@
 ## Residents (ARC ruling on #1762): shown only from a server resident list, the signed-in GET /api/city `coResidents`.
 ## The client cannot sign in yet, so the running walk shows no residents, the same as the signed-out web walk.
 ## `--test-residents` injects the AI sample fixture for screenshots and checks only. Residents carry the web's
-## name tags (#1714). No E-to-talk yet.
+## name tags (#1714) and E-to-talk.
 ## User args (after `--`): --nation=aurelle --graphics=high|low --text-scale=100|125|150
 ##   --shot=/abs/path.png [--shot-frames=12]   save one frame and quit
 ##   --bench=/abs/path.json [--bench-seconds=20] frame times at spawn, then walking, then quit
@@ -207,6 +207,16 @@ func _build_residents(body: CapsuleMesh, palette: Dictionary) -> void:
 		node.name = "Resident%d" % i
 		node.set_meta("resident", person)
 		resident_nodes.append(node)
+		# Picking body for a mouse click on the resident (the web raycasts its resident capsules).
+		var pick := StaticBody3D.new()
+		var shape := CollisionShape3D.new()
+		var capsule := CapsuleShape3D.new()
+		capsule.radius = 0.22
+		capsule.height = 0.89
+		shape.shape = capsule
+		pick.add_child(shape)
+		pick.set_meta("resident_index", i)
+		node.add_child(pick)
 		# Rim: the same capsule a little larger, dark, drawn behind the resident (cull front faces).
 		var rim := MeshInstance3D.new()
 		rim.mesh = body
@@ -238,7 +248,8 @@ func _build_hud() -> void:
 	var font_size := roundi(BASE_FONT * text_scale / 100.0)
 	var hint := Label.new()
 	hint.name = "Hint"
-	hint.text = WalkLogic.HINT
+	hint.text = WalkLogic.walk_talk_prompt(-1, residents)
+	hint_label = hint
 	hint.add_theme_color_override("font_color", HINT_FG)
 	hint.add_theme_font_size_override("font_size", font_size)
 	var box := PanelContainer.new()
@@ -272,6 +283,8 @@ func _build_hud() -> void:
 	panel.add_child(info)
 	layer.add_child(panel)
 	_build_tags(layer, font_size)
+	_build_talk(layer, font_size)
+	_update_prompt()
 
 
 ## #1714 name tags: one pill per resident (at most 15), web style: #f6ead3 on #0b1c24, 2px 8px padding, pill corners,
@@ -434,10 +447,28 @@ func _place_camera() -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed("walk_back_out"):
-		get_tree().quit()
+		# Esc closes the talk card first; otherwise it leaves the walk.
+		if talking >= 0:
+			close_talk()
+		else:
+			get_tree().quit()
+		get_viewport().set_input_as_handled()
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_E:
+		if talking < 0:
+			talk_to_nearest()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		dragging = event.pressed
+		if event.pressed:
+			dragging = true
+			press_at = event.position
+			drag_moved = 0.0
+		else:
+			dragging = false
+			if drag_moved <= CLICK_SLOP and talking < 0:
+				var hit := resident_at(event.position)
+				if hit >= 0:
+					open_talk(hit)
 	elif event is InputEventMouseMotion and dragging:
+		drag_moved += event.relative.length()
 		yaw -= event.relative.x * 0.006
 
 
@@ -447,6 +478,10 @@ func _process(_delta: float) -> void:
 	var strafe := Input.get_action_strength("walk_right") - Input.get_action_strength("walk_left")
 	if opts.has("bench"):
 		forward = _bench_step()
+	# While the card is open the web's focus is on the card, so the walk keys do nothing.
+	if talking >= 0:
+		forward = 0.0
+		strafe = 0.0
 	var next := WalkLogic.step_walk(x, z, yaw, signf(forward), signf(strafe), plots, reach, blockers)
 	x = next.x
 	z = next.z
@@ -454,6 +489,9 @@ func _process(_delta: float) -> void:
 	avatar.rotation.y = yaw
 	_place_camera()
 	_update_tags()
+	_update_prompt()
+	if opts.has("shot-talk") and talking < 0:
+		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(opts.shot)
@@ -490,3 +528,179 @@ func _save_bench() -> void:
 	file.store_string(JSON.stringify(out, "  "))
 	file.close()
 	get_tree().quit()
+
+
+## E-to-talk, ported from app/neighborhood-walk.tsx. The bottom hint becomes "E · Talk to <name>" while the walker is
+## within 1.7 of a resident (nearestResident). E, or a click on a resident, opens that resident's card: name, kind and
+## the stored working/idle status (ARC ruling point 3). Esc or the Close button closes it and returns to the walk.
+## Only residents from the server resident list can be talked to, so a visitor sees no prompt and no card.
+const TALK_RANGE := 1.7
+const CLICK_SLOP := 4.0
+var near := -1
+var talking := -1
+var hint_label: Label
+var talk_card: PanelContainer
+var talk_name: Label
+var talk_badge: PanelContainer
+const AI_BADGE_FG := Color("#cce9df")
+const AI_BADGE_BG := Color("#234a48")
+const AI_BADGE_BORDER := Color("#6c998d")
+var talk_line: Label
+var talk_close: Button
+var press_at := Vector2.ZERO
+var drag_moved := 0.0
+
+
+func _build_talk(layer: CanvasLayer, font_size: int) -> void:
+	talk_card = PanelContainer.new()
+	talk_card.name = "TalkCard"
+	var style := StyleBoxFlat.new()
+	style.bg_color = HINT_BG
+	style.border_color = HINT_FG
+	style.set_border_width_all(2)
+	style.content_margin_left = 16
+	style.content_margin_right = 16
+	style.content_margin_top = 12
+	style.content_margin_bottom = 12
+	talk_card.add_theme_stylebox_override("panel", style)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 6)
+	talk_card.add_child(column)
+	var name_row := HBoxContainer.new()
+	name_row.add_theme_constant_override("separation", 8)
+	column.add_child(name_row)
+	talk_name = Label.new()
+	talk_name.name = "TalkName"
+	talk_name.add_theme_color_override("font_color", HINT_FG)
+	talk_name.add_theme_font_size_override("font_size", roundi(font_size * 1.25))
+	name_row.add_child(talk_name)
+	# docs §23.2 "AI is always visible": a separate AI badge beside the name of an AI resident, in the web's
+	# .ai-badge style (#cce9df on #234a48, 1 px #6c998d border, 3 px corners). Tooltip and accessible name "AI citizen".
+	talk_badge = PanelContainer.new()
+	talk_badge.name = "TalkAIBadge"
+	var badge_style := StyleBoxFlat.new()
+	badge_style.bg_color = AI_BADGE_BG
+	badge_style.border_color = AI_BADGE_BORDER
+	badge_style.set_border_width_all(1)
+	badge_style.set_corner_radius_all(3)
+	badge_style.content_margin_left = 5
+	badge_style.content_margin_right = 5
+	badge_style.content_margin_top = 2
+	badge_style.content_margin_bottom = 2
+	talk_badge.add_theme_stylebox_override("panel", badge_style)
+	talk_badge.tooltip_text = "AI citizen"
+	talk_badge.mouse_filter = Control.MOUSE_FILTER_PASS
+	talk_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	talk_badge.accessibility_name = "AI citizen"
+	var badge_label := Label.new()
+	badge_label.name = "TalkAIBadgeText"
+	badge_label.text = "AI"
+	badge_label.add_theme_color_override("font_color", AI_BADGE_FG)
+	badge_label.add_theme_font_size_override("font_size", roundi(11.0 * text_scale / 100.0))
+	talk_badge.add_child(badge_label)
+	talk_badge.visible = false
+	name_row.add_child(talk_badge)
+	talk_line = Label.new()
+	talk_line.name = "TalkLine"
+	talk_line.add_theme_color_override("font_color", HINT_FG)
+	talk_line.add_theme_font_size_override("font_size", font_size)
+	column.add_child(talk_line)
+	talk_close = Button.new()
+	talk_close.name = "TalkClose"
+	talk_close.text = "Close"
+	talk_close.add_theme_font_size_override("font_size", font_size)
+	talk_close.add_theme_color_override("font_color", HINT_FG)
+	talk_close.add_theme_color_override("font_hover_color", HINT_FG)
+	talk_close.add_theme_color_override("font_pressed_color", HINT_FG)
+	talk_close.add_theme_color_override("font_focus_color", HINT_FG)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = HINT_BG
+	normal.border_color = HINT_FG
+	normal.set_border_width_all(1)
+	normal.content_margin_left = 12
+	normal.content_margin_right = 12
+	normal.content_margin_top = 4
+	normal.content_margin_bottom = 4
+	var hover := normal.duplicate()
+	hover.bg_color = Color("#1d3642")
+	var focus := StyleBoxFlat.new()
+	focus.bg_color = Color(0, 0, 0, 0)
+	focus.border_color = Color("#d0ad54")
+	focus.set_border_width_all(3)
+	focus.set_expand_margin_all(2)
+	talk_close.add_theme_stylebox_override("normal", normal)
+	talk_close.add_theme_stylebox_override("hover", hover)
+	talk_close.add_theme_stylebox_override("pressed", hover)
+	talk_close.add_theme_stylebox_override("focus", focus)
+	talk_close.size_flags_horizontal = Control.SIZE_SHRINK_END
+	talk_close.pressed.connect(close_talk)
+	column.add_child(talk_close)
+	talk_card.anchor_left = 1.0
+	talk_card.anchor_right = 1.0
+	talk_card.anchor_top = 0.0
+	talk_card.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	talk_card.offset_right = -12
+	talk_card.offset_top = 12
+	talk_card.custom_minimum_size.x = 240
+	talk_card.visible = false
+	layer.add_child(talk_card)
+
+
+func _update_prompt() -> void:
+	if hint_label == null:
+		return
+	var spots := WalkLogic.resident_spots(residents.size())
+	near = WalkLogic.nearest_resident(x, z, spots, TALK_RANGE, viewer_index())
+	hint_label.text = WalkLogic.walk_talk_prompt(near, residents)
+
+
+## Opens the card for resident i, as the web choose() does. Focus moves to Close, as the web focuses its Close button.
+func open_talk(i: int) -> bool:
+	if i < 0 or i >= residents.size():
+		return false
+	talking = i
+	var person: Dictionary = residents[i]
+	var card := WalkLogic.resident_card(person)
+	talk_name.text = "%s%s" % [card.name, " (you)" if card.you else ""]
+	talk_line.text = WalkLogic.resident_card_line(person)
+	talk_badge.visible = person.get("kind") == "ai"
+	talk_card.visible = true
+	talk_close.grab_focus()
+	return true
+
+
+func close_talk() -> void:
+	if talking < 0:
+		return
+	talking = -1
+	talk_card.visible = false
+	talk_close.release_focus()
+
+
+## The viewer's own resident, as the web's `self` (people.findIndex(person => person.you)); -1 if none.
+## The prompt and E skip it, as the web's nearestResident does. A click does not, also as on the web.
+func viewer_index() -> int:
+	for i in residents.size():
+		var row: Variant = residents[i]
+		if typeof(row) == TYPE_DICTIONARY and row.get("you", false) == true:
+			return i
+	return -1
+
+
+## E: talk to the nearest resident within range.
+func talk_to_nearest() -> bool:
+	var spots := WalkLogic.resident_spots(residents.size())
+	return open_talk(WalkLogic.nearest_resident(x, z, spots, TALK_RANGE, viewer_index()))
+
+
+## Mouse click on a resident capsule opens its card, as the web raycast click does, at any distance.
+func resident_at(screen: Vector2) -> int:
+	var from := camera.project_ray_origin(screen)
+	var dir := camera.project_ray_normal(screen)
+	var space := get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(from, from + dir * 200.0)
+	var hit := space.intersect_ray(query)
+	if hit.is_empty():
+		return -1
+	var collider: Object = hit.collider
+	return int(collider.get_meta("resident_index", -1)) if collider.has_meta("resident_index") else -1

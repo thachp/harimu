@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 502 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 570 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -33,8 +33,8 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | Path | What |
 |---|---|
 | `scenes/neighborhood_walk.tscn` | Main scene: one Node3D with the walk script |
-| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes. Draws the resident name tags (plate, outline) and the two-tone resident rim |
-| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts). Name-tag helpers: short names and tag screen layout |
+| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes. Draws the resident name tags (plate, outline) and the two-tone resident rim. E-to-talk and click-to-talk, the talk prompt and the talk card with the AI badge |
+| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts). Name-tag helpers: tag text (`<name> · AI citizen` / `Citizen`, plus ` (you)`), tag screen positions and hiding overlapping tags. Talk helpers: `nearest_resident`, `walk_talk_prompt`, `has_talkable_resident`, the card status line |
 | `scripts/world_source.gd` | **The only data adapter.** Reads the fixture today; a P1 client replaces it |
 | `scripts/place_data.gd` | Reads `data/*.json` |
 | `scripts/residents.gd` | Reads a server resident list (GET /api/city `coResidents`); reads the test-only AI sample for tests |
@@ -60,7 +60,7 @@ xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl
 xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents
 ```
 
-In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. E-to-talk is a later follow-up, so the hint stays `W A S D walk · drag to look · Esc back`.
+In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. E-to-talk is described below.
 
 ## Name tags
 
@@ -92,6 +92,25 @@ Measured on the 1280x800 screenshots with `--offline --nation=<n> --test-residen
 
 The runner starts its tests on the first frame (`_process`), because the scene tests add the walk scene to the tree, and the root window is not in the tree during `_init`.
 
+
+## E-to-talk
+
+Ports the web walk's E-to-talk (`app/neighborhood-walk.tsx`, `lib/neighborhood-walk.ts`, `lib/neighborhood-talk.ts`):
+
+- **Prompt.** While the walker is within 1.7 of a resident (`nearest_resident`, the web's `nearestResident`), the bottom hint reads `E · Talk to <name>` (`walk_talk_prompt`). Otherwise it reads `W A S D walk · drag to look · E talk · Esc back` when the scene has at least one talkable resident, and `W A S D walk · drag to look · Esc back` (no `E talk`) for visitors, empty lists and lists with only the viewer's own resident (UX decision after QA3 on #1766). The web hint ends in `Esc City`; the Godot hint keeps `Esc back`. The prompt uses the hint pill, #f6ead3 on #0b1c24, 14.62:1.
+- **E key.** E talks to the nearest resident within 1.7. The web has no gamepad binding. Its mouse equivalent is a click on a resident capsule, which opens that resident's card at any distance; the Godot walk does the same with a ray against a picking body on each resident. A drag (more than 4 px of movement) still turns the view and does not talk.
+- **Card.** Top right: the resident's name (` (you)` for the signed-in citizen), then `<AI citizen|Citizen> · <status>`, where the status is the stored working/idle status with its first letter capitalised (`Working`, `Idle`), as `residentStatusLabel` shows it (ARC ruling point 3). The web card sits in its side panel; the Godot walk has no side panel, so the card is a panel over the walk. The web's Notable controls and conversation box are not ported.
+- **AI badge.** Per docs §11.10 ("Always labeled": every AI, leaders, AI citizens and Notables, carries an AI badge on name tags, profiles and elsewhere) and §23.2 ("AI is always visible: a consistent AI badge on every AI leader, AI citizen and Notable"); §11.8 covers Notables and does not mention the badge, an AI resident's card shows a separate `AI` badge beside the name, in the web's `.ai-badge` style: #cce9df on #234a48, 1 px #6c998d border, 3 px corners, 11 px times the text scale. Its tooltip and accessible name are `AI citizen`. Badge text contrast is 7.60:1. The `AI citizen · Working/Idle` line stays. The web walk's card has no separate badge, so this departs from the web for spec compliance.
+- **Keyboard and focus.** Opening the card moves focus to its Close button, as the web focuses its Close button. Enter or Space on Close closes the card. Esc closes the card; with no card open, Esc leaves the walk as before. While the card is open the walk keys do nothing, as on the web, where focus has left the canvas.
+- **Focus ring.** Close shows a 3 px #d0ad54 focus ring, the web's focus colour, 8.12:1 against the card.
+
+Only residents from the server resident list can be talked to. A visitor has no residents, so the hint stays the walk hint and E opens nothing.
+
+```sh
+# test-only: prompt at spawn, and (--shot-talk) the card opened with E
+xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents
+xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents --shot-talk --shot=/tmp/talk.png
+```
 
 ## Data: protocol messages (harimu-docs#42 §7.2)
 
@@ -153,7 +172,7 @@ The place panel's third line shows the source:
 `tests/stub_http.gd` is a stub transport, so the headless tests make no network request. They cover:
 - the default `world/live=false` makes no requests at all;
 - feature present (`features` as the server's map from #1749): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
-- feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world`;
+- feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
 - (QA3 nits on #1759) truthy non-boolean feature values (`"true"`, `1`, `{}`) and `features` as a string, a number or null: fixture, with no `/api/world` request and no SCRIPT ERROR, because `has_pure_read` checks the value type before comparing; lowercase `harimu-protocol: 1` header names are accepted (header names are case-insensitive), `harimu-protocol: 2` is not;
 - after the gate: world timeout, missing or wrong world header, 426, 503, bad JSON and wrong shape: fixture;
 - the §7.2 names: fixture adapted on load, §7.2 messages loaded as they are, and the skip reasons.
