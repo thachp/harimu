@@ -209,18 +209,18 @@ node --test client-godot/tools/check-export-pack.test.mjs
 
 `tools/check-export-pack.mjs` lists the files in an exported `.pck` and fails if an excluded file is in it or if the world fixture, the data tables, the walk scene or a script is missing. Export output goes outside the repo and is never committed.
 
-Measured Dec 16, 2026, Godot 4.7.2 release exports. Compressed means gzip -9 of each file, and a zip -9 of the whole export folder.
+Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command.
 
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
-| Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,308,791 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 58,284 B | 42,996 B |
-| Linux x86_64 | folder total / zip of folder | 73,577,700 B | 28,351,991 B (zip) |
-| Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,054,758 B |
-| Web | `index.pck` (game data) | 58,284 B | 42,996 B |
-| Web | `index.js` | 279,815 B | 68,471 B |
-| Web | folder total (9 files) / zip of folder | 39,907,664 B | 10,209,618 B (zip) |
+| Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 59,596 B | 44,165 B |
+| Linux x86_64 | folder total / zip of folder | 73,579,012 B | 28,353,264 B (zip) |
+| Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
+| Web | `index.pck` (game data) | 59,596 B | 44,159 B |
+| Web | `index.js` | 279,815 B | 68,400 B |
+| Web | folder total (9 files) / zip of folder | 39,908,976 B | 10,210,892 B (zip) |
 
-The game data is small (58 KB). Almost all of the size is the engine.
+The game data is small (about 60 KB). Almost all of the size is the engine.
 
-**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 42,996 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
+**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 44,159 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).

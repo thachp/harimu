@@ -55,3 +55,28 @@ test('a missing world fixture fails', () => {
   const problems = checkPack(listPack(pack(good.filter(n => n !== 'fixtures/world-visitor.json'))));
   assert.deepEqual(problems, ['required file is missing from the pack: fixtures/world-visitor.json']);
 });
+
+test('a non-pack file prints a one-line error and exits 1', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const { mkdtempSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const script = fileURLToPath(new URL('./check-export-pack.mjs', import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), 'check-export-pack-'));
+  const bad = join(dir, 'not-a-pack.txt');
+  writeFileSync(bad, 'hello, this is not a Godot pack\n');
+  const run = spawnSync(process.execPath, [script, bad], { encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.equal(run.stdout, '');
+  assert.deepEqual(run.stderr.trimEnd().split('\n'), [`check-export-pack: ${bad}: bad magic, not a Godot pack`]);
+  assert.ok(!/\n\s+at /.test(run.stderr), 'no stack trace');
+  const good = join(dir, 'good.pck');
+  writeFileSync(good, pack([
+    'fixtures/world-visitor.json', 'data/capital_profiles.json', 'data/nation_crests.json', 'data/place_kits.json',
+    'scenes/neighborhood_walk.tscn.remap', 'scripts/neighborhood_walk.gdc', 'scripts/walk_logic.gdc',
+    'scripts/world_source.gdc', 'scripts/place_data.gdc', 'scripts/residents.gdc',
+  ]));
+  const ok = spawnSync(process.execPath, [script, good], { encoding: 'utf8' });
+  assert.equal(ok.status, 0, ok.stderr);
+});

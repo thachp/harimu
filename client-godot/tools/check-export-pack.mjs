@@ -53,7 +53,14 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     console.error('usage: node tools/check-export-pack.mjs <exported.pck>');
     process.exit(2);
   }
-  const files = listPack(readFileSync(path));
+  let files;
+  try {
+    files = listPack(readFileSync(path));
+  } catch (err) {
+    const why = err && err.code ? err.code : err.message;
+    console.error(`check-export-pack: ${path}: ${why === 'not a Godot pack' ? 'bad magic, not a Godot pack' : why}`);
+    process.exit(1);
+  }
   for (const f of files) console.log(`${String(f.size).padStart(8)}  ${f.name}`);
   const problems = checkPack(files);
   for (const p of problems) console.error(`FAIL ${p}`);
