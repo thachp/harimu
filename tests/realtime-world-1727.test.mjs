@@ -1,5 +1,5 @@
-/** #1727: GET /api/realtime world topic producer behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 138, dense index 136 on dev
- *  67f9ef68; #1758 reserves GRAY 137, so the index re-pins to 137 if that merges first). Flag on: hello has no topic;
+/** #1727: GET /api/realtime world topic producer behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 137, dense index 136 on dev
+ *  67f9ef68). If #1758 merges first, this re-pins to GRAY 138 at index 137. Flag on: hello has no topic;
  *  subscribe to world yields seq 1 world.snapshot (the #1740 readWorldSnapshot shape, topic world) then world.headline
  *  with increasing seq; a bad or missing topic is an error with no topic; ping is a pong with no topic. Flag off: the
  *  route is the same 404 a missing path gets today, and the database is not opened. SQLite and PGlite. */
@@ -95,7 +95,7 @@ async function loadWorker() {
   };
 }
 
-test('flags: GRAY 138 at dense index 136, preview true, production false, not its own binding', () => {
+test('flags: GRAY 137 at dense index 136, preview true, production false, not its own binding', () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.equal(gray.indexOf(FLAG), 136);
   assert.equal(gray.indexOf(FLAG), gray.indexOf('HARIMU_HTTP_ERROR_ENVELOPE_ENABLED') + 1);

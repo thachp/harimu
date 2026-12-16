@@ -338,7 +338,7 @@
       "HARIMU_CITY_ID_SUMMARY_ENABLED": "false",
       // #1727 §8.1: HTTP error envelope on /api/* (X-Request-Id, JSON error code, requestId, and retryAfter seconds on 429/503 matching Retry-After). Off: byte-identical. GRAY 136, dense index 135 (HARIMU_GRAY_PACK_2). Re-pins to GRAY 137 (index 136) if #1683 merges first. Preview-on, production-off.
       "HARIMU_HTTP_ERROR_ENVELOPE_ENABLED": "false",
-      // #1727: GET /api/realtime WebSocket. A subscribe to topic world emits world.snapshot at seq 1 (the #1740 snapshot from readWorldSnapshot) then one world.headline per current news item. Off: the path is not handled, so the response stays byte-identical. GRAY 138, dense index 136 (HARIMU_GRAY_PACK_2). #1758 reserves GRAY 137; re-pins to index 137 if that merges first. Preview-on, production-off. No Durable Object.
+      // #1727: GET /api/realtime WebSocket. A subscribe to topic world emits world.snapshot at seq 1 (the #1740 snapshot from readWorldSnapshot) then one world.headline per current news item. Off: the path is not handled, so the response stays byte-identical. GRAY 137, dense index 136 (HARIMU_GRAY_PACK_2). If #1758 merges first, this re-pins to GRAY 138 at index 137. Preview-on, production-off. No Durable Object.
       "HARIMU_REALTIME_WORLD_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.

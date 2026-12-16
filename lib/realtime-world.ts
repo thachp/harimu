@@ -1,6 +1,6 @@
 /** #1727: the first realtime producer. GET /api/realtime uses a Workers WebSocketPair (no Durable Object, no new binding)
- *  behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 138, dense index 136 on dev 67f9ef68; #1758 reserves GRAY 137, so this
- *  re-pins to dense index 137 if that merges first). Flag off: worker/entry.ts does not take the path.
+ *  behind HARIMU_REALTIME_WORLD_ENABLED (GRAY 137, dense index 136 on dev 67f9ef68). If #1758 merges first, this
+ *  re-pins to GRAY 138 at dense index 137. Flag off: worker/entry.ts does not take the path.
  *  [ASSUMPTION] topic world is public, like GET /api/world/snapshot: no Clerk session and no Origin check.
  *  [ASSUMPTION] world.snapshot (seq 1, topic world) is the subscribe ack. A frame before it on topic world would take seq 1,
  *  and §7.2 says the snapshot is the first message on that topic. hello, error and pong omit topic.

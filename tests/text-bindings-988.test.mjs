@@ -82,7 +82,7 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_PROTOCOL_ENVELOPE_ENABLED'), 133); // #1727 build (a) is GRAY 134, dense index 133, appended at the tip after #1744 (GRAY 133).
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_CITY_ID_SUMMARY_ENABLED'), 134); // #1727 item (b) is GRAY 135, dense index 134, appended at the tip after #1727 build (a) (GRAY 134).
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_HTTP_ERROR_ENVELOPE_ENABLED'), 135); // #1727 §8.1 is GRAY 136, dense index 135, appended at the tip after #1727 item (b) (GRAY 135). Re-pins to GRAY 137 (index 136) if #1683 merges first. indexOf only; the length pin stays above.
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_REALTIME_WORLD_ENABLED'), 136); // #1727 realtime world is GRAY 138, dense index 136 on dev 67f9ef68. #1758 reserves GRAY 137; re-pins to index 137 when that merges. indexOf only; the length pin stays above.
+  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf('HARIMU_REALTIME_WORLD_ENABLED'), 136); // #1727 realtime world is GRAY 137, dense index 136 on dev 67f9ef68. If #1758 merges first, this re-pins to GRAY 138 at index 137. indexOf only; the length pin stays above.
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-1), 'HARIMU_WAR_EVACUATION_ENABLED'); // #1324 entry 10, after national service. Pack length is not pinned.
   assert.equal(FLAG_PACKS.HARIMU_ARMY_PACK.at(-2), 'HARIMU_VARKAND_NATIONAL_SERVICE_ENABLED'); // #1095 stays entry 9
   assert.equal(FLAG_PACKS.HARIMU_CITY_PACK.length, 13); // #1034 sea lanes and #1028 capture history stay inside the pack. #1285 festival host note is last
