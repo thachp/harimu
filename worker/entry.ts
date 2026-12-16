@@ -21,12 +21,14 @@ import { readVerification } from '../lib/verification';
 import { presenceSocketPath, presenceUpgrade, type PresenceEnv } from '../lib/city-presence';
 import { createAuth, isBetterAuthPath, type BetterAuthEnv } from '../lib/better-auth';
 import { accountSuspensionGate } from '../lib/account-suspension'; // #1578
+import { isApiPath, protocolHeaderEnabled, protocolRefusal, withProtocolHeader } from '../lib/protocol-header.ts'; // #1744
 export { CityPresence } from './city-presence';
 
-const worker = {
-  async fetch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
+async function dispatch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
     // WebSocket upgrade for the realtime presence spike (#76). #1318: /api/auth/* is Better Auth, not a vinext route.
     const url = new URL(request.url);
+    // #1744: an unsupported Harimu-Protocol request header is a 426 before any route, auth or suspension check. No header: unchanged.
+    if (protocolHeaderEnabled(env) && isApiPath(url.pathname)) { const refused = protocolRefusal(request); if (refused) return refused; }
     if (url.pathname === presenceSocketPath) return presenceUpgrade(request, env as unknown as PresenceEnv, { authenticatedUserId, getDatabase, readCityLocation });
     if (isBetterAuthPath(url.pathname)) {
       const auth = createAuth(env as unknown as BetterAuthEnv, request, ctx);
@@ -38,6 +40,15 @@ const worker = {
     const suspended = await accountSuspensionGate(request, (env as unknown as { HARIMU_ACCOUNT_SUSPENSION?: string }).HARIMU_ACCOUNT_SUSPENSION, Math.floor(Date.now() / 1000), authenticatedUserId);
     if (suspended) return suspended;
     return vinext.fetch(request, workerEnv as never, ctx as never);
+
+}
+
+const worker = {
+  async fetch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
+    // #1744: flag off, the response is exactly the one dispatch() returns today.
+    const response = await dispatch(request, workerEnv, ctx);
+    if (!protocolHeaderEnabled(env) || !isApiPath(new URL(request.url).pathname)) return response;
+    return withProtocolHeader(request, response, env);
   },
   // #247: Cron Trigger (wrangler.jsonc "triggers.crons"). AI Cabinet petition responses; a no-op unless enabled.
   async scheduled(controller: ScheduledController, _workerEnv: unknown, ctx: ExecutionContext) {
