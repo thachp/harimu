@@ -26,7 +26,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 437
+const EXPECTED_CHECKS := 450
 
 
 var passed := 0
@@ -532,13 +532,29 @@ func test_tag_scene() -> void:
 			var m: StandardMaterial3D = rim.material_override
 			rim_ok = rim_ok and m.albedo_color.is_equal_approx(NW.RIM_COLOR) and m.cull_mode == BaseMaterial3D.CULL_FRONT and rim.scale.x > 1.0 and rim.position.is_equal_approx(scene.resident_nodes[i].position)
 		check(rim_ok, "%s: rims are dark #0b1c24 inverted hulls around each resident" % id)
+		check(scene.resident_outer_rims.size() == people.size(), "%s: one light outer rim per resident" % id)
+		var outer_ok := true
+		for i in scene.resident_outer_rims.size():
+			var outer: MeshInstance3D = scene.resident_outer_rims[i]
+			var om: StandardMaterial3D = outer.material_override
+			outer_ok = outer_ok and om.albedo_color.is_equal_approx(NW.RIM_OUTER_COLOR) and om.cull_mode == BaseMaterial3D.CULL_FRONT and outer.scale.x > scene.resident_rims[i].scale.x and outer.position.is_equal_approx(scene.resident_nodes[i].position)
+		check(outer_ok, "%s: outer rims are light #f6ead3 inverted hulls outside the dark rim" % id)
 		_drop(scene)
 	var empty := _scene("aurelle")
-	check(empty.tag_nodes.is_empty() and empty.resident_rims.is_empty(), "visitor: no residents, so no tags or rims")
+	check(empty.tag_nodes.is_empty() and empty.resident_rims.is_empty() and empty.resident_outer_rims.is_empty(), "visitor: no residents, so no tags or rims")
 	_drop(empty)
 	var contrast := func(a: Color, b: Color) -> float:
 		var la := luminance(a)
 		var lb := luminance(b)
 		return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
 	check(contrast.call(NW.HINT_FG, NW.HINT_BG) >= 4.5, "tag text on plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.HINT_BG))
+	# Two-tone resident rim, measured grounds and resident bodies from the 1280x800 screenshots.
+	var grounds := {"aurelle": Color8(163, 151, 115), "kindle": Color8(67, 66, 53), "korund": Color8(82, 85, 67)}
+	var bodies := {"aurelle": Color8(151, 145, 129), "kindle": Color8(127, 116, 93), "korund": Color8(130, 120, 96)}
+	for id in grounds:
+		var vs_ground: float = maxf(contrast.call(NW.RIM_COLOR, grounds[id]), contrast.call(NW.RIM_OUTER_COLOR, grounds[id]))
+		check(vs_ground >= 3.0, "%s: a rim band vs ground %.2f:1 >= 3:1" % [id, vs_ground])
+		var vs_body: float = maxf(contrast.call(NW.RIM_COLOR, bodies[id]), contrast.call(NW.RIM_OUTER_COLOR, bodies[id]))
+		check(vs_body >= 3.0, "%s: a rim band vs body %.2f:1 >= 3:1" % [id, vs_body])
+	check(contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR) >= 3.0, "light outer rim vs dark inner rim %.2f:1 >= 3:1" % contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR))
 	check(contrast.call(NW.HINT_FG, NW.RIM_COLOR) >= 4.5, "tag outline against plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.RIM_COLOR))

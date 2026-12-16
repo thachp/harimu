@@ -28,6 +28,11 @@ var tag_nodes: Array = []
 ## Accessibility departure from the web: a dark rim around each resident capsule (see README).
 const RIM_COLOR := Color("#0b1c24")
 const RIM_GROW := 1.2
+## Two-tone rim: a light outer band (#f6ead3, the tag outline) around the dark inner band, so residents on dark ground
+## (Kindle, Korund) also reach 3:1 against the ground through one band.
+const RIM_OUTER_COLOR := Color("#f6ead3")
+const RIM_OUTER_GROW := 1.4
+var resident_outer_rims: Array = []
 const TAG_MAX_WIDTH := 240.0
 const TAG_LIMIT := 15
 var plots: Array = []
@@ -202,6 +207,17 @@ func _build_residents(body: CapsuleMesh, palette: Dictionary) -> void:
 		rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(rim)
 		resident_rims.append(rim)
+		var outer := MeshInstance3D.new()
+		outer.mesh = body
+		var om := _mat(RIM_OUTER_COLOR)
+		om.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		om.cull_mode = BaseMaterial3D.CULL_FRONT
+		outer.material_override = om
+		outer.position = node.position
+		outer.scale = Vector3.ONE * RIM_OUTER_GROW
+		outer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(outer)
+		resident_outer_rims.append(outer)
 
 
 func _build_hud() -> void:

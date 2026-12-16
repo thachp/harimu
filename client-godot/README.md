@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 437 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 450 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -75,7 +75,17 @@ Tags exist only for residents, so under the ARC ruling the visitor walk has no t
 
 1. **Spawn overlap.** The first resident spot (0, -3.2) is 1.2 in front of the spawn (0, -2), so at spawn its tag sits on the walker's own capsule. A shown tag that overlaps the walker's projected capsule moves straight up until its bottom is 6 px above the walker's top.
 2. **Tag outline (ARC ruling point 4).** Each pill has a 2 px #f6ead3 outline. On Aurelle's pale ground the dark plate reads at about 6.0:1. On Kindle's and Korund's dark ground the plate reads at only about 1.7:1 and 2.3:1, and the light outline reads at about 8.4:1 and 6.3:1. The outline and plate are 14.62:1 against each other, so the pill's edge is always at least 4.5:1 against what is behind it. Tag text on the plate is 14.62:1.
-3. **Resident rim.** Each resident capsule gets a dark #0b1c24 rim: an inverted hull (a copy scaled 1.2, front faces culled, unshaded). Aurelle's pale residents on pale stone read at about 1.1:1 without it; the rim reads at about 6.2:1 against the ground and 5.7:1 against the body. On Kindle and Korund the dark rim reads at about 1.8:1 and 2.3:1 against their dark ground, but at 3.9:1 and 4.1:1 against the resident body, so the silhouette is still marked.
+3. **Resident rim, two-tone.** Each resident capsule gets a dark #0b1c24 inner band (an inverted hull, a copy scaled 1.2, front faces culled, unshaded) and a light #f6ead3 outer band (the same, scaled 1.4). Aurelle's pale residents on pale stone read at about 1.1:1 without a rim. Measured on fresh 1280x800 screenshots:
+
+   | Rim band | Aurelle | Kindle | Korund |
+   |---|---|---|---|
+   | Dark inner vs ground | 6.19–6.36 | 1.77–1.78 | 2.34–2.38 |
+   | Light outer vs ground | 2.37–2.44 | 8.49–8.52 | 6.34–6.44 |
+   | Dark inner vs body | 5.72 | 3.90 | 4.11 |
+   | Light outer vs body | 2.64 | 3.87 | 3.67 |
+   | Dark inner vs light outer | 15.08 | 15.08 | 15.08 |
+
+   Against the ground, Aurelle uses the dark band (about 6.2:1) and Kindle and Korund the light band (about 8.5:1 and 6.4:1), all at least 3:1. Against the body, the dark band is at least 3.9:1 in every nation.
 
 Measured on the 1280x800 screenshots with `--offline --nation=<n> --test-residents`.
 
