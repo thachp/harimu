@@ -1,5 +1,5 @@
 /** #1727 ARC item (c), from #1747 item 6: occurredAtUnix (Unix seconds, null for display labels) next to occurredAt on snapshot news[] and
- *  GET /api/world worldEvents[], behind HARIMU_WORLD_NUMERIC_FIELDS_ENABLED (GRAY 138, dense index 137). Flag off: byte-identical. */
+ *  GET /api/world worldEvents[], behind HARIMU_WORLD_NUMERIC_FIELDS_ENABLED (GRAY 139, dense index 138). Flag off: byte-identical. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -30,9 +30,9 @@ async function seedIsoEvent(r, iso) {
   await r.db.prepare("INSERT INTO world_events (kind, headline, detail, location, occurred_at, sort_order) VALUES ('directorate-alert', 'Alert', 'Alert Level raised.', 'Varkand', ?, -1)").bind(iso).run();
 }
 
-test('flags: GRAY 138 at dense index 137, preview "true", production "false"; module registered in local-runtime', async () => {
+test('flags: GRAY 139 at dense index 138, preview "true", production "false"; module registered in local-runtime', async () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.equal(gray.indexOf(FLAG), 137); assert.equal(gray.indexOf('HARIMU_REALTIME_WORLD_ENABLED'), 136);
+  assert.equal(gray.indexOf(FLAG), 138); assert.equal(gray.indexOf('HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED'), 137);
   const preview = expandFlagPacks(strip(await read('wrangler.jsonc')).vars), prod = expandFlagPacks(strip(await read('wrangler.prod.jsonc')).vars);
   assert.equal(preview[FLAG], 'true'); assert.equal(prod[FLAG], 'false');
   assert.ok((await read('tests/helpers/local-runtime.mjs')).includes("'lib/world-numeric.ts'"));

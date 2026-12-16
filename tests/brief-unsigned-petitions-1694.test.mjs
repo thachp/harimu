@@ -168,7 +168,7 @@ test('rendered page wiring: flag on renders the snapshot petition list in Notifi
   assert.equal(JSON.stringify(off), JSON.stringify(morningBriefSections(input)), 'flag off: the helper is exactly morningBriefSections with the default sources');
   const page = read('app/page.tsx');
   assert.equal(page.split('briefSectionsFor(').length - 1, 1, 'one call site in app/page.tsx');
-  assert.notEqual(page.indexOf('enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election }'), -1, 'the page passes the flag and the snapshot list');
+  assert.notEqual(page.indexOf('enabled: briefNotificationsFlag, nationId: citizenNationId, petitions: collectivePetitions, briefPetitions, election, assemblyEnabled: briefAssemblyBallotFlag, assembly }'), -1, 'the page passes the flag and the snapshot list');
   assert.equal(page.indexOf('morningBriefSections('), -1, 'the page no longer builds the brief itself');
   const offHtml = renderToStaticMarkup(React.createElement(MorningBrief, { nationName: 'Kindle', sections: off, onNavigate() {}, onClose() {} }));
   assert.equal(offHtml.indexOf('Notifications'), -1, 'flag off: no Notifications section');
@@ -194,7 +194,7 @@ test('mutants die: SQL conditions, order, cap, snapshot gate, brief preference, 
     { file: lib, find: '.bind(now, userId, briefPetitionCap)', replace: '.bind(now, userId, briefPetitionCap + 1)', pattern: 'newest 3 unsigned' },
     { file: route, find: "briefNotificationsEnabled(env) && profile?.nation_id === 'kindle' ? { briefPetitions:", replace: "profile?.nation_id === 'kindle' ? { briefPetitions:", pattern: 'flag off: the citizen snapshot' },
     { file: route, find: "briefNotificationsEnabled(env) && profile?.nation_id === 'kindle' ? { briefPetitions:", replace: "briefNotificationsEnabled(env) ? { briefPetitions:", pattern: 'Korund and Aurelle citizens' },
-    { file: page, find: 'petitions: collectivePetitions, briefPetitions, election }', replace: 'petitions: collectivePetitions, election }', pattern: 'rendered page wiring' },
+    { file: page, find: 'petitions: collectivePetitions, briefPetitions, election, assemblyEnabled: briefAssemblyBallotFlag, assembly }', replace: 'petitions: collectivePetitions, election, assemblyEnabled: briefAssemblyBallotFlag, assembly }', pattern: 'rendered page wiring' },
   ].filter((c) => !c.optional);
   const previous = process.env.HARIMU_MUTANT_BACKENDS;
   process.env.HARIMU_MUTANT_BACKENDS = 'sqlite';

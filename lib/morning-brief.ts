@@ -100,7 +100,7 @@ export function claimDailyBrief(storage: Pick<Storage, 'getItem' | 'setItem'> | 
 
 /** #1698 (ARC A3): the page's one call site for the Morning brief. Flag off passes nothing and the default sources, so the brief is exactly as before #1681;
  *  flag on adds the Kindle petitions and ballot lists and turns those two sources on. */
-export function briefSectionsFor(input: MorningBriefInput, notifications: { enabled: boolean; nationId?: string | null; petitions?: Parameters<typeof briefNotifications>[0]['petitions']; briefPetitions?: Parameters<typeof briefNotifications>[0]['briefPetitions']; election?: Parameters<typeof briefNotifications>[0]['election'] },
+export function briefSectionsFor(input: MorningBriefInput, notifications: { enabled: boolean; nationId?: string | null; petitions?: Parameters<typeof briefNotifications>[0]['petitions']; briefPetitions?: Parameters<typeof briefNotifications>[0]['briefPetitions']; election?: Parameters<typeof briefNotifications>[0]['election']; assemblyEnabled?: Parameters<typeof briefNotifications>[0]['assemblyEnabled']; assembly?: Parameters<typeof briefNotifications>[0]['assembly'] },
   rations?: { enabled: boolean; nationId?: string | null; korundPlan?: KorundPlan | null; now: number }) {
   const lists = notifications.enabled ? briefNotifications(notifications) : {};
   const base = notifications.enabled ? { ...morningBriefSources, petitions: true, ballots: true } : morningBriefSources;
