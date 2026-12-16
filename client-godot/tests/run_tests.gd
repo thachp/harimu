@@ -3,6 +3,7 @@
 ##   godot --headless --path client-godot -s tests/run_tests.gd
 ## Compares the GDScript port with vectors generated from the TypeScript (tools/gen-vectors.mjs).
 extends SceneTree
+var tag_viewport: SubViewport = null
 
 const WL := preload("res://scripts/walk_logic.gd")
 const WS := preload("res://scripts/world_source.gd")
@@ -28,7 +29,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 414
+const EXPECTED_CHECKS := 502
 
 
 var passed := 0
@@ -38,6 +39,7 @@ var tol := 1e-6
 
 # The scene tests need the root window in the tree, which happens after _init, so they run on the first frame.
 var started := false
+var error_counter: Logger = null
 
 
 func _init() -> void:
@@ -45,6 +47,9 @@ func _init() -> void:
 
 
 func _process(_delta: float) -> bool:
+	if error_counter == null:
+		error_counter = load("res://tests/error_counter.gd").new()
+		OS.add_logger(error_counter)
 	if started:
 		return false
 	started = true
@@ -70,8 +75,19 @@ func _run() -> void:
 	test_resident_spots(v["residentSpots"])
 	test_residents_fixture()
 	test_resident_scene()
+	test_tag_vectors(v)
+	test_tag_scene()
+	test_test_residents_flag()
+	test_default_nation()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
+	var script_errors: int = error_counter.script_errors if error_counter else 0
+	if script_errors > 0:
+		for m in error_counter.messages:
+			printerr("run_tests: SCRIPT ERROR ", m)
+		printerr("run_tests: %d SCRIPT ERROR line(s) during the run, failing" % script_errors)
+		quit(1)
+		return
 	if ran != EXPECTED_CHECKS:
 		printerr("run_tests: %d of %d checks ran; %d skipped, failing" % [ran, EXPECTED_CHECKS, EXPECTED_CHECKS - ran])
 		quit(3)
@@ -355,7 +371,7 @@ func test_live() -> void:
 	check(not WS.has_pure_read({"world-read-pure": "true"}) and not WS.has_pure_read({"world-read-pure": 1}) and not WS.has_pure_read({"world-read-pure": 1.0}), "has_pure_read: truthy non-boolean values do not count")
 	check(not WS.has_pure_read("world-read-pure") and not WS.has_pure_read(1) and not WS.has_pure_read(null), "has_pure_read: features as a string, a number or null do not count")
 	# HTTP header names are case-insensitive; preview sends `harimu-protocol: 1`.
-	var lower_version: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), VERSION_OK), world_ok)
+	var lower_version: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["content-type: application/json", "harimu-protocol: 1"]), raw))
 	check(lower_version.origin == "live" and lower_version.world_requests == 1, "lowercase harimu-protocol header on /api/version and /api/world: live read")
 	var mixed_world: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["HARIMU-PROTOCOL: 1"]), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["harimu-protocol: 1"]), raw))
 	check(mixed_world.origin == "live", "uppercase version header and lowercase world header: live read")
@@ -427,8 +443,18 @@ func _scene(id: String, inject: Variant = null) -> Node3D:
 	var scene: Node3D = load("res://scenes/neighborhood_walk.tscn").instantiate()
 	scene.nation_id = id
 	scene.server_residents = inject
-	root.add_child(scene)
+	# Headless windows are 64x64; the scene goes in a 1280x800 SubViewport, the project's window size.
+	if tag_viewport == null:
+		tag_viewport = SubViewport.new()
+		tag_viewport.size = Vector2i(1280, 800)
+		root.add_child(tag_viewport)
+	tag_viewport.add_child(scene)
 	return scene
+
+
+func _drop(scene: Node) -> void:
+	scene.get_parent().remove_child(scene)
+	scene.free()
 
 
 func test_resident_scene() -> void:
@@ -437,8 +463,7 @@ func test_resident_scene() -> void:
 		var scene := _scene(id)
 		check(scene.residents.is_empty() and scene.resident_nodes.is_empty(), "%s: no server resident list, so no residents are drawn" % id)
 		check(scene.plots.size() == 4 and scene.avatar != null and near(scene.avatar.position.z, -2.0), "%s: 4 houses and the walker at spawn" % id)
-		root.remove_child(scene)
-		scene.free()
+		_drop(scene)
 	# Test-injected server lists, in the GET /api/city shape.
 	for id in ["aurelle", "kindle", "korund", "meridian"]:
 		var people := RS.sample_for(id)
@@ -458,13 +483,153 @@ func test_resident_scene() -> void:
 		check(colored, "%s injected: AI residents use the crest mark colour" % id)
 		check(named, "%s injected: resident capsules carry their resident row" % id)
 		check(scene.plots.size() == 4, "%s injected: keeps 4 houses" % id)
-		root.remove_child(scene)
-		scene.free()
+		_drop(scene)
 	# A human resident from the server takes the palette trim, as on the web.
 	var human := {"key": "h:0", "name": "Citizen", "nationId": "kindle", "kind": "human", "status": "idle", "you": true}
 	var scene := _scene("kindle", [human] + RS.sample_for("kindle"))
 	var trim := Color(PD.profile("kindle").palette.trim)
 	check(scene.resident_nodes.size() == 4 and scene.resident_nodes[0].material_override.albedo_color.is_equal_approx(trim), "kindle injected: a human resident uses the palette trim")
 	check(scene.plots.size() == 4, "kindle injected: 4 residents keep 4 houses")
-	root.remove_child(scene)
-	scene.free()
+	_drop(scene)
+
+
+func test_tag_vectors(v: Dictionary) -> void:
+	check(near(WL.TAG_Y, v.tagY), "walkTagY matches the TS (1.145)")
+	var cameras := {}
+	for c in v.tagCameras:
+		cameras[c.name] = c
+	for case in v.tagPositions:
+		var camera: Dictionary
+		var spots: Array
+		if case.camera == "level":
+			camera = {"x": 0, "y": WL.TAG_Y, "z": 5, "lx": 0, "ly": WL.TAG_Y, "lz": 0, "fov": 55}
+			spots = case.spots
+		else:
+			camera = cameras[case.camera]
+			spots = WL.resident_spots(int(case.count))
+		var got := WL.walk_tag_positions(camera, spots, spots.size(), case.viewport.width, case.viewport.height)
+		var want: Array = case.placed
+		var same: bool = got.size() == want.size()
+		for i in mini(got.size(), want.size()):
+			var depth_same: bool = (is_inf(got[i].depth) and is_inf(float(want[i].depth))) or near(got[i].depth, want[i].depth)
+			same = same and near(got[i].x, want[i].x) and near(got[i].y, want[i].y) and got[i].show == want[i].show and depth_same
+		check(same, "walkTagPositions %s count %s %sx%s" % [case.camera, case.count, case.viewport.width, case.viewport.height])
+	var behind := WL.walk_tag_positions({"x": 0, "y": WL.TAG_Y, "z": 5, "lx": 0, "ly": WL.TAG_Y, "lz": 0, "fov": 55}, [{"x": 0, "z": 6}], 1, 800, 600)
+	check(not behind[0].show, "a tag behind the camera is hidden")
+	for case in v.tagHidden:
+		var rects: Array = []
+		for r in case.rects:
+			rects.append(null if r == null else Rect2(r.left, r.top, r.right - r.left, r.bottom - r.top))
+		var hidden := WL.walk_tag_hidden(case.placed, rects)
+		var want: Array = case.hidden.map(func(i): return int(i))
+		var keys: Array = hidden.keys()
+		keys.sort()
+		want.sort()
+		check(keys == want, "walkTagHidden hides %s" % [want])
+	for case in v.tagText:
+		check(WL.walk_tag_text(case.resident) == case.text, "walkTagText %s" % case.text)
+
+
+func _tag_rect(pill: Control) -> Rect2:
+	return Rect2(pill.position, pill.size)
+
+
+func test_tag_scene() -> void:
+	for id in ["aurelle", "kindle", "korund"]:
+		var people := RS.sample_for(id)
+		var scene := _scene(id, people)
+		scene._place_camera()
+		scene._update_tags()
+		check(scene.tag_nodes.size() == people.size(), "%s: one name tag per resident" % id)
+		var texts_ok := true
+		for i in scene.tag_nodes.size():
+			var label: Label = scene.tag_nodes[i].get_child(0)
+			texts_ok = texts_ok and label.text == WL.walk_tag_text(people[i]) and label.text.ends_with(" · AI citizen")
+		check(texts_ok, "%s: tag text is '<name> · AI citizen'" % id)
+		var shown: int = scene.tag_nodes.filter(func(p): return p.visible).size()
+		check(shown == people.size(), "%s: all %d tags shown at spawn" % [id, people.size()])
+		var walker: Rect2 = scene._walker_rect()
+		var clear := true
+		for pill in scene.tag_nodes:
+			if pill.visible and _tag_rect(pill).intersects(walker):
+				clear = false
+		check(clear, "%s: no tag overlaps the walker at spawn" % id)
+		var first: Control = scene.tag_nodes[0]
+		check(first.visible and first.position.y + first.size.y <= walker.position.y - scene.TAG_GAP + 0.01, "%s: the nearest resident's tag sits above the walker" % id)
+		var spots := WL.resident_spots(people.size())
+		var view: Vector2 = scene.get_viewport().get_visible_rect().size
+		var placed := WL.walk_tag_positions(scene._tag_camera(), spots, people.size(), view.x, view.y)
+		var anchored := true
+		for i in [1, 2]:
+			var pill: Control = scene.tag_nodes[i]
+			anchored = anchored and absf(pill.position.x + pill.size.x / 2.0 - placed[i].x) <= 0.01 and absf(pill.position.y + pill.size.y - placed[i].y) <= 0.01
+		check(anchored, "%s: side tags sit with their bottom centre on the capsule top" % id)
+		var style: StyleBoxFlat = scene.tag_nodes[0].get_theme_stylebox("panel")
+		check(style.bg_color.is_equal_approx(NW.HINT_BG) and style.border_color.is_equal_approx(NW.HINT_FG) and style.border_width_left == 2, "%s: tag plate #0b1c24 with a 2 px #f6ead3 outline" % id)
+		check(scene.resident_rims.size() == people.size(), "%s: one rim per resident" % id)
+		var rim_ok := true
+		for i in scene.resident_rims.size():
+			var rim: MeshInstance3D = scene.resident_rims[i]
+			var m: StandardMaterial3D = rim.material_override
+			rim_ok = rim_ok and m.albedo_color.is_equal_approx(NW.RIM_COLOR) and m.cull_mode == BaseMaterial3D.CULL_FRONT and rim.scale.x > 1.0 and rim.position.is_equal_approx(scene.resident_nodes[i].position)
+		check(rim_ok, "%s: rims are dark #0b1c24 inverted hulls around each resident" % id)
+		check(scene.resident_outer_rims.size() == people.size(), "%s: one light outer rim per resident" % id)
+		var outer_ok := true
+		for i in scene.resident_outer_rims.size():
+			var outer: MeshInstance3D = scene.resident_outer_rims[i]
+			var om: StandardMaterial3D = outer.material_override
+			outer_ok = outer_ok and om.albedo_color.is_equal_approx(NW.RIM_OUTER_COLOR) and om.cull_mode == BaseMaterial3D.CULL_FRONT and outer.scale.x > scene.resident_rims[i].scale.x and outer.position.is_equal_approx(scene.resident_nodes[i].position)
+		check(outer_ok, "%s: outer rims are light #f6ead3 inverted hulls outside the dark rim" % id)
+		_drop(scene)
+	var empty := _scene("aurelle")
+	check(empty.tag_nodes.is_empty() and empty.resident_rims.is_empty() and empty.resident_outer_rims.is_empty(), "visitor: no residents, so no tags or rims")
+	_drop(empty)
+	var contrast := func(a: Color, b: Color) -> float:
+		var la := luminance(a)
+		var lb := luminance(b)
+		return (maxf(la, lb) + 0.05) / (minf(la, lb) + 0.05)
+	check(contrast.call(NW.HINT_FG, NW.HINT_BG) >= 4.5, "tag text on plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.HINT_BG))
+	# Two-tone resident rim, measured grounds and resident bodies from the 1280x800 screenshots.
+	var grounds := {"aurelle": Color8(163, 151, 115), "kindle": Color8(67, 66, 53), "korund": Color8(82, 85, 67)}
+	var bodies := {"aurelle": Color8(151, 145, 129), "kindle": Color8(127, 116, 93), "korund": Color8(130, 120, 96)}
+	for id in grounds:
+		var vs_ground: float = maxf(contrast.call(NW.RIM_COLOR, grounds[id]), contrast.call(NW.RIM_OUTER_COLOR, grounds[id]))
+		check(vs_ground >= 3.0, "%s: a rim band vs ground %.2f:1 >= 3:1" % [id, vs_ground])
+		var vs_body: float = maxf(contrast.call(NW.RIM_COLOR, bodies[id]), contrast.call(NW.RIM_OUTER_COLOR, bodies[id]))
+		check(vs_body >= 3.0, "%s: a rim band vs body %.2f:1 >= 3:1" % [id, vs_body])
+	check(contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR) >= 3.0, "light outer rim vs dark inner rim %.2f:1 >= 3:1" % contrast.call(NW.RIM_OUTER_COLOR, NW.RIM_COLOR))
+	check(contrast.call(NW.HINT_FG, NW.RIM_COLOR) >= 4.5, "tag outline against plate %.2f:1 >= 4.5:1" % contrast.call(NW.HINT_FG, NW.RIM_COLOR))
+
+
+func test_test_residents_flag() -> void:
+	check(NW.test_residents_enabled({}, true) == false, "--test-residents absent: no injection")
+	check(NW.test_residents_enabled({"test-residents": "true"}, true) == true, "--test-residents in a debug build: injection")
+	for off in ["false", "0", "off", "FALSE"]:
+		check(NW.test_residents_enabled({"test-residents": off}, true) == false, "--test-residents=%s turns it off" % off)
+	check(NW.test_residents_enabled({"test-residents": "true"}, false) == false, "--test-residents does nothing outside debug builds")
+	check(OS.is_debug_build(), "the test runner is a debug build, so --test-residents works for screenshots")
+
+
+func _scene_unset() -> Node3D:
+	var scene: Node3D = load("res://scenes/neighborhood_walk.tscn").instantiate()
+	if tag_viewport == null:
+		tag_viewport = SubViewport.new()
+		tag_viewport.size = Vector2i(1280, 800)
+		root.add_child(tag_viewport)
+	tag_viewport.add_child(scene)
+	return scene
+
+
+func test_default_nation() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	var scene := _scene_unset()
+	check(scene.nation_id == str(ProjectSettings.get_setting("harimu/walk/nation")), "no --nation and no preset nation: the walk uses the [harimu] walk/nation project setting")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", "kindle")
+	scene = _scene_unset()
+	check(scene.nation_id == "kindle", "the default nation comes from the [harimu] walk/nation project setting, not a hardcoded aurelle")
+	_drop(scene)
+	scene = _scene("aurelle")
+	check(scene.nation_id == "aurelle", "a nation set before the node enters the tree is kept, even when it is aurelle")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", saved)

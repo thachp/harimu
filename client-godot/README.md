@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 414 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed.
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 502 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -33,8 +33,8 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | Path | What |
 |---|---|
 | `scenes/neighborhood_walk.tscn` | Main scene: one Node3D with the walk script |
-| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes |
-| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts) |
+| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes. Draws the resident name tags (plate, outline) and the two-tone resident rim |
+| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts). Name-tag helpers: short names and tag screen layout |
 | `scripts/world_source.gd` | **The only data adapter.** Reads the fixture today; a P1 client replaces it |
 | `scripts/place_data.gd` | Reads `data/*.json` |
 | `scripts/residents.gd` | Reads a server resident list (GET /api/city `coResidents`); reads the test-only AI sample for tests |
@@ -43,6 +43,7 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | `fixtures/residents-ai-sample.json` | Test input only: AI residents per capital, generated from `aiCoResidents` by `tools/build-residents-fixture.mjs` |
 | `fixtures/raw/` | That capture, unchanged (Dec 16, 2026 16:51:55 UTC) |
 | `tests/run_tests.gd`, `tests/vectors.json` | Headless tests; vectors come from the TypeScript, tolerance 1e-6 |
+| `tests/error_counter.gd` | Logger used by `run_tests.gd`; any SCRIPT ERROR fails the suite |
 
 ## Residents
 
@@ -50,7 +51,7 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 
 On the web the walk's residents are `coResidents` from `GET /api/city`: up to 12 humans plus 3 AI. `/api/city` needs a signed-in citizen (401 signed out). The Godot client cannot sign in yet, so it has no resident list and **the running walk shows no residents**. The scene takes a server list through `server_residents` (set before the node enters the tree), in the `coResidents` shape; `Residents.from_city_account(body)` reads it from a `/api/city` body. A later sign-in path can fill it.
 
-`fixtures/residents-ai-sample.json` is **test input only**. `tools/build-residents-fixture.mjs` runs `aiCoResidents(nationId, capitalCityId, now)` in `lib/city-location.ts` for each nation's capital at the world fixture's clock (`snapshot.at`, 1797439914). That function picks 3 of the nation's Notables by a hash of city and Notable id, with a cosmetic working/idle status from the hour. Only Aurelle, Kindle and Korund have active Notables, so only their capitals have 3 sample residents (real Notable names). The other 7 nations, Meridian among them, have none. No resident is invented. The scene loads this file only with the test-only flag `--test-residents` (for screenshots); tests inject it through `server_residents`.
+`fixtures/residents-ai-sample.json` is **test input only**. `tools/build-residents-fixture.mjs` runs `aiCoResidents(nationId, capitalCityId, now)` in `lib/city-location.ts` for each nation's capital at the world fixture's clock (`snapshot.at`, 1797439914). That function picks 3 of the nation's Notables by a hash of city and Notable id, with a cosmetic working/idle status from the hour. Only Aurelle, Kindle and Korund have active Notables, so only their capitals have 3 sample residents (real Notable names). The other 7 nations, Meridian among them, have none. No resident is invented. The scene loads this file only with the test-only flag `--test-residents` (for screenshots), and only in debug builds; `--test-residents=false` turns it off. Tests inject it through `server_residents`.
 
 ```sh
 # visitor: no residents
@@ -59,7 +60,35 @@ xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl
 xvfb-run -a /workspace/tools/godot --path client-godot --rendering-driver opengl3 -- --offline --nation=aurelle --test-residents
 ```
 
-In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. Name tags and E-to-talk are later follow-ups, so the hint stays `W A S D walk · drag to look · Esc back`.
+In the scene each resident is the web capsule (`CapsuleGeometry(0.22, 0.45)`, here a CapsuleMesh of height 0.89) at y 0.7 on the `residentSpots` ring (radius 3.2, turned by -PI/2). AI residents use the nation's crest mark colour, humans the palette trim, as in `app/neighborhood-walk.tsx`. Residents stand still and are not blockers, as on the web. The house count follows the web's `houseSlots(Math.max(people.length, 4))`. E-to-talk is a later follow-up, so the hint stays `W A S D walk · drag to look · Esc back`.
+
+## Name tags
+
+Ports the web walk's resident name tags (#1714, `lib/neighborhood-walk.ts`):
+
+- **Text:** `<name> · AI citizen` or `<name> · Citizen`, plus ` (you)` for the signed-in citizen (`walk_tag_text`).
+- **Placement:** the pill's bottom centre sits on the capsule top, y `TAG_Y` = 1.145. `walk_tag_positions` projects that point and hides tags behind the camera or outside the view. `walk_tag_hidden` hides the farther pill of an overlapping pair. Only the first 15 residents get tags, as on the web. There is no distance or facing cutoff, as on the web.
+- **Style:** #f6ead3 text on a #0b1c24 pill, 2 px by 8 px padding, pill corners, 13 px times the text scale. Names longer than 240 px times the text scale wrap by hand at word breaks (the web's `max-width`).
+
+Tags exist only for residents, so under the ARC ruling the visitor walk has no tags.
+
+### Deliberate departures from the web (accessibility)
+
+1. **Spawn overlap.** The first resident spot (0, -3.2) is 1.2 in front of the spawn (0, -2), so at spawn its tag sits on the walker's own capsule. A shown tag that overlaps the walker's projected capsule moves straight up until its bottom is 6 px above the walker's top.
+2. **Tag outline (ARC ruling point 4).** Each pill has a 2 px #f6ead3 outline. On Aurelle's pale ground the dark plate reads at about 6.0:1. On Kindle's and Korund's dark ground the plate reads at only about 1.7:1 and 2.3:1, and the light outline reads at about 8.4:1 and 6.3:1. The outline and plate are 14.62:1 against each other, so the pill's edge is always at least 4.5:1 against what is behind it. Tag text on the plate is 14.62:1.
+3. **Resident rim, two-tone.** Each resident capsule gets a dark #0b1c24 inner band (an inverted hull, a copy scaled 1.2, front faces culled, unshaded) and a light #f6ead3 outer band (the same, scaled 1.4). Aurelle's pale residents on pale stone read at about 1.1:1 without a rim. Measured on fresh 1280x800 screenshots:
+
+   | Rim band | Aurelle | Kindle | Korund |
+   |---|---|---|---|
+   | Dark inner vs ground | 6.19–6.36 | 1.77–1.78 | 2.34–2.38 |
+   | Light outer vs ground | 2.37–2.44 | 8.49–8.52 | 6.34–6.44 |
+   | Dark inner vs body | 5.72 | 3.90 | 4.11 |
+   | Light outer vs body | 2.64 | 3.87 | 3.67 |
+   | Dark inner vs light outer | 15.08 | 15.08 | 15.08 |
+
+   Against the ground, Aurelle uses the dark band (about 6.2:1) and Kindle and Korund the light band (about 8.5:1 and 6.4:1), all at least 3:1. Against the body, the dark band is at least 3.9:1 in every nation.
+
+Measured on the 1280x800 screenshots with `--offline --nation=<n> --test-residents`.
 
 The runner starts its tests on the first frame (`_process`), because the scene tests add the walk scene to the tree, and the root window is not in the tree during `_init`.
 

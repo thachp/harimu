@@ -106,3 +106,86 @@ static func _box(sx: float, sy: float, sz: float, y: float, color: Variant) -> D
 ## Same argument order as the TS: cyl(sx, sz, sy, x, y, color). sx is the top radius, sz the bottom.
 static func _cyl(sx: float, sz: float, sy: float, x: float, y: float, color: Variant) -> Dictionary:
 	return {"shape": "cylinder", "sx": sx, "sy": sy, "sz": sz, "x": x, "y": y, "z": 0.0, "color": color}
+
+
+## #1714 name tags. The capsule centre is 0.7 and the mesh is 0.45 tall plus two 0.22 caps; the pill sits on that top.
+const TAG_Y := 0.7 + (0.45 + 0.44) / 2.0
+
+
+## walkTagText: "<name> · AI citizen", "<name> · Citizen", with " (you)" on the viewer's own resident.
+static func walk_tag_text(resident: Dictionary) -> String:
+	var kind := "AI citizen" if resident.get("kind") == "ai" else "Citizen"
+	var you := " (you)" if resident.get("you", false) == true else ""
+	return "%s%s · %s" % [resident.get("name", "—"), you, kind]
+
+
+## walkTagPositions. `camera` is {x, y, z, lx, ly, lz, fov}; returns one {x, y, show, depth} per resident, in layer pixels.
+## Behind the camera, or outside the layer, is hidden. All maths is 64-bit float.
+static func walk_tag_positions(camera: Dictionary, spots: Array, count: int, width: float, height: float) -> Array:
+	var aspect := width / maxf(height, 1.0)
+	var fx: float = camera.lx - camera.x
+	var fy: float = camera.ly - camera.y
+	var fz: float = camera.lz - camera.z
+	var fl := sqrt(fx * fx + fy * fy + fz * fz)
+	if fl == 0.0:
+		fl = 1.0
+	fx /= fl
+	fy /= fl
+	fz /= fl
+	var rx := -fz
+	var rz := fx
+	var rl := sqrt(rx * rx + rz * rz)
+	if rl < 1e-8:
+		rx = 1.0
+		rz = 0.0
+		rl = 1.0
+	rx /= rl
+	rz /= rl
+	var ux := -fy * rz
+	var uy := -fz * rx + fx * rz
+	var uz := fy * rx
+	var focal := 1.0 / tan(camera.fov * PI / 180.0 / 2.0)
+	var out: Array = []
+	for index in count:
+		if index >= spots.size() or not (width > 0.0) or not (height > 0.0):
+			out.append({"x": 0.0, "y": 0.0, "show": false, "depth": INF})
+			continue
+		var spot: Dictionary = spots[index]
+		var dx: float = spot.x - camera.x
+		var dy: float = TAG_Y - camera.y
+		var dz: float = spot.z - camera.z
+		var cx := dx * rx + dz * rz
+		var cy: float = dx * ux + dy * uy + dz * uz
+		var cz: float = dx * fx + dy * fy + dz * fz
+		if cz <= 1e-4:
+			out.append({"x": 0.0, "y": 0.0, "show": false, "depth": cz})
+			continue
+		var ndc_x: float = (cx / cz) * (focal / aspect)
+		var ndc_y: float = (cy / cz) * focal
+		out.append({"x": (ndc_x * 0.5 + 0.5) * width, "y": (-ndc_y * 0.5 + 0.5) * height, "show": ndc_x >= -1.0 and ndc_x <= 1.0 and ndc_y >= -1.0 and ndc_y <= 1.0, "depth": cz})
+	return out
+
+
+## walkTagHidden (#1714 T3). Indices of shown pills that overlap a nearer shown pill. `rects` are Rect2 or null.
+static func walk_tag_hidden(placed: Array, rects: Array) -> Dictionary:
+	var order: Array = []
+	for i in placed.size():
+		if placed[i].show and i < rects.size() and rects[i] != null:
+			order.append(i)
+	# Stable sort by depth, as the JS sort is stable.
+	order.sort_custom(func(a, b): return placed[a].depth < placed[b].depth if placed[a].depth != placed[b].depth else a < b)
+	var kept: Array = []
+	var hidden := {}
+	for i in order:
+		var a: Rect2 = rects[i]
+		var overlaps := false
+		for j in kept:
+			var b: Rect2 = rects[j]
+			if not (a.end.x <= b.position.x or b.end.x <= a.position.x or a.end.y <= b.position.y or b.end.y <= a.position.y):
+				overlaps = true
+				break
+		if overlaps:
+			hidden[i] = true
+		else:
+			kept.append(i)
+	return hidden
