@@ -114,16 +114,62 @@ test('QA1 nit: a string v "1" is malformed', () => {
   assert.throws(() => buildEnvelope('hello', {}, { seq: 1, at: 1, v: '1' }), TypeError);
 });
 
+const STATUS = 'error data.status must be an HTTP status (integer 100 to 599)';
+
 test('QA1 nit: error-type data is validated on decode', () => {
   const frame = data => JSON.stringify({ v: 1, type: 'error', seq: 1, at: 1, ...(data === 'missing' ? {} : { data }) });
   for (const ok of [{ error: 'Sign in.' }, { error: 'Not found.', reason: 'not_found' }, { error: 'Slow down.', reason: 'rate_limited', status: 429 }, { error: 'x', status: 0 }]) {
-    assert.equal(decodeEnvelope(frame(ok), known).ok, true, JSON.stringify(ok));
+    assert.equal(decodeEnvelope(frame(ok), known).ok, ok.status !== 0, JSON.stringify(ok)); // #1752 nit 2: status 0 is outside 100 to 599
   }
   for (const [bad, problem] of [[{ reason: 5 }, 'error data.error must be a string'], [{}, 'error data.error must be a string'], [{ error: 5 }, 'error data.error must be a string'],
     ['Sign in.', 'error data must be an object'], [null, 'error data must be an object'], [{ error: 'x', reason: 5 }, 'error data.reason must be a string'],
-    [{ error: 'x', status: '404' }, 'error data.status must be an integer'], [{ error: 'x', status: 4.5 }, 'error data.status must be an integer'], [{ error: 'x', status: -1 }, 'error data.status must be an integer']]) {
+    [{ error: 'x', status: '404' }, STATUS], [{ error: 'x', status: 4.5 }, STATUS], [{ error: 'x', status: -1 }, STATUS], [{ error: 'x', status: 0 }, STATUS]]) {
     assert.deepEqual(decodeEnvelope(frame(bad), known), { ok: false, skip: false, reason: 'malformed', problem }, JSON.stringify(bad));
   }
   assert.equal(decodeEnvelope(JSON.stringify({ v: 1, type: 'world.clock', seq: 1, at: 1, data: { reason: 5 } }), known).ok, true, 'only the error type gets the error data check');
   assert.equal(decodeEnvelope(JSON.stringify({ v: 2, type: 'error', seq: 1, at: 1, data: { reason: 5 } }), known).reason, 'newer_major', 'a newer major is skipped before per-type checks');
+});
+
+test('QA1 #1752 nit 1: decode rejects world.snapshot and world.headline on a topic other than world, and non-object data', () => {
+  const frame = m => JSON.stringify({ v: 1, seq: 1, at: 5, data: {}, ...m });
+  for (const type of ['world.snapshot', 'world.headline']) {
+    assert.equal(decodeEnvelope(frame({ type, topic: 'world' }), known).ok, true, type);
+    assert.equal(decodeEnvelope(frame({ type }), known).ok, true, `${type}: an absent topic is accepted (§7.2 does not require topic)`);
+    for (const topic of ['city:kindle:ringhall', 'nation:korund', 'player:me', 'worlds']) {
+      assert.deepEqual(decodeEnvelope(frame({ type, topic }), known), { ok: false, skip: false, reason: 'malformed', problem: `${type} belongs to topic world` }, `${type} on ${topic}`);
+    }
+    for (const data of ['Harvest', 7, true, null, []]) {
+      assert.deepEqual(decodeEnvelope(frame({ type, topic: 'world', data }), known), { ok: false, skip: false, reason: 'malformed', problem: `${type} data must be an object` }, `${type} data ${JSON.stringify(data)}`);
+    }
+  }
+  assert.equal(decodeEnvelope(frame({ type: 'world.clock', topic: 'nation:korund', data: 'x' }), known).ok, true, 'other types keep their own topic and data rules');
+  const without = known.filter(t => t !== 'world.headline');
+  assert.deepEqual(decodeEnvelope(frame({ type: 'world.headline', topic: 'nation:korund', data: 'x' }), without), { ok: false, skip: true, reason: 'unknown_type', type: 'world.headline', v: 1 }, 'a receiver that does not know the type skips it before the world check');
+  assert.equal(decodeEnvelope(frame({ v: 2, type: 'world.snapshot', topic: 'nation:korund', data: 'x' }), known).reason, 'newer_major', 'a newer major is skipped before the world check');
+});
+
+test('QA1 #1752 nit 2: error data ignores extra keys, and status must be an integer from 100 to 599', () => {
+  const frame = data => JSON.stringify({ v: 1, type: 'error', seq: 1, at: 1, data });
+  for (const status of [100, 404, 426, 599]) assert.equal(decodeEnvelope(frame({ error: 'x', status }), known).ok, true, `status ${status}`);
+  for (const status of [99, 600, 999]) assert.deepEqual(decodeEnvelope(frame({ error: 'x', status }), known), { ok: false, skip: false, reason: 'malformed', problem: STATUS }, `status ${status}`);
+  // QA1 on #1754 and ARC ruling https://github.com/thachp/harimu/pull/1754#issuecomment-7781315812: validate only error, reason and status; accept and preserve extra keys (§6: clients must ignore unknown fields; §8.1 plans code, retryAfter, requestId, details).
+  for (const extra of [{ code: 'rate_limited' }, { retryAfter: 5 }, { requestId: 'r1' }, { details: {} }, { code: 'x', retryAfter: 5, requestId: 'r1', details: {} }]) {
+    const data = { error: 'Slow down.', reason: 'rate_limited', status: 429, ...extra };
+    const decoded = decodeEnvelope(frame(data), known);
+    assert.equal(decoded.ok, true, JSON.stringify(extra));
+    assert.deepEqual(decoded.message.data, data, 'extra keys are passed through untouched, not stripped');
+  }
+  assert.equal(decodeEnvelope(frame({ error: 'x', code: 5, status: 999 }), known).reason, 'malformed', 'extra keys do not excuse a bad status');
+  assert.equal(decodeEnvelope(frame({ reason: 'x', code: 'y' }), known).reason, 'malformed', 'extra keys do not excuse a missing error');
+  assert.throws(() => errorEnvelope({ error: 'x', status: 999 }, { seq: 1, at: 1 }), /HTTP status/, 'the builder refuses a status outside 100 to 599 too');
+  assert.equal(errorEnvelope({ error: 'x', status: 599, code: 'ignored' }, { seq: 1, at: 1 }).data.status, 599, 'the builder still strips extra keys');
+});
+
+test('QA1 #1752 nit 3: bad error data sent to a receiver that does not know the error type is skipped, not malformed', () => {
+  const without = known.filter(t => t !== 'error');
+  for (const data of [{ reason: 5 }, 'Sign in.', null, { error: 'x', status: 999 }, { error: 'x', reason: 5, code: 'y' }]) {
+    const text = JSON.stringify({ v: 1, type: 'error', seq: 1, at: 1, data });
+    assert.deepEqual(decodeEnvelope(text, without), { ok: false, skip: true, reason: 'unknown_type', type: 'error', v: 1 }, JSON.stringify(data));
+    assert.equal(decodeEnvelope(text, known).reason, 'malformed', `a receiver that knows error reports it malformed: ${JSON.stringify(data)}`);
+  }
 });

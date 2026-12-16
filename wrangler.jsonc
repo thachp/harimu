@@ -332,7 +332,9 @@
       "HARIMU_PROTOCOL_HEADER_ENABLED": "true",
       // #1727 build (a): protocol message envelope { v, type, topic, seq, at, data } (harimu-docs#42 §7.2), the error message type and the skip-unknown rule (lib/protocol-envelope.ts; #1747 item 2). Nothing sends envelopes yet, so no response changes. GRAY 134 (HARIMU_GRAY_PACK_2, dense index 133). Preview-on, production-off.
       "HARIMU_PROTOCOL_ENVELOPE_ENABLED": "true",
-      // #1683: the Kindle Morning brief Notifications section also lists the open Assembly mid-term ballot (docs §9.1) while it is open, privacy is ready and this citizen has not voted. Read-only assembly key on GET /api/citizen, Kindle only, the same read as the Assembly panel and no write. Flag off: the snapshot is byte-identical and makes no extra read. GRAY 135 (HARIMU_GRAY_PACK_2, dense index 134). Preview-on, production-off.
+      // #1727 item (b): nations[] in GET /api/world and GET /api/world/snapshot gain capitalCityId (the capital's catalog slug), and public GET /api/cities/summary?cityId=<id> returns the visitor city summary (lib/city-summary.ts; #1747 items 3-5). Flag off: both world reads are byte-identical and the summary is a 404 before any read. GRAY 135 (HARIMU_GRAY_PACK_2, dense index 134). Preview-on, production-off.
+      "HARIMU_CITY_ID_SUMMARY_ENABLED": "true",
+      // #1683: the Kindle Morning brief Notifications section also lists the open Assembly mid-term ballot (docs §9.1) while it is open, privacy is ready and this citizen has not voted. Read-only assembly key on GET /api/citizen, Kindle only, the same read as the Assembly panel and no write. Flag off: the snapshot is byte-identical and makes no extra read. GRAY 136 (HARIMU_GRAY_PACK_2, dense index 135). Preview-on, production-off.
       "HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.

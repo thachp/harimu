@@ -1,5 +1,5 @@
 /* #1728 World Dashboard: ink #0b1c24, panel #0d2530, cream #f6ead3, gold #f1d58a, crest edge #d0ad54. No break-all; long names wrap at spaces. */
-.world-dash { min-height: 100vh; background: #0b1c24; color: #f6ead3; font-family: Inter, 'Noto Sans', Arial, sans-serif; }
+.world-dash { position: relative; min-height: 100vh; background: #0b1c24; color: #f6ead3; font-family: Inter, 'Noto Sans', Arial, sans-serif; }
 .world-dash-skip { position: absolute; left: -999px; } .world-dash-skip:focus { left: 8px; top: 8px; background: #f1d58a; color: #0b1c24; padding: 8px; }
 .world-dash-head { display: flex; justify-content: space-between; align-items: center; padding: 16px 28px; border-bottom: 1px solid #d0ad54; letter-spacing: 2px; }
 .world-dash-head a, .world-dash button { color: #f1d58a; }
@@ -13,3 +13,20 @@
 .world-dash-map span { aspect-ratio: 1; background: #16323d; } .world-dash-map span[data-capital] { outline: 2px solid #f1d58a; outline-offset: -2px; }
 .world-dash-nations { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; list-style: none; padding: 0; }
 .world-dash-nations li { display: grid; gap: 4px; border-left: 4px solid; padding-left: 8px; }
+/* #1743: header section nav (keyboard focus uses the shared a:focus-visible ring) and the visually hidden map table. */
+.world-dash-head { flex-wrap: wrap; gap: 8px 20px; }
+.world-dash-nav { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 16px; letter-spacing: 0; }
+.world-dash-nav a { display: inline-block; padding: 10px 2px; color: #f1d58a; text-decoration: none; }
+.world-dash-nav a:hover { text-decoration: underline; }
+.world-dash-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0; }
+table.world-dash-sr { display: block; } /* #1746: a table ignores width: 1px, so the hidden map table is laid out as a block and clipped */
+/* #1746: reflow at a 260 px layout viewport (about a 390 px phone at 150% zoom): no horizontal scroll, nothing clipped. Scoped to /world. */
+.world-dash main > *, .world-dash-panel, .world-dash-panel > *, .world-dash-nations > li, .world-dash-nations li > *, .world-dash-head > *, .world-dash-nav, .world-dash-nav li { min-width: 0; max-width: 100%; }
+.world-dash h1, .world-dash h2, .world-dash p, .world-dash li, .world-dash span, .world-dash code, .world-dash a, .world-dash strong { overflow-wrap: break-word; }
+.world-dash-map { width: 100%; min-width: 0; }
+@media (max-width: 480px) {
+  .world-dash-head { padding: 12px 16px; }
+  .world-dash main { padding: 12px; }
+  .world-dash-panel { padding: 12px; }
+  .world-dash-nations { grid-template-columns: minmax(0, 1fr); }
+}

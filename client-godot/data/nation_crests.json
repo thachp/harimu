@@ -1,0 +1,55 @@
+{
+  "edge": "#d0ad54",
+  "crests": {
+    "kindle": {
+      "field": "#7a3a1a",
+      "mark": "#f6ead3",
+      "accent": "#d9692b"
+    },
+    "confluence": {
+      "field": "#1f4d8a",
+      "mark": "#f6ead3",
+      "accent": "#3c9d7e"
+    },
+    "meridian": {
+      "field": "#8c3d22",
+      "mark": "#f6ead3",
+      "accent": "#d8d4cc"
+    },
+    "korund": {
+      "field": "#4a3f2c",
+      "mark": "#f6ead3",
+      "accent": "#c08a2e"
+    },
+    "aurelle": {
+      "field": "#2f6a9a",
+      "mark": "#ffffff",
+      "accent": "#d0ad54"
+    },
+    "ilmar": {
+      "field": "#7d6a2b",
+      "mark": "#fff8e0",
+      "accent": "#8d7be0"
+    },
+    "hoarvale": {
+      "field": "#3f7898",
+      "mark": "#ffffff",
+      "accent": "#b8c2c9"
+    },
+    "varkand": {
+      "field": "#3a4248",
+      "mark": "#f1f1ec",
+      "accent": "#d1352b"
+    },
+    "veldwood": {
+      "field": "#25552f",
+      "mark": "#f6ead3",
+      "accent": "#e0a43a"
+    },
+    "fulmara": {
+      "field": "#4a3279",
+      "mark": "#f1ecff",
+      "accent": "#3aa0ff"
+    }
+  }
+}
