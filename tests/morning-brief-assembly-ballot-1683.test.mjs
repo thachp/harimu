@@ -1,5 +1,6 @@
 /** #1683 (docs §9.1, follow-up to #1681): the Kindle Morning brief Notifications section also lists the Assembly mid-term ballot.
- *  Flag HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED (GRAY 133, dense index 132, pack length 133, preview true, prod false). Not GRAY 125. #1733 took GRAY 132.
+ *  Flag HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED (GRAY 135, dense index 134, pack length 135, preview true, prod false). Not GRAY 125.
+ *  #1733 took GRAY 132, #1744 took GRAY 133, and #1727 build (a) took GRAY 134, so this flag is the next free slot.
  *  Shown only while that flag is on, the Notifications section is on, the citizen is Kindle, and the assembly read is open, privacyReady and not voted.
  *  Label is the Assembly panel heading. Detail is the existing "Ballot open". Target is Government. A failed or missing read lists nothing.
  *  GET /api/citizen gains a read-only assembly key for Kindle when the flag is on, and omits it with no extra read when the flag is off or the citizen is not Kindle.
@@ -22,14 +23,15 @@ const presidential = { id: 'kindle-presidential-1', status: 'open', privacyReady
 const now = new Date(2026, 11, 10, 8, 0).getTime();
 const kindle = (assemblyEnabled, assembly, election = null) => briefNotifications({ nationId: 'kindle', petitions: null, election, assemblyEnabled, assembly });
 
-test('GRAY 133 registry: dense index 132, pack length 133, preview true, production false, and square purchase stays false', () => {
+test('GRAY 135 registry: dense index 134, pack length 135, preview true, production false, and square purchase stays false', () => {
   assert.equal(BRIEF_ASSEMBLY_BALLOT_FLAG, FLAG);
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.equal(gray.indexOf(FLAG), 132, 'GRAY 133 is zero-based index 132');
-  assert.equal(gray.length, 133);
+  assert.equal(gray.indexOf(FLAG), 134, 'GRAY 135 is zero-based index 134');
+  assert.equal(gray.length, 135);
   assert.equal(gray.indexOf('HARIMU_SCHEDULED_WORLD_TICK_ENABLED'), 131, '#1733 keeps GRAY 132');
-  assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_SCHEDULED_WORLD_TICK_ENABLED'), 'after #1733 (GRAY 132)');
-  assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_WORLD_SNAPSHOT_ENABLED'), 'after #1728 (GRAY 131)');
+  assert.equal(gray.indexOf('HARIMU_PROTOCOL_HEADER_ENABLED'), 132, '#1744 keeps GRAY 133');
+  assert.equal(gray.indexOf('HARIMU_PROTOCOL_ENVELOPE_ENABLED'), 133, '#1727 build (a) keeps GRAY 134');
+  assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_PROTOCOL_ENVELOPE_ENABLED'), 'after GRAY 134');
   assert.ok(gray.indexOf(FLAG) > gray.indexOf('HARIMU_KINDLE_BRIEF_NOTIFICATIONS_ENABLED'), 'not riding GRAY 125');
   assert.equal(gray.indexOf(FLAG), gray.lastIndexOf(FLAG));
   assert.ok(gray.indexOf(FLAG) >= 90, 'pack 2 side of GRAY_PACK_SPLIT');
