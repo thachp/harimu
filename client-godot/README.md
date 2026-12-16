@@ -33,8 +33,8 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | Path | What |
 |---|---|
 | `scenes/neighborhood_walk.tscn` | Main scene: one Node3D with the walk script |
-| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes |
-| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts) |
+| `scripts/neighborhood_walk.gd` | Builds ground, 4 houses, landmark, crest pole, resident capsules, avatar, camera and HUD; input; shot and bench modes. Draws the resident name tags (plate, outline) and the two-tone resident rim. E-to-talk and click-to-talk, the talk prompt and the talk card with the AI badge |
+| `scripts/walk_logic.gd` | Port of `stepWalk`, `houseSlots`, `residentSpots` (lib/neighborhood-walk.ts) and `housePlot`, `plotReach`, `landmarkPieces` (lib/place-kits.ts). Name-tag helpers: short names and tag screen layout. Talk helpers: `nearest_resident`, `walk_talk_prompt`, `has_talkable_resident`, the card status line |
 | `scripts/world_source.gd` | **The only data adapter.** Reads the fixture today; a P1 client replaces it |
 | `scripts/place_data.gd` | Reads `data/*.json` |
 | `scripts/residents.gd` | Reads a server resident list (GET /api/city `coResidents`); reads the test-only AI sample for tests |
@@ -43,6 +43,7 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | `fixtures/residents-ai-sample.json` | Test input only: AI residents per capital, generated from `aiCoResidents` by `tools/build-residents-fixture.mjs` |
 | `fixtures/raw/` | That capture, unchanged (Dec 16, 2026 16:51:55 UTC) |
 | `tests/run_tests.gd`, `tests/vectors.json` | Headless tests; vectors come from the TypeScript, tolerance 1e-6 |
+| `tests/error_counter.gd` | Logger used by `run_tests.gd`; any SCRIPT ERROR fails the suite |
 
 ## Residents
 

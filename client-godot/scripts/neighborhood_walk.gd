@@ -14,7 +14,9 @@ const HINT_BG := Color("#0b1c24")
 const TEXT_SCALES := [100, 125, 150]
 const BASE_FONT := 13
 
-var nation_id := "aurelle"
+## Empty until _ready. A nation_id set before the node enters the tree (tests) is kept unless --nation
+## is given; otherwise the default is the [harimu] project setting harimu/walk/nation.
+var nation_id := ""
 var low := false
 var text_scale := 100
 var source: WorldSource
@@ -55,8 +57,10 @@ var place_label: Label
 
 func _ready() -> void:
 	opts = _args()
-	# A nation_id set before the node enters the tree (tests) is kept unless --nation is given.
-	nation_id = opts.get("nation", nation_id if nation_id != "aurelle" else ProjectSettings.get_setting("harimu/walk/nation", "aurelle"))
+	if opts.has("nation"):
+		nation_id = str(opts["nation"])
+	elif nation_id == "":
+		nation_id = str(ProjectSettings.get_setting("harimu/walk/nation", "aurelle"))
 	low = opts.get("graphics", ProjectSettings.get_setting("harimu/graphics/quality", "high")) == "low"
 	text_scale = int(opts.get("text-scale", ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)))
 	if not TEXT_SCALES.has(text_scale):
