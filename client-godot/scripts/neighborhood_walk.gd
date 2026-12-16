@@ -43,7 +43,7 @@ func _ready() -> void:
 	_build_world()
 	_build_hud()
 	# One live read on load, no polling. --offline, and the shot and bench modes, stay on the fixture.
-	var live: bool = bool(WorldSource.setting("live", true)) and not opts.has("offline") and not opts.has("shot") and not opts.has("bench")
+	var live: bool = bool(WorldSource.setting("live", false)) and not opts.has("offline") and not opts.has("shot") and not opts.has("bench")
 	if live:
 		source.loaded.connect(_refresh_place)
 		source.load_live(self)
