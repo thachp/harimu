@@ -186,6 +186,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/world-snapshot.ts','app/api/world/snapshot/route.ts', // #1728
     'lib/protocol-header.ts', // #1744
     'lib/protocol-envelope.ts', // #1727 build (a)
+    'lib/city-summary.ts','app/api/cities/summary/route.ts','lib/neighborhood-walk.ts','lib/city-presence.ts', // #1727 item (b)
     'lib/border-incidents.ts', // #1527
     'lib/account-export.ts','app/api/account/export/route.ts', // #1538
     'lib/crown-debasement.ts','lib/crown-debasement-rules.ts','lib/press-templates.ts', // #362
