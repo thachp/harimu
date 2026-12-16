@@ -1,5 +1,8 @@
 ## #1729. Visitor Neighborhood walk: the web walk (app/neighborhood-walk.tsx) rebuilt from primitives.
-## No residents, no sign-in, no /api/city. Data comes only from WorldSource and the copied tables.
+## Visitor mode: no sign-in, no /api/city. World data comes from WorldSource and the copied tables.
+## Residents (ARC ruling on #1762): shown only from a server resident list, the signed-in GET /api/city `coResidents`.
+## The client cannot sign in yet, so the running walk shows no residents, the same as the signed-out web walk.
+## `--test-residents` injects the AI sample fixture for screenshots and checks only. No name tags or E-to-talk yet.
 ## User args (after `--`): --nation=aurelle --graphics=high|low --text-scale=100|125|150
 ##   --shot=/abs/path.png [--shot-frames=12]   save one frame and quit
 ##   --bench=/abs/path.json [--bench-seconds=20] frame times at spawn, then walking, then quit
@@ -14,6 +17,10 @@ var nation_id := "aurelle"
 var low := false
 var text_scale := 100
 var source: WorldSource
+var residents: Array = []
+## A server resident list (GET /api/city `coResidents`) set before the node enters the tree. null: none returned.
+var server_residents: Variant = null
+var resident_nodes: Array = []
 var plots: Array = []
 var reach := 1.35
 var blockers: Array = []
@@ -34,7 +41,8 @@ var place_label: Label
 
 func _ready() -> void:
 	opts = _args()
-	nation_id = opts.get("nation", ProjectSettings.get_setting("harimu/walk/nation", "aurelle"))
+	# A nation_id set before the node enters the tree (tests) is kept unless --nation is given.
+	nation_id = opts.get("nation", nation_id if nation_id != "aurelle" else ProjectSettings.get_setting("harimu/walk/nation", "aurelle"))
 	low = opts.get("graphics", ProjectSettings.get_setting("harimu/graphics/quality", "high")) == "low"
 	text_scale = int(opts.get("text-scale", ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)))
 	if not TEXT_SCALES.has(text_scale):
@@ -108,7 +116,12 @@ func _build_world() -> void:
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(40, 40)
 	_add(ground, Vector3.ZERO, palette.stone)
-	plots = WalkLogic.house_slots(4).map(func(h): return WalkLogic.house_plot(h, kit))
+	# The web uses houseSlots(Math.max(people.length, 4)); with at most 3 residents this stays 4.
+	# Test-only injection for screenshots: --test-residents shows the AI sample as if the server had returned it.
+	if server_residents == null and opts.has("test-residents"):
+		server_residents = Residents.sample_for(nation_id)
+	residents = Residents.clean(server_residents) if typeof(server_residents) == TYPE_ARRAY else []
+	plots = WalkLogic.house_slots(maxi(residents.size(), 4)).map(func(h): return WalkLogic.house_plot(h, kit))
 	reach = WalkLogic.plot_reach(plots[0])
 	blockers = PlaceData.blockers()
 	for plot in plots:
@@ -147,6 +160,7 @@ func _build_world() -> void:
 	body.rings = 4
 	avatar = _add(body, Vector3(x, 0.84, z), palette.wall)
 	avatar.scale = Vector3.ONE * 1.2
+	_build_residents(body, palette)
 	camera = Camera3D.new()
 	camera.fov = 55
 	camera.near = 0.1
@@ -154,6 +168,19 @@ func _build_world() -> void:
 	add_child(camera)
 	camera.make_current()
 	_place_camera()
+
+
+## app/neighborhood-walk.tsx: one capsule per resident at y 0.7 on the residentSpots ring. AI residents take the nation's
+## crest mark colour, humans the palette trim. Residents stand still and are not blockers, as on the web.
+func _build_residents(body: CapsuleMesh, palette: Dictionary) -> void:
+	var spots := WalkLogic.resident_spots(residents.size())
+	var mark: String = PlaceData.crest(nation_id).get("mark", "#d0ad54")
+	for i in residents.size():
+		var person: Dictionary = residents[i]
+		var node := _add(body, Vector3(spots[i].x, 0.7, spots[i].z), mark if person.get("kind") == "ai" else palette.trim)
+		node.name = "Resident%d" % i
+		node.set_meta("resident", person)
+		resident_nodes.append(node)
 
 
 func _build_hud() -> void:

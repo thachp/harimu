@@ -8,6 +8,7 @@ const WL := preload("res://scripts/walk_logic.gd")
 const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
+const RS := preload("res://scripts/residents.gd")
 # Loaded at runtime, not preloaded: a preload of a stub_http.gd that does not compile stops run_tests.gd itself
 # from compiling, and Godot then exits 1 before scripts_load() can report exit 2 (QA3 nit 3 on #1759).
 var StubHttp: GDScript
@@ -22,11 +23,12 @@ const SCRIPT_PATHS := {
 	"PD": "res://scripts/place_data.gd",
 	"NW": "res://scripts/neighborhood_walk.gd",
 	"SH": "res://tests/stub_http.gd",
+	"RS": "res://scripts/residents.gd",
 }
-const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData"]
+const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 310
+const EXPECTED_CHECKS := 414
 
 
 var passed := 0
@@ -34,7 +36,23 @@ var failed := 0
 var tol := 1e-6
 
 
+# The scene tests need the root window in the tree, which happens after _init, so they run on the first frame.
+var started := false
+
+
 func _init() -> void:
+	pass
+
+
+func _process(_delta: float) -> bool:
+	if started:
+		return false
+	started = true
+	await _run()
+	return false
+
+
+func _run() -> void:
 	if not scripts_load():
 		printerr("run_tests: a script failed to load or a class is missing; run --headless --import first on a fresh checkout")
 		quit(2)
@@ -49,6 +67,9 @@ func _init() -> void:
 	test_hint()
 	test_hud()
 	await test_live()
+	test_resident_spots(v["residentSpots"])
+	test_residents_fixture()
+	test_resident_scene()
 	var ran := passed + failed
 	print("run_tests: %d passed, %d failed" % [passed, failed])
 	if ran != EXPECTED_CHECKS:
@@ -82,7 +103,7 @@ func scripts_load() -> bool:
 		if not known.has(c):
 			printerr("MISSING CLASS ", c)
 			ok = false
-	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp}
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS}
 	for key in preloaded:
 		var ps: Variant = preloaded[key]
 		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
@@ -356,3 +377,94 @@ func test_live() -> void:
 	expect_fallback(shape, fixture_snapshot, "world wrong shape")
 	var down: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 503, PackedStringArray(P1), raw))
 	expect_fallback(down, fixture_snapshot, "world 503")
+
+
+func test_resident_spots(by_count: Dictionary) -> void:
+	for key in by_count:
+		var want: Array = by_count[key]
+		var got := WL.resident_spots(int(key))
+		check(got.size() == want.size(), "residentSpots %s count" % key)
+		for i in mini(got.size(), want.size()):
+			check(near(got[i].x, want[i].x) and near(got[i].z, want[i].z), "residentSpots %s #%d" % [key, i])
+
+
+func test_residents_fixture() -> void:
+	# The AI sample is test input only; the scene never loads it by itself (ARC ruling on #1762).
+	var sample := RS.sample_cities()
+	var cities: Dictionary = sample.get("cities", {})
+	check(cities.size() == 10, "AI sample covers 10 nations")
+	var world := WS.from_fixture()
+	check(int(sample.get("source", {}).get("nowSeconds", 0)) == int(world.snapshot().get("at", -1)), "AI sample uses the world fixture clock")
+	var counts := {"aurelle": 3, "kindle": 3, "korund": 3, "meridian": 0, "confluence": 0, "ilmar": 0, "hoarvale": 0, "varkand": 0, "veldwood": 0, "fulmara": 0}
+	for id in counts:
+		check(RS.sample_for(id).size() == counts[id], "%s capital sample has %d AI residents" % [id, counts[id]])
+	var names := func(id: String) -> Array: return RS.sample_for(id).map(func(r): return r.name)
+	check(names.call("aurelle") == ["Aelis of Windrest", "Sieran Vale", "Corwen Highmere"], "aurelle AI sample is the Highspire Notable sample")
+	check(names.call("kindle") == ["Kaya Tarrek", "Mara Vale", "Odo Brasswell"], "kindle AI sample is the Forgehaven Notable sample")
+	check(names.call("korund") == ["Vardo Krel", "Strova Gren", "Gruna Toss"], "korund AI sample is the Stonehearth Notable sample")
+	check(cities.get("aurelle", {}).get("cityId") == "highspire" and cities.get("kindle", {}).get("cityId") == "forgehaven", "AI sample is for the capital city id")
+	var all_ai := true
+	var none_you := true
+	for id in counts:
+		for r in RS.sample_for(id):
+			all_ai = all_ai and r.get("kind") == "ai"
+			none_you = none_you and r.get("you") == false
+	check(all_ai, "AI sample rows are all AI")
+	check(none_you, "no AI sample row is 'you'")
+	check(RS.sample_for("atlantis").is_empty(), "unknown nation has no sample residents")
+	# The server list: GET /api/city coResidents, in web order.
+	var aurelle := RS.sample_for("aurelle")
+	check(RS.from_city_account({"coResidents": aurelle}) == aurelle, "server list: coResidents rows are taken as returned")
+	check(RS.from_city_account({"coResidents": []}).is_empty(), "server list: empty coResidents gives no residents")
+	check(RS.from_city_account({"error": "Sign in"}).is_empty() and RS.from_city_account(null).is_empty(), "server list: a 401 body or no body gives no residents")
+	check(RS.from_city_account({"coResidents": "none"}).is_empty(), "server list: coResidents that is not an array gives no residents")
+	var human := {"key": "h:0", "name": "Citizen", "nationId": "aurelle", "kind": "human", "status": "idle", "you": true}
+	var mixed := RS.from_city_account({"coResidents": [human, "junk", {"key": "x"}] + aurelle})
+	check(mixed.size() == 4 and mixed[0] == human and mixed[1] == aurelle[0], "server list: humans first, malformed rows dropped")
+
+
+func _scene(id: String, inject: Variant = null) -> Node3D:
+	var scene: Node3D = load("res://scenes/neighborhood_walk.tscn").instantiate()
+	scene.nation_id = id
+	scene.server_residents = inject
+	root.add_child(scene)
+	return scene
+
+
+func test_resident_scene() -> void:
+	# ARC ruling on #1762: with no server resident list the walk shows no residents, for every nation.
+	for id in ["aurelle", "kindle", "korund", "meridian"]:
+		var scene := _scene(id)
+		check(scene.residents.is_empty() and scene.resident_nodes.is_empty(), "%s: no server resident list, so no residents are drawn" % id)
+		check(scene.plots.size() == 4 and scene.avatar != null and near(scene.avatar.position.z, -2.0), "%s: 4 houses and the walker at spawn" % id)
+		root.remove_child(scene)
+		scene.free()
+	# Test-injected server lists, in the GET /api/city shape.
+	for id in ["aurelle", "kindle", "korund", "meridian"]:
+		var people := RS.sample_for(id)
+		var scene := _scene(id, RS.from_city_account({"coResidents": people}))
+		var spots := WL.resident_spots(people.size())
+		check(scene.resident_nodes.size() == people.size(), "%s injected: one capsule per resident (%d)" % [id, people.size()])
+		var mark := Color(PD.crest(id).get("mark", "#d0ad54"))
+		var placed := true
+		var colored := true
+		var named := true
+		for i in scene.resident_nodes.size():
+			var node: MeshInstance3D = scene.resident_nodes[i]
+			placed = placed and near(node.position.x, spots[i].x) and near(node.position.y, 0.7) and near(node.position.z, spots[i].z)
+			colored = colored and node.material_override.albedo_color.is_equal_approx(mark)
+			named = named and node.get_meta("resident").name == people[i].name
+		check(placed, "%s injected: residents stand on the residentSpots ring at y 0.7" % id)
+		check(colored, "%s injected: AI residents use the crest mark colour" % id)
+		check(named, "%s injected: resident capsules carry their resident row" % id)
+		check(scene.plots.size() == 4, "%s injected: keeps 4 houses" % id)
+		root.remove_child(scene)
+		scene.free()
+	# A human resident from the server takes the palette trim, as on the web.
+	var human := {"key": "h:0", "name": "Citizen", "nationId": "kindle", "kind": "human", "status": "idle", "you": true}
+	var scene := _scene("kindle", [human] + RS.sample_for("kindle"))
+	var trim := Color(PD.profile("kindle").palette.trim)
+	check(scene.resident_nodes.size() == 4 and scene.resident_nodes[0].material_override.albedo_color.is_equal_approx(trim), "kindle injected: a human resident uses the palette trim")
+	check(scene.plots.size() == 4, "kindle injected: 4 residents keep 4 houses")
+	root.remove_child(scene)
+	scene.free()
