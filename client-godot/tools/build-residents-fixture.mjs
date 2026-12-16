@@ -1,5 +1,6 @@
-// #1729 residents follow-up. Builds client-godot/fixtures/residents-visitor.json from the TypeScript.
-// Visitor mode: no sign-in and no GET /api/city, so there are no human residents. The AI residents are exactly what
+// #1729 residents follow-up. Builds client-godot/fixtures/residents-ai-sample.json from the TypeScript.
+// Test input only (ARC ruling on #1762): the running client never loads this file; tests inject it to check the rendering.
+// The AI residents are exactly what
 // the web roster computes, aiCoResidents(nationId, capitalCityId, now) in lib/city-location.ts: 3 of the nation's Notables,
 // chosen by city hash, with a cosmetic working/idle status from the hour. Evaluated at the world fixture's clock
 // (fixtures/world-visitor.json snapshot.at), so the fixture is deterministic.
@@ -44,10 +45,10 @@ export function residentsFixture() {
   };
 }
 
-const file = new URL('../fixtures/residents-visitor.json', import.meta.url), text = `${JSON.stringify(residentsFixture(), null, 2)}\n`;
+const file = new URL('../fixtures/residents-ai-sample.json', import.meta.url), text = `${JSON.stringify(residentsFixture(), null, 2)}\n`;
 if (import.meta.url === `file://${process.argv[1]}`) {
   if (process.argv.includes('--check')) {
-    if (readFileSync(file, 'utf8') !== text) { console.error('fixtures/residents-visitor.json is stale'); process.exit(1); }
-    console.log('fixtures/residents-visitor.json matches the TypeScript');
-  } else { writeFileSync(file, text); console.log('wrote fixtures/residents-visitor.json'); }
+    if (readFileSync(file, 'utf8') !== text) { console.error('fixtures/residents-ai-sample.json is stale'); process.exit(1); }
+    console.log('fixtures/residents-ai-sample.json matches the TypeScript');
+  } else { writeFileSync(file, text); console.log('wrote fixtures/residents-ai-sample.json'); }
 }

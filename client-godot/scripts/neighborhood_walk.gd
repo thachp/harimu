@@ -1,6 +1,8 @@
 ## #1729. Visitor Neighborhood walk: the web walk (app/neighborhood-walk.tsx) rebuilt from primitives.
-## Visitor mode: no sign-in, no /api/city. World data comes from WorldSource and the copied tables; the residents are the
-## capital's AI residents (the nation's Notables) from Residents, drawn as the web draws them. No name tags or E-to-talk yet.
+## Visitor mode: no sign-in, no /api/city. World data comes from WorldSource and the copied tables.
+## Residents (ARC ruling on #1762): shown only from a server resident list, the signed-in GET /api/city `coResidents`.
+## The client cannot sign in yet, so the running walk shows no residents, the same as the signed-out web walk.
+## `--test-residents` injects the AI sample fixture for screenshots and checks only. No name tags or E-to-talk yet.
 ## User args (after `--`): --nation=aurelle --graphics=high|low --text-scale=100|125|150
 ##   --shot=/abs/path.png [--shot-frames=12]   save one frame and quit
 ##   --bench=/abs/path.json [--bench-seconds=20] frame times at spawn, then walking, then quit
@@ -16,6 +18,8 @@ var low := false
 var text_scale := 100
 var source: WorldSource
 var residents: Array = []
+## A server resident list (GET /api/city `coResidents`) set before the node enters the tree. null: none returned.
+var server_residents: Variant = null
 var resident_nodes: Array = []
 var plots: Array = []
 var reach := 1.35
@@ -112,8 +116,11 @@ func _build_world() -> void:
 	var ground := PlaneMesh.new()
 	ground.size = Vector2(40, 40)
 	_add(ground, Vector3.ZERO, palette.stone)
-	# The web uses houseSlots(Math.max(people.length, 4)); visitor residents are at most 3, so this stays 4.
-	residents = Residents.from_fixture().residents_for(nation_id)
+	# The web uses houseSlots(Math.max(people.length, 4)); with at most 3 residents this stays 4.
+	# Test-only injection for screenshots: --test-residents shows the AI sample as if the server had returned it.
+	if server_residents == null and opts.has("test-residents"):
+		server_residents = Residents.sample_for(nation_id)
+	residents = Residents.clean(server_residents) if typeof(server_residents) == TYPE_ARRAY else []
 	plots = WalkLogic.house_slots(maxi(residents.size(), 4)).map(func(h): return WalkLogic.house_plot(h, kit))
 	reach = WalkLogic.plot_reach(plots[0])
 	blockers = PlaceData.blockers()
