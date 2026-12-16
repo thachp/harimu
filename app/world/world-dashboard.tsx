@@ -22,8 +22,7 @@ export function WorldDashboard({ initial = null }: { initial?: WorldSnapshot | n
   return <div className="world-dash">
     <a className="world-dash-skip" href="#world-main">Skip to content</a>
     <header className="world-dash-head"><strong>HARIMU</strong>
-      <nav aria-label="World sections"><ul className="world-dash-nav">{sections.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul></nav>
-      <a href="#download">Download</a></header>
+      <nav aria-label="World sections"><ul className="world-dash-nav">{sections.map(([id, label]) => <li key={id}><a href={`#${id}`}>{label}</a></li>)}</ul></nav></header>
     <main id="world-main">
       <h1>The world of Harimu, live</h1>
       <p className="world-dash-muted">{snap ? `As of ${time(snap.asOf)} · Day ${snap.gameDay}` : 'Loading the world…'}</p>
