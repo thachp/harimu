@@ -1,0 +1,106 @@
+import { flagOn } from './flag-pack.mjs';
+
+/** #1727 §8.1 (harimu-docs client protocol spec): HTTP error envelope behind HARIMU_HTTP_ERROR_ENVELOPE_ENABLED
+ *  (GRAY 137, dense index 135). Flag on: every /api/* response carries X-Request-Id, and a JSON error body gains
+ *  code, requestId and, on 429 or 503, retryAfter seconds equal to the Retry-After header. Flag off: worker/entry.ts's
+ *  apply call returns the response unchanged, so headers and bodies stay byte-identical. */
+export const HTTP_ERROR_ENVELOPE_FLAG = 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED';
+export const REQUEST_ID_HEADER = 'X-Request-Id';
+/** §8.1's example and §8.2's chat gap, used only when a 429 or 503 carries no delta-seconds Retry-After. */
+export const DEFAULT_RETRY_AFTER_SECONDS = 10;
+
+export const httpErrorEnvelopeEnabled = (env: unknown) => flagOn(env, HTTP_ERROR_ENVELOPE_FLAG);
+
+const STATUS_SLUG: Readonly<Record<number, string>> = {
+  400: 'bad_request',
+  401: 'unauthorized',
+  403: 'forbidden',
+  404: 'not_found',
+  409: 'conflict',
+  413: 'payload_too_large',
+  426: 'upgrade_required',
+  429: 'rate_limited',
+  500: 'internal_error',
+  503: 'unavailable',
+};
+
+/** [ASSUMPTION] §8.1's code table is not written yet. `chat` for /api/*-chat (the spec example is chat.rate_limited);
+ *  otherwise the first /api segment, hyphens as underscores. reason is the existing token, else a status slug. */
+export function errorCode(pathname: string, status: number, body: Record<string, unknown>): string {
+  const rest = pathname.startsWith('/api/') ? pathname.slice(5) : '';
+  const head = rest.split('/')[0] ?? '';
+  const namespace = head.endsWith('-chat') ? 'chat' : (/^[a-z][a-z0-9_]*$/.test(head.replaceAll('-', '_')) ? head.replaceAll('-', '_') : 'api');
+  const reason = typeof body.reason === 'string' && /^[a-z][a-z0-9_]*$/.test(body.reason) ? body.reason : (STATUS_SLUG[status] ?? `http_${status}`);
+  return `${namespace}.${reason}`;
+}
+
+function deltaSeconds(raw: string | null): number | null {
+  if (raw === null) return null;
+  const trimmed = raw.trim();
+  return /^[0-9]+$/.test(trimmed) ? Number(trimmed) : null;
+}
+
+/** Seconds for a 429 or 503, and whether Retry-After must be written. null when this status has no retryAfter,
+ *  or when an existing Retry-After is not delta-seconds (leave that header alone). */
+function retryPlan(status: number, headers: Headers, body: Record<string, unknown> | null): { seconds: number; setHeader: boolean } | null {
+  if (status !== 429 && status !== 503) return null;
+  const header = deltaSeconds(headers.get('Retry-After'));
+  if (header !== null) return { seconds: header, setHeader: false };
+  const existing = body && typeof body.retryAfter === 'number' && Number.isInteger(body.retryAfter) && body.retryAfter >= 0 ? body.retryAfter : null;
+  if (existing !== null) return { seconds: existing, setHeader: headers.get('Retry-After') === null };
+  if (headers.get('Retry-After') === null) return { seconds: DEFAULT_RETRY_AFTER_SECONDS, setHeader: true };
+  return null;
+}
+
+function stamp(response: Response, requestId: string, retryAfterHeader: string | undefined): Response {
+  const write = (headers: Headers) => {
+    headers.set(REQUEST_ID_HEADER, requestId);
+    if (retryAfterHeader !== undefined) headers.set('Retry-After', retryAfterHeader);
+  };
+  try { write(response.headers); return response; }
+  catch {
+    const headers = new Headers(response.headers);
+    write(headers);
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+  }
+}
+
+async function enrich(request: Request, response: Response, requestId: string): Promise<{ text: string | null; retryAfterHeader?: string }> {
+  const type = (response.headers.get('Content-Type') ?? '').toLowerCase();
+  const json = response.status >= 400 && type.includes('json');
+  let body: Record<string, unknown> | null = null;
+  if (json) {
+    try {
+      const parsed = JSON.parse(await response.clone().text());
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) body = parsed as Record<string, unknown>;
+    } catch { /* not JSON; header only */ }
+  }
+  const retry = retryPlan(response.status, response.headers, body);
+  const retryAfterHeader = retry?.setHeader ? String(retry.seconds) : undefined;
+  if (!body) return { text: null, retryAfterHeader };
+  const next: Record<string, unknown> = { ...body };
+  let changed = false;
+  if (typeof next.code !== 'string') { next.code = errorCode(new URL(request.url).pathname, response.status, body); changed = true; }
+  if (retry && typeof next.retryAfter !== 'number') { next.retryAfter = retry.seconds; changed = true; }
+  if (typeof next.requestId !== 'string') { next.requestId = requestId; changed = true; }
+  return { text: changed ? JSON.stringify(next) : null, retryAfterHeader };
+}
+
+/** Adds the envelope to one response. A 101 upgrade is returned as is: rebuilding it would drop its socket. */
+export async function withHttpErrorEnvelope(request: Request, response: Response): Promise<Response> {
+  if (response.status === 101) return response;
+  const requestId = crypto.randomUUID();
+  const enriched = await enrich(request, response, requestId);
+  if (enriched.text === null) return stamp(response, requestId, enriched.retryAfterHeader);
+  const headers = new Headers(response.headers);
+  headers.delete('Content-Length');
+  headers.set(REQUEST_ID_HEADER, requestId);
+  if (enriched.retryAfterHeader !== undefined) headers.set('Retry-After', enriched.retryAfterHeader);
+  return new Response(enriched.text, { status: response.status, statusText: response.statusText, headers });
+}
+
+/** Flag off returns the same response object. That is the byte-identical gate. */
+export async function applyHttpErrorEnvelope(env: unknown, request: Request, response: Response): Promise<Response> {
+  if (!httpErrorEnvelopeEnabled(env)) return response;
+  return withHttpErrorEnvelope(request, response);
+}

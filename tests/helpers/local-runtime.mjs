@@ -185,6 +185,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/crown-sanction-confidence.ts','lib/crown-sanction-confidence-rules.ts', // #1700
     'lib/world-snapshot.ts','app/api/world/snapshot/route.ts', // #1728
     'lib/protocol-header.ts', // #1744
+    'lib/http-error-envelope.ts', // #1727 §8.1
     'lib/protocol-envelope.ts', // #1727 build (a)
     'lib/city-summary.ts','app/api/cities/summary/route.ts','lib/neighborhood-walk.ts','lib/city-presence.ts', // #1727 item (b)
     'lib/border-incidents.ts', // #1527
