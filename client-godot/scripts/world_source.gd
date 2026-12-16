@@ -64,6 +64,9 @@ func load_live(host: Node) -> void:
 	_request.timeout = timeout
 	host.add_child(_request)
 	_request.request_completed.connect(_on_completed)
+	# HTTPRequest only works inside the tree; a host added this frame may not be yet.
+	if not _request.is_inside_tree():
+		await _request.tree_entered
 	var error: int = _request.request(base_url + WORLD_PATH, PackedStringArray([PROTOCOL_HEADER + ": " + PROTOCOL_VERSION, "Accept: application/json"]))
 	if error != OK:
 		_fallback("request error %d" % error)
