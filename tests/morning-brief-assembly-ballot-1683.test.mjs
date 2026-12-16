@@ -163,7 +163,11 @@ test('page wiring: the snapshot flag and assembly key reach the brief, and a vot
   assert.ok(vote > at('<AssemblyBallot'), 'the panel reports its snapshot, including a vote, the way the presidential ballot does');
   assert.equal(page.indexOf("fetch('/api/assembly'"), -1, 'the brief adds no fetch of its own');
   const panel = read('app/assembly-ballot.tsx');
-  assert.notEqual(panel.indexOf('callback.current?.(data)'), -1, 'a successful read and a successful vote both report the snapshot');
+  const loadReport = 'setSnapshot(null); return; } const data = await response.json() as Snapshot; setSnapshot(data); callback.current?.(data);';
+  const voteReport = "if (!response.ok) throw new Error(data.error ?? 'Ballot could not be confirmed.');\n      setSnapshot(data); callback.current?.(data);";
+  assert.notEqual(panel.indexOf(loadReport), -1, 'a successful load reports the snapshot');
+  assert.notEqual(panel.indexOf(voteReport), -1, 'a successful vote reports the snapshot');
+  assert.equal(panel.split('callback.current?.(data)').length - 1, 2, 'dropping either report leaves only one call');
   const route = read('app/api/citizen/route.ts');
   assert.notEqual(route.indexOf("const assemblyBriefOn = briefAssemblyBallotEnabled(env) && profile?.nation_id === 'kindle';"), -1);
   assert.notEqual(route.indexOf('assemblyBriefOn ? readAssembly('), -1);
