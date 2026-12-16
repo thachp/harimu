@@ -1,6 +1,6 @@
 /** #1727 ARC item (c), from #1747 item 6: numeric timestamps alongside display strings in the public world reads, behind
- *  HARIMU_WORLD_NUMERIC_FIELDS_ENABLED (GRAY 137). Adds `occurredAtUnix` next to `occurredAt` on snapshot `news[]` and on GET /api/world
- *  `worldEvents[]`. `world_events.occurred_at` is TEXT: game-written events store ISO-8601 UTC (`new Date(now * 1000).toISOString()`),
+ *  HARIMU_WORLD_NUMERIC_FIELDS_ENABLED (GRAY 138, dense index 137). Adds `occurredAtUnix` next to `occurredAt` on snapshot `news[]` and on GET /api/world
+ *  `worldEvents[]`, and (after #1760) the realtime `world.headline` data, which has the same shape as `news[]`. `world_events.occurred_at` is TEXT: game-written events store ISO-8601 UTC (`new Date(now * 1000).toISOString()`),
  *  the seed rows store display labels ("Today · 20:00", "Day 43 · 09:00") with no stored instant. occurredAtUnix is Unix seconds for a
  *  strict ISO value, otherwise null: no time is guessed for a label. Existing fields are never changed. Pure: no DB, no clock. */
 import { flagOn } from './flag-pack.mjs';

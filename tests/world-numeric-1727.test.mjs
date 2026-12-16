@@ -1,5 +1,5 @@
 /** #1727 ARC item (c), from #1747 item 6: occurredAtUnix (Unix seconds, null for display labels) next to occurredAt on snapshot news[] and
- *  GET /api/world worldEvents[], behind HARIMU_WORLD_NUMERIC_FIELDS_ENABLED (GRAY 137, dense index 136). Flag off: byte-identical. */
+ *  GET /api/world worldEvents[], behind HARIMU_WORLD_NUMERIC_FIELDS_ENABLED (GRAY 138, dense index 137). Flag off: byte-identical. */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { readFile } from 'node:fs/promises';
@@ -30,9 +30,9 @@ async function seedIsoEvent(r, iso) {
   await r.db.prepare("INSERT INTO world_events (kind, headline, detail, location, occurred_at, sort_order) VALUES ('directorate-alert', 'Alert', 'Alert Level raised.', 'Varkand', ?, -1)").bind(iso).run();
 }
 
-test('flags: GRAY 137 at dense index 136, preview "true", production "false"; module registered in local-runtime', async () => {
+test('flags: GRAY 138 at dense index 137, preview "true", production "false"; module registered in local-runtime', async () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.equal(gray.indexOf(FLAG), 136); assert.equal(gray.indexOf('HARIMU_HTTP_ERROR_ENVELOPE_ENABLED'), 135);
+  assert.equal(gray.indexOf(FLAG), 137); assert.equal(gray.indexOf('HARIMU_REALTIME_WORLD_ENABLED'), 136);
   const preview = expandFlagPacks(strip(await read('wrangler.jsonc')).vars), prod = expandFlagPacks(strip(await read('wrangler.prod.jsonc')).vars);
   assert.equal(preview[FLAG], 'true'); assert.equal(prod[FLAG], 'false');
   assert.ok((await read('tests/helpers/local-runtime.mjs')).includes("'lib/world-numeric.ts'"));
@@ -103,4 +103,51 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: flag on adds occ
 test('source: the numeric helper never reads the DB, advances the world or touches stability', async () => {
   const code = (await read('lib/world-numeric.ts')).replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
   assert.doesNotMatch(code, /prepare|advanceWorld|stability|fogged|population/i);
+});
+
+/** Realtime world.headline frames from #1760's producer, as raw strings so byte identity can be compared. */
+async function headlines(r, env) {
+  const mod = await r.importModule('lib/realtime-world.ts');
+  const raw = [], probe = spy(r);
+  try {
+    const socket = { accept() {}, send(data) { raw.push(String(data)); } };
+    const session = mod.attachRealtimeWorld(socket, { env, db: r.db, now: Math.floor(r.now / 1000) });
+    await session.onMessage(JSON.stringify({ v: 1, type: 'subscribe', topics: ['world'] }));
+  } finally { probe.restore(); }
+  return { raw, frames: raw.map(text => JSON.parse(text)), writes: probe.writes };
+}
+
+for (const backend of ['sqlite', 'postgres']) test(`${backend}: realtime world.headline gains occurredAtUnix next to occurredAt only when the numeric flag is on`, async t => {
+  const r = await localRuntime({ backend }); t.after(() => r.close());
+  await seedIsoEvent(r, '2026-12-16T20:51:00.000Z');
+  const rt = { HARIMU_REALTIME_WORLD_ENABLED: 'true' };
+  const base = await headlines(r, rt);
+  const off = await headlines(r, { ...rt, [FLAG]: 'false' });
+  assert.deepEqual(off.raw, base.raw, 'numeric flag "false": every frame byte-identical');
+  const upper = await headlines(r, { ...rt, [FLAG]: 'TRUE' });
+  assert.deepEqual(upper.raw, base.raw, 'only the exact string "true" enables it');
+  const baseHeads = base.frames.filter(m => m.type === 'world.headline');
+  assert.ok(baseHeads.length >= 4, 'seed labels plus the ISO event');
+  for (const m of base.frames) assert.equal(JSON.stringify(m).includes('occurredAtUnix'), false, `${m.type}: no occurredAtUnix with the flag off`);
+
+  const on = await headlines(r, { ...rt, [FLAG]: 'true' });
+  assert.deepEqual(on.writes, [], 'subscribe does not write');
+  assert.deepEqual(on.frames.filter(m => m.type === 'hello'), base.frames.filter(m => m.type === 'hello'), 'hello unchanged');
+  const onSnap = on.frames.find(m => m.type === 'world.snapshot'), baseSnap = base.frames.find(m => m.type === 'world.snapshot');
+  assert.deepEqual({ ...onSnap, data: { ...onSnap.data, news: dropUnix(onSnap.data.news) } }, baseSnap, 'world.snapshot: only occurredAtUnix on news[] is added (same as GET /api/world/snapshot)');
+  const onHeads = on.frames.filter(m => m.type === 'world.headline');
+  assert.equal(onHeads.length, baseHeads.length);
+  assert.deepEqual(onHeads.map(m => [m.seq, m.topic, m.at]), baseHeads.map(m => [m.seq, m.topic, m.at]), 'seq, topic and at unchanged');
+  const items = onHeads.map(m => m.data);
+  assert.deepEqual(dropUnix(items), baseHeads.map(m => m.data), 'only occurredAtUnix is added');
+  r.setFixtureEnv('HARIMU_WORLD_SNAPSHOT_ENABLED', 'true'); r.setFixtureEnv(FLAG, 'true');
+  const httpNews = JSON.parse((await snapshot(r)).text).news;
+  assert.deepEqual(items, httpNews, 'world.headline data matches the flag-on snapshot news[]');
+  assert.deepEqual(onSnap.data.news, httpNews, 'world.snapshot news[] matches GET /api/world/snapshot');
+  const labels = items.filter(i => /^(Today|Day \d+) · /.test(i.occurredAt));
+  assert.ok(labels.length >= 3, 'seed display labels present');
+  for (const i of labels) assert.equal(i.occurredAtUnix, null, i.occurredAt);
+  const iso = items.find(i => i.occurredAt === '2026-12-16T20:51:00.000Z');
+  assert.ok(iso, 'ISO event present'); assert.equal(iso.occurredAtUnix, Date.UTC(2026, 11, 16, 20, 51, 0) / 1000);
+  for (const i of items) { const keys = Object.keys(i); assert.equal(keys[keys.indexOf('occurredAt') + 1], 'occurredAtUnix', 'sibling sits right after occurredAt'); }
 });

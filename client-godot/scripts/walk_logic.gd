@@ -1,5 +1,5 @@
 ## #1729. GDScript port of the pure walk logic. Pinned to the TypeScript by tests/vectors.json.
-## stepWalk, houseSlots (lib/neighborhood-walk.ts); housePlot, plotReach, landmarkPieces (lib/place-kits.ts).
+## stepWalk, houseSlots, residentSpots (lib/neighborhood-walk.ts); housePlot, plotReach, landmarkPieces (lib/place-kits.ts).
 class_name WalkLogic
 extends RefCounted
 
@@ -43,6 +43,16 @@ static func house_slots(count: int) -> Array:
 	for i in n:
 		var a := TAU * i / n
 		out.append({"x": cos(a) * 8.0, "z": sin(a) * 8.0})
+	return out
+
+
+
+## residentSpots(count): a ring of radius 3.2 turned by -PI/2, so the first resident stands at (0, -3.2), toward the spawn.
+static func resident_spots(count: int) -> Array:
+	var out: Array = []
+	for i in maxi(0, count):
+		var a := TAU * i / count - PI / 2.0
+		out.append({"x": cos(a) * 3.2, "z": sin(a) * 3.2})
 	return out
 
 
