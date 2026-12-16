@@ -47,7 +47,7 @@ async function loadWorker(routes) {
     '../lib/better-auth': `export const isBetterAuthPath = p => p === '/api/auth' || p.startsWith('/api/auth/'); export function createAuth() { return null; }`,
     '../lib/account-suspension': `export async function accountSuspensionGate() { return null; }`,
   };
-  let source = read('worker/entry.ts').replace(/export \{ CityPresence \} from '\.\/city-presence';\n/, '');
+  let source = read('worker/entry.ts').replace(/export \{ (CityPresence|WorldRealtime) \} from '\.\/[a-z-]+';.*\n/g, '');
   source = source.replace(/from (['"])([^'"]+)\1/g, (_match, _q, spec) => {
     if (spec === '../lib/protocol-header.ts') return `from ${JSON.stringify(protocolUrl)}`;
     if (spec === '../lib/http-error-envelope.ts') return `from ${JSON.stringify(envelopeUrl)}`;
