@@ -229,3 +229,47 @@ test('#1748 flag on: a 101 WebSocket upgrade passes through untouched', async ()
     assert.equal(refused.status, 426); assert.deepEqual(JSON.parse(refused.text), refusal);
   } finally { await r.close(); }
 });
+
+test('ARC world-read-pure: listed in features only when GRAY 133 and GRAY 132 are both on; 133 on and 132 off keeps the map unchanged; 133 off has no features', async () => {
+  const r = await localRuntime();
+  const TICK = 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED';
+  const today = { worldSnapshot: false, mapOverlays: false, mvpJobTypes: false, worldAges: false, faithFestivalHud: false, worldAtlasReads: false, realtimePresence: false };
+  try {
+    const w = await loadWorker(r, { '/api/version': () => version.GET() });
+    const featuresOf = async env => {
+      const v = await w.fetch('/api/version', { env });
+      assert.equal(v.status, 200);
+      return { body: JSON.parse(v.text), text: v.text, protocol: v.protocol };
+    };
+    // both flags on: the key is present and true, after the existing keys; works packed in HARIMU_GRAY_PACK_2 too
+    for (const [label, env] of [
+      ['flat', { [FLAG]: 'true', [TICK]: 'true' }],
+      ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [TICK]: 'true' }) }],
+    ]) {
+      const both = await featuresOf(env);
+      assert.equal(both.protocol, '1', label);
+      assert.deepEqual(both.body.features, { ...today, 'world-read-pure': true }, label);
+      assert.equal(Object.keys(both.body.features).at(-1), 'world-read-pure', label);
+    }
+    // 133 on, 132 off: the key is absent, and the map is byte-identical to the map before this change
+    for (const env of [{ [FLAG]: 'true' }, { [FLAG]: 'true', [TICK]: 'false' }, { [FLAG]: 'true', HARIMU_GRAY_PACK_2: JSON.stringify({ [TICK]: 'false' }) }]) {
+      const on = await featuresOf(env);
+      assert.equal(on.protocol, '1');
+      assert.equal(Object.hasOwn(on.body.features, 'world-read-pure'), false, JSON.stringify(env));
+      assert.deepEqual(on.body.features, today, JSON.stringify(env));
+      assert.deepEqual(on.text, JSON.stringify({ ...JSON.parse(on.text), features: today }), 'no extra key');
+    }
+    const withoutTick = await featuresOf({ [FLAG]: 'true' });
+    const tickFalse = await featuresOf({ [FLAG]: 'true', [TICK]: 'false' });
+    assert.equal(tickFalse.text, withoutTick.text, '132 off gives the same body whether unset or "false"');
+    // 133 off (132 on or off): no features, no protocol, byte-identical to the plain version body
+    const plain = await (version.GET()).text();
+    for (const env of [{ [TICK]: 'true' }, { [FLAG]: 'false', [TICK]: 'true' }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'false', [TICK]: 'true' }) }, { [TICK]: 'true', [FLAG]: 'false' }]) {
+      const off = await featuresOf(env);
+      assert.deepEqual(Object.keys(off.body), ['sha', 'builtAt'], JSON.stringify(env));
+      assert.equal(off.body.features, undefined);
+      assert.equal(off.protocol, null, 'no Harimu-Protocol header when 133 is off');
+      assert.equal(off.text, plain, 'flag-off body is the plain version body');
+    }
+  } finally { await r.close(); }
+});

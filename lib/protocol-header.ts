@@ -23,7 +23,11 @@ export const PROTOCOL_FEATURES: Readonly<Record<string, string>> = {
   realtimePresence: 'HARIMU_REALTIME_PRESENCE',
 };
 export function protocolFeatures(env: unknown): Record<string, boolean> {
-  return Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
+  const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
+  // ARC (Godot client): `world-read-pure` is listed, true, only when GRAY 132 (HARIMU_SCHEDULED_WORLD_TICK_ENABLED) is on, i.e. GET /api/world
+  // reads the scheduled tick's state (readWorldSimulation) instead of advancing the clock. GRAY 132 off: the key is absent, so the map is unchanged.
+  if (flagOn(env, 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED')) features['world-read-pure'] = true;
+  return features;
 }
 
 /** null when the request has no Harimu-Protocol header or names a supported version; otherwise the 426 refusal. */
