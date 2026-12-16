@@ -24,12 +24,16 @@ const versionRoute = globals => {
 const version = versionRoute({ __HARIMU_BUILD_SHA__: 'a'.repeat(40), __HARIMU_BUILT_AT__: '2026-12-16T00:00:00.000Z' });
 const refusal = { error: 'Unsupported Harimu-Protocol version.', reason: 'protocol_unsupported', min: 1, max: 1 };
 
-/** Loads worker/entry.ts with every import stubbed except the real lib/protocol-header.ts and lib/flag-pack.mjs. */
+/** Loads worker/entry.ts with every import stubbed except the real lib/protocol-header.ts, lib/http-error-envelope.ts and lib/flag-pack.mjs. */
 async function loadWorker(r, routes) {
   const dir = await mkdtemp(join(tmpdir(), 'protocol-1744-worker-'));
   const protocolUrl = pathToFileURL(join(dir, 'protocol-header.mjs')).href;
+  const envelopeUrl = pathToFileURL(join(dir, 'http-error-envelope.mjs')).href;
+  const flagPackUrl = JSON.stringify(new URL('../lib/flag-pack.mjs', import.meta.url).href);
   await writeFile(new URL(protocolUrl), ts.transpileModule(read('lib/protocol-header.ts'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
-    .replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${JSON.stringify(new URL('../lib/flag-pack.mjs', import.meta.url).href)}`));
+    .replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`));
+  await writeFile(new URL(envelopeUrl), ts.transpileModule(read('lib/http-error-envelope.ts'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText
+    .replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`));
   const calls = [];
   globalThis.__protocol1744 = { calls, routes, env: null };
   const stubs = {
@@ -47,6 +51,7 @@ async function loadWorker(r, routes) {
   let source = read('worker/entry.ts').replace(/export \{ CityPresence \} from '\.\/city-presence';\n/, '');
   source = source.replace(/from (['"])([^'"]+)\1/g, (match, _q, spec) => {
     if (spec === '../lib/protocol-header.ts') return `from ${JSON.stringify(protocolUrl)}`;
+    if (spec === '../lib/http-error-envelope.ts') return `from ${JSON.stringify(envelopeUrl)}`;
     if (spec === '../lib/flag-pack.mjs') return `from ${JSON.stringify(new URL('../lib/flag-pack.mjs', import.meta.url).href)}`;
     if (stubs[spec]) { const file = join(dir, `stub-${Object.keys(stubs).indexOf(spec)}.mjs`); return `from ${JSON.stringify(pathToFileURL(file).href)}`; }
     const line = read('worker/entry.ts').split('\n').find(l => l.startsWith('import ') && l.includes(`'${spec}'`)) ?? '';

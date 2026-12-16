@@ -22,6 +22,7 @@ import { presenceSocketPath, presenceUpgrade, type PresenceEnv } from '../lib/ci
 import { createAuth, isBetterAuthPath, type BetterAuthEnv } from '../lib/better-auth';
 import { accountSuspensionGate } from '../lib/account-suspension'; // #1578
 import { isApiPath, protocolHeaderEnabled, protocolRefusal, withProtocolHeader } from '../lib/protocol-header.ts'; // #1744
+import { applyHttpErrorEnvelope } from '../lib/http-error-envelope.ts'; // #1727 §8.1
 export { CityPresence } from './city-presence';
 
 async function dispatch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
@@ -45,10 +46,13 @@ async function dispatch(request: Request, workerEnv: unknown, ctx: ExecutionCont
 
 const worker = {
   async fetch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
-    // #1744: flag off, the response is exactly the one dispatch() returns today.
+    // #1744: flag off, the response is exactly the one dispatch() returns today. #1727 §8.1: the envelope flag off
+    // returns that same object again (applyHttpErrorEnvelope's first line), so headers and bodies stay byte-identical.
     const response = await dispatch(request, workerEnv, ctx);
-    if (!protocolHeaderEnabled(env) || !isApiPath(new URL(request.url).pathname)) return response;
-    return withProtocolHeader(request, response, env);
+    const api = isApiPath(new URL(request.url).pathname);
+    const withProtocol = protocolHeaderEnabled(env) && api ? await withProtocolHeader(request, response, env) : response;
+    if (!api) return withProtocol;
+    return applyHttpErrorEnvelope(env, request, withProtocol);
   },
   // #247: Cron Trigger (wrangler.jsonc "triggers.crons"). AI Cabinet petition responses; a no-op unless enabled.
   async scheduled(controller: ScheduledController, _workerEnv: unknown, ctx: ExecutionContext) {
