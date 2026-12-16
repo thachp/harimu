@@ -339,7 +339,9 @@
       // #1727: GET /api/realtime WebSocket. A subscribe to topic world emits world.snapshot at seq 1 (the #1740 snapshot from readWorldSnapshot) then one world.headline per current news item. Off: the path is not handled, so the response stays byte-identical. GRAY 137, dense index 136 (HARIMU_GRAY_PACK_2). If #1758 merges first, this re-pins to GRAY 138 at index 137. Preview-on, production-off. No Durable Object.
       "HARIMU_REALTIME_WORLD_ENABLED": "true",
       // #1683: the Kindle Morning brief Notifications section also lists the open Assembly mid-term ballot (docs §9.1) while it is open, privacy is ready and this citizen has not voted. Read-only assembly key on GET /api/citizen, Kindle only, the same read as the Assembly panel and no write. Flag off: the snapshot is byte-identical and makes no extra read. GRAY 138 (HARIMU_GRAY_PACK_2, dense index 137). Preview-on, production-off.
-      "HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED": "true"
+      "HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED": "true",
+      // #1727 item (c): news[] in GET /api/world/snapshot and worldEvents[] in GET /api/world gain occurredAtUnix (Unix seconds when occurredAt is an ISO-8601 UTC timestamp, null for display labels such as "Day 43 · 09:00") (lib/world-numeric.ts; #1747 item 6). Flag off: both reads are byte-identical. GRAY 139 (HARIMU_GRAY_PACK_2, dense index 138). Preview-on, production-off.
+      "HARIMU_WORLD_NUMERIC_FIELDS_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",

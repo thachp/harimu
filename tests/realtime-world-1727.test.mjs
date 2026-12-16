@@ -58,7 +58,10 @@ async function loadWorker() {
     .replace(/from ['"]\.\/protocol-envelope\.ts['"]/, `from ${JSON.stringify(envelopeUrl)}`)
     .replace(/from ['"]\.\/protocol-header\.ts['"]/, `from ${JSON.stringify(protocolUrl)}`)
     .replace(/from ['"]\.\/world-snapshot\.ts['"]/, `from ${JSON.stringify(pathToFileURL(join(dir, 'snapshot-stub.mjs')).href)}`);
-  await writeFile(new URL(realtimeUrl), realtime);
+  // #1727 item (c): lib/realtime-world.ts imports lib/world-numeric.ts; compile it beside the realtime module.
+  const numericUrl = pathToFileURL(join(dir, 'world-numeric.mjs')).href;
+  await writeFile(new URL(numericUrl), compile('lib/world-numeric.ts'));
+  await writeFile(new URL(realtimeUrl), realtime.replace(/from ['"]\.\/world-numeric\.ts['"]/, `from ${JSON.stringify(numericUrl)}`));
   globalThis.__rt1727 = { env: null, opens: 0, calls: [] };
   const stubs = {
     'vinext/server/app-router-entry': `export default { async fetch(request) { globalThis.__rt1727.calls.push(new URL(request.url).pathname);
@@ -100,7 +103,7 @@ test('flags: GRAY 137 at dense index 136, preview true, production false, not it
   assert.equal(gray.indexOf(FLAG), 136);
   assert.equal(gray.indexOf(FLAG), gray.indexOf('HARIMU_HTTP_ERROR_ENVELOPE_ENABLED') + 1);
   assert.equal(gray.indexOf('HARIMU_KINDLE_BRIEF_ASSEMBLY_BALLOT_ENABLED'), 137, '#1683 is GRAY 138, after this flag');
-  assert.equal(gray.length, 138);
+  assert.equal(gray.length, 139); // #1727 item (c) appended GRAY 139 at dense index 138 after #1758
   const preview = strip(read('wrangler.jsonc')), prod = strip(read('wrangler.prod.jsonc'));
   assert.equal(grayPackOf(preview.vars)[FLAG], 'true');
   assert.equal(grayPackOf(prod.vars)[FLAG], 'false');

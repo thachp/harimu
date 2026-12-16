@@ -13,6 +13,7 @@ import type { GameDatabase } from './database-contract.ts';
 import { buildEnvelope, encodeEnvelope, errorEnvelope, type ProtocolEnvelope } from './protocol-envelope.ts';
 import { PROTOCOL_MAX, PROTOCOL_MIN } from './protocol-header.ts';
 import { readWorldSnapshot } from './world-snapshot.ts';
+import { withOccurredAtUnix } from './world-numeric.ts'; // #1727 item (c)
 
 export const REALTIME_WORLD_FLAG = 'HARIMU_REALTIME_WORLD_ENABLED';
 export const REALTIME_PATH = '/api/realtime';
@@ -62,7 +63,9 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps) {
         const snapshot = await readWorldSnapshot(db, deps.env, at);
         const next = () => ++topicSeq;
         send(buildEnvelope('world.snapshot', snapshot, { topic: WORLD_TOPIC, seq: next(), at }));
-        for (const item of snapshot.news) send(buildEnvelope('world.headline', item, { topic: WORLD_TOPIC, seq: next(), at }));
+        // #1727 item (c): occurredAtUnix right after occurredAt on each world.headline when HARIMU_WORLD_NUMERIC_FIELDS_ENABLED is on;
+        // flag off returns the same news array, so every frame stays byte-identical.
+        for (const item of withOccurredAtUnix(snapshot.news, deps.env)) send(buildEnvelope('world.headline', item, { topic: WORLD_TOPIC, seq: next(), at }));
       }
     },
   };
