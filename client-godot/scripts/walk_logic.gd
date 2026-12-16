@@ -207,12 +207,22 @@ static func nearest_resident(x: float, z: float, spots: Array, range := 1.7, ski
 
 ## lib/neighborhood-walk.ts walkHint and walkTalkPrompt. The Godot hint keeps "Esc back" (the Godot Esc leaves the walk).
 const WALK_HINT := "W A S D walk · drag to look · E talk · Esc back"
+## UX decision (QA3 on #1766): "E talk" shows only when the scene has at least one talkable resident.
+const WALK_HINT_NO_TALK := HINT
+
+
+## A resident is talkable unless it is the viewer's own (the web's nearestResident skips self).
+static func has_talkable_resident(residents: Array) -> bool:
+	for r in residents:
+		if r is Dictionary and r.get("you") != true:
+			return true
+	return false
 
 
 static func walk_talk_prompt(index: int, residents: Array) -> String:
 	if index >= 0 and index < residents.size() and residents[index] is Dictionary and residents[index].has("name"):
 		return "E · Talk to %s" % str(residents[index].name)
-	return WALK_HINT
+	return WALK_HINT if has_talkable_resident(residents) else WALK_HINT_NO_TALK
 
 
 ## lib/neighborhood-walk.ts residentCard.

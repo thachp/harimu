@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 546 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 561 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -96,9 +96,10 @@ The runner starts its tests on the first frame (`_process`), because the scene t
 
 Ports the web walk's E-to-talk (`app/neighborhood-walk.tsx`, `lib/neighborhood-walk.ts`, `lib/neighborhood-talk.ts`):
 
-- **Prompt.** While the walker is within 1.7 of a resident (`nearest_resident`, the web's `nearestResident`), the bottom hint reads `E · Talk to <name>` (`walk_talk_prompt`). Otherwise it reads `W A S D walk · drag to look · E talk · Esc back`. The web hint ends in `Esc City`; the Godot hint keeps `Esc back`. The prompt uses the hint pill, #f6ead3 on #0b1c24, 14.62:1.
+- **Prompt.** While the walker is within 1.7 of a resident (`nearest_resident`, the web's `nearestResident`), the bottom hint reads `E · Talk to <name>` (`walk_talk_prompt`). Otherwise it reads `W A S D walk · drag to look · E talk · Esc back` when the scene has at least one talkable resident, and `W A S D walk · drag to look · Esc back` (no `E talk`) for visitors, empty lists and lists with only the viewer's own resident (UX decision after QA3 on #1766). The web hint ends in `Esc City`; the Godot hint keeps `Esc back`. The prompt uses the hint pill, #f6ead3 on #0b1c24, 14.62:1.
 - **E key.** E talks to the nearest resident within 1.7. The web has no gamepad binding. Its mouse equivalent is a click on a resident capsule, which opens that resident's card at any distance; the Godot walk does the same with a ray against a picking body on each resident. A drag (more than 4 px of movement) still turns the view and does not talk.
 - **Card.** Top right: the resident's name (` (you)` for the signed-in citizen), then `<AI citizen|Citizen> · <status>`, where the status is the stored working/idle status with its first letter capitalised (`Working`, `Idle`), as `residentStatusLabel` shows it (ARC ruling point 3). The web card sits in its side panel; the Godot walk has no side panel, so the card is a panel over the walk. The web's Notable controls and conversation box are not ported.
+- **AI badge.** Per docs §23.2 ("AI is always visible: a consistent AI badge on every AI leader, AI citizen and Notable"), an AI resident's card shows a separate `AI` badge beside the name, in the web's `.ai-badge` style: #cce9df on #234a48, 1 px #6c998d border, 3 px corners, 11 px times the text scale. Its tooltip and accessible name are `AI citizen`. Badge text contrast is 7.60:1. The `AI citizen · Working/Idle` line stays. The web walk's card has no separate badge, so this departs from the web for spec compliance.
 - **Keyboard and focus.** Opening the card moves focus to its Close button, as the web focuses its Close button. Enter or Space on Close closes the card. Esc closes the card; with no card open, Esc leaves the walk as before. While the card is open the walk keys do nothing, as on the web, where focus has left the canvas.
 - **Focus ring.** Close shows a 3 px #d0ad54 focus ring, the web's focus colour, 8.12:1 against the card.
 
@@ -171,6 +172,8 @@ The place panel's third line shows the source:
 - the default `world/live=false` makes no requests at all;
 - feature present (`features` as the server's map from #1749): version first, then one live world read, both with `Harimu-Protocol: 1`; a second `load_live` sends nothing;
 - feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world` request;
+- feature missing, feature mapped to `false`, `features` sent as a list, no `features`, version header not `1`, version header missing, version 426, version timeout and version bad JSON: fixture, with no `/api/world`;
+- (QA3 nits on #1759) truthy non-boolean feature values (`"true"`, `1`, `{}`) and `features` as a string, a number or null: fixture, with no `/api/world` request and no SCRIPT ERROR, because `has_pure_read` checks the value type before comparing; lowercase `harimu-protocol: 1` header names are accepted (header names are case-insensitive), `harimu-protocol: 2` is not;
 - after the gate: world timeout, missing or wrong world header, 426, 503, bad JSON and wrong shape: fixture;
 - the §7.2 names: fixture adapted on load, §7.2 messages loaded as they are, and the skip reasons.
 
