@@ -9,6 +9,9 @@ const WS := preload("res://scripts/world_source.gd")
 const PD := preload("res://scripts/place_data.gd")
 const NW := preload("res://scripts/neighborhood_walk.gd")
 const RS := preload("res://scripts/residents.gd")
+const StubHttp := preload("res://tests/stub_http.gd")
+const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
+
 
 # Checked again at runtime so a script that failed to compile is reported and
 # fails the run. Refs #1729, QA3 review of #1747.
@@ -22,7 +25,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 265
+const EXPECTED_CHECKS := 362
 
 
 var passed := 0
@@ -42,7 +45,7 @@ func _process(_delta: float) -> bool:
 	if started:
 		return false
 	started = true
-	_run()
+	await _run()
 	return false
 
 
@@ -60,6 +63,7 @@ func _run() -> void:
 	test_world_source()
 	test_hint()
 	test_hud()
+	await test_live()
 	test_resident_spots(v["residentSpots"])
 	test_residents_fixture()
 	test_resident_scene()
@@ -193,7 +197,22 @@ func test_walks(nations: Dictionary, walks: Array) -> void:
 func test_world_source() -> void:
 	var source := WS.from_fixture()
 	check(source.is_fixture(), "fixture loads")
-	check(source.snapshot().get("type") == "world.snapshot" and int(source.snapshot().get("version")) == 1, "snapshot type and version")
+	var snap := source.snapshot()
+	check(snap.get("type") == "world.snapshot" and int(snap.get("v", 0)) == 1 and snap.get("topic") == "world" and not snap.has("version") and not snap.has("payload"), "placeholder fixture adapted to §7.2: v 1, topic world, data")
+	check(source.adapted == 4, "fixture snapshot plus three events adapted on load (%d)" % source.adapted)
+	check(source.events().all(func(e): return int(e.get("v", 0)) == 1 and e.get("topic") == "world" and e.has("data")), "fixture events adapted to §7.2")
+	check(int(snap.get("seq", -1)) == 1, "adapted fixture snapshot is seq 1 (ruling on #1727)")
+	check(source.events().map(func(e): return int(e.seq)) == [2, 3, 4], "adapted fixture headlines are seq 2, 3, 4")
+	var direct := WS.new()
+	direct._accept({"v": 1, "type": "world.snapshot", "topic": "world", "seq": 1, "at": 1, "data": {"nations": [{"id": "aurelle", "capital": "Highspire"}]}})
+	direct._accept({"v": 1, "type": "world.headline", "seq": 2, "at": 1, "data": {"id": 1}})
+	check(direct.snapshot().get("data", {}).get("nations", []).size() == 1 and direct.events().size() == 1 and direct.adapted == 0, "§7.2 messages load as they are, topic optional")
+	check(direct.nation("aurelle").get("capital") == "Highspire", "nation read from §7.2 data")
+	var rules := WS.new()
+	rules._accept({"v": 2, "type": "world.headline", "topic": "world", "seq": 1, "at": 1, "data": {}})
+	rules._accept({"v": 1, "type": "world.future", "topic": "world", "seq": 2, "at": 1, "data": {}})
+	rules._accept({"type": "world.headline"})
+	check(rules.events().is_empty() and rules.skipped.map(func(k): return k.reason) == ["newer_major", "unknown_type", "malformed"], "newer v, unknown type and malformed are skipped with a reason")
 	check(source.nation("aurelle").get("capital") == "Highspire", "aurelle capital from the snapshot")
 	check(source.events().size() == 3 and source.skipped.is_empty(), "three headline events, none skipped")
 	check(source.poll().is_empty(), "fixture never polls")
@@ -222,6 +241,114 @@ func test_hud() -> void:
 	check(NW.TEXT_SCALES == [100, 125, 150], "text scale steps 100/125/150")
 	for action in ["walk_forward", "walk_back", "walk_left", "walk_right", "walk_back_out"]:
 		check(InputMap.has_action(action) and not InputMap.action_get_events(action).is_empty(), "remappable InputMap action %s" % action)
+
+
+var stub: Node
+
+
+func _stub(_host: Node) -> Node:
+	var next: Node = StubHttp.new()
+	next.reply_map = stub.reply_map
+	next.log = stub.log
+	stub.made.append(next)
+	return next
+
+
+func reply(result: int, code: int, headers: PackedStringArray, body: String) -> Dictionary:
+	return {"result": result, "code": code, "headers": headers, "body": body}
+
+
+const P1 := ["Content-Type: application/json", "Harimu-Protocol: 1"]
+const VERSION_OK := '{"sha":"x","builtAt":"y","protocol":{"min":1,"max":1},"features":{"world-read-pure":true}}'
+
+
+## One live case with world/live on: version reply, then world reply. Answers are keyed by path.
+func live_case(version: Dictionary, world: Dictionary) -> WS:
+	stub = StubHttp.new()
+	stub.reply_map = {"/api/version": version, "/api/world": world}
+	var source := WS.from_fixture()
+	source.transport = _stub
+	ProjectSettings.set_setting("harimu/world/live", true)
+	await source.load_live(root)
+	ProjectSettings.set_setting("harimu/world/live", false)
+	return source
+
+
+func world_calls() -> int:
+	return stub.log.filter(func(u): return u.ends_with("/api/world")).size()
+
+
+func expect_fallback(source: WS, fixture_snapshot: Dictionary, label: String, no_world := false) -> void:
+	check(source.is_offline() and source.origin == "fixture", label + ": falls back to the fixture (" + source.fallback_reason + ")")
+	check(source.snapshot() == fixture_snapshot, label + ": fixture snapshot kept")
+	check(source.status_text().begins_with("Visitor · offline snapshot"), label + ": offline snapshot indicator")
+	check(source.world_requests <= 1, label + ": at most one /api/world request")
+	if no_world:
+		check(world_calls() == 0 and source.world_requests == 0, label + ": no /api/world request")
+
+
+func test_live() -> void:
+	check(ProjectSettings.get_setting("harimu/world/live", null) == false, "project.godot default world/live=false")
+	var fixture_snapshot: Dictionary = WS.from_fixture().snapshot()
+	var raw := FileAccess.get_file_as_string(RAW)
+	var world_ok := reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), raw)
+	# live=false: no requests at all.
+	stub = StubHttp.new()
+	stub.reply_map = {"/api/version": reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), "/api/world": world_ok}
+	var off := WS.from_fixture()
+	off.transport = _stub
+	await off.load_live(root)
+	check(stub.log.is_empty() and off.version_requests == 0 and off.world_requests == 0, "live=false: no requests at all")
+	expect_fallback(off, fixture_snapshot, "live=false")
+	# Feature present: version check, then one live world read.
+	var ok: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), world_ok)
+	check(ok.origin == "live" and not ok.is_offline(), "feature present: live read")
+	check(ok.snapshot() == fixture_snapshot, "feature present: /api/world maps to the fixture's §7.2 world.snapshot")
+	check(ok.snapshot().get("topic") == "world" and int(ok.snapshot().get("v", 0)) == 1, "feature present: live snapshot is a §7.2 envelope on topic world")
+	check(int(ok.snapshot().get("seq", -1)) == 1 and ok.events().map(func(e): return int(e.seq)) == [2, 3, 4], "feature present: live snapshot seq 1, headlines 2, 3, 4")
+	check(ok.events().size() == 3 and ok.events()[0].type == "world.headline" and ok.events()[0].topic == "world", "feature present: worldEvents map to world.headline events on topic world")
+	check(ok.status_text() == "Visitor · live", "feature present: no offline indicator")
+	check(stub.log == ["https://preview.harimu.com/api/version", "https://preview.harimu.com/api/world"], "feature present: version first, then world, default base URL")
+	check(stub.made.all(func(m): return m.headers.has("Harimu-Protocol: 1")) and is_equal_approx(stub.made[0].timeout, 8.0), "feature present: both requests send Harimu-Protocol: 1, 8 s timeout")
+	check(ok.version_requests == 1 and ok.world_requests == 1, "feature present: one version and one world request")
+	await ok.load_live(root)
+	check(stub.log.size() == 2 and ok.world_requests == 1, "feature present: a second load_live sends nothing (no polling)")
+	var mapped: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":{"worldSnapshot":true,"world-read-pure":true}}'), world_ok)
+	check(mapped.origin == "live", "feature present in the server's features map beside other flags: live read")
+	# Version gate failures: fixture, no /api/world request.
+	var as_list: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":["world-read-pure"]}'), world_ok)
+	expect_fallback(as_list, fixture_snapshot, "features as a list, not the map", true)
+	var feature_false: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":{"world-read-pure":false}}'), world_ok)
+	expect_fallback(feature_false, fixture_snapshot, "feature mapped to false", true)
+	var version_wrong_header: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Harimu-Protocol: 2"]), VERSION_OK), world_ok)
+	expect_fallback(version_wrong_header, fixture_snapshot, "version header not 1", true)
+	var no_feature: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"protocol":{"min":1,"max":1},"features":{"worldSnapshot":true}}'), world_ok)
+	expect_fallback(no_feature, fixture_snapshot, "feature missing", true)
+	var no_features: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"sha":"x","builtAt":"y"}'), world_ok)
+	expect_fallback(no_features, fixture_snapshot, "no features (GRAY 133 off)", true)
+	var no_header: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json"]), VERSION_OK), world_ok)
+	expect_fallback(no_header, fixture_snapshot, "version header missing", true)
+	var v426: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 426, PackedStringArray(["Harimu-Protocol: 1"]), '{"reason":"protocol_unsupported"}'), world_ok)
+	expect_fallback(v426, fixture_snapshot, "version 426", true)
+	var vtimeout: WS = await live_case(reply(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), ""), world_ok)
+	expect_fallback(vtimeout, fixture_snapshot, "version timeout", true)
+	var vbad: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), "{nope"), world_ok)
+	expect_fallback(vbad, fixture_snapshot, "version bad JSON", true)
+	# World read failures after the gate passed.
+	var timed_out: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_TIMEOUT, 0, PackedStringArray(), ""))
+	expect_fallback(timed_out, fixture_snapshot, "world timeout")
+	var world_no_header: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Content-Type: application/json"]), raw))
+	expect_fallback(world_no_header, fixture_snapshot, "world header missing")
+	var wrong: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(["Harimu-Protocol: 2"]), raw))
+	expect_fallback(wrong, fixture_snapshot, "world wrong version")
+	var refused: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 426, PackedStringArray(P1), '{"reason":"protocol_unsupported"}'))
+	expect_fallback(refused, fixture_snapshot, "world 426")
+	var bad: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), "{not json"))
+	expect_fallback(bad, fixture_snapshot, "world bad JSON")
+	var shape: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"nations": "none"}'))
+	expect_fallback(shape, fixture_snapshot, "world wrong shape")
+	var down: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 503, PackedStringArray(P1), raw))
+	expect_fallback(down, fixture_snapshot, "world 503")
 
 
 func test_resident_spots(by_count: Dictionary) -> void:
