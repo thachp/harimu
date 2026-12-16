@@ -127,11 +127,14 @@ static func version_refusal(result: int, code: int, headers: PackedStringArray, 
 
 
 ## `features` is the server's map of names to booleans (#1749, lib/protocol-header.ts protocolFeatures).
-## Only a map with "world-read-pure" set to true allows a live read. A list, a missing key or any other value does not.
+## Only a map with "world-read-pure" set to the boolean true allows a live read. A list, a string, a number, null,
+## a missing key, or a truthy non-boolean value ("true", 1) does not.
 static func has_pure_read(features: Variant) -> bool:
-	if typeof(features) == TYPE_DICTIONARY:
-		return features.get(PURE_READ_FEATURE, false) == true
-	return false
+	if typeof(features) != TYPE_DICTIONARY:
+		return false
+	# Check the type before comparing: "true", 1 or an object would raise a SCRIPT ERROR in `== true` (QA3 nit 1 on #1759).
+	var value: Variant = features.get(PURE_READ_FEATURE, false)
+	return typeof(value) == TYPE_BOOL and value
 
 
 func _on_version(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
