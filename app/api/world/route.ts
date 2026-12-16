@@ -9,6 +9,7 @@ import { flagOn } from '@/lib/flag-pack.mjs'; // #988
 import { readVarkandAlert, varkandAlertEnabled } from '@/lib/varkand-alert'; // #1081
 import { authenticatedUserId } from '@/lib/auth'; // #1434
 import { presentWorldForCitizen } from '@/lib/korund-hidden-radio.ts'; // #1598
+import { withCapitalCityIds } from '@/lib/city-summary.ts'; // #1727 item (b)
 
 export const dynamic = 'force-dynamic';
 
@@ -105,7 +106,7 @@ export async function GET(request: Request) {
       worldAges: flagOn(env, 'HARIMU_WORLD_AGES_ENABLED'),
       faithFestivalHud: flagOn(env, 'HARIMU_FAITH_FESTIVAL_HUD_ENABLED'),
       simulation: await presentWorldForCitizen(env, database, userId, nation, simulation, Math.floor(Date.now()/1000)), // #1434, #1598
-      nations: nationResult.results.map((nation) => ({
+      nations: withCapitalCityIds(nationResult.results.map((nation) => ({
         id: nation.id,
         name: nation.name,
         shortName: nation.short_name,
@@ -124,7 +125,7 @@ export async function GET(request: Request) {
         position: { x: nation.position_x, y: nation.position_y },
         populationBand: bands[nation.id],
         ...(varkandAlert && nation.id === 'varkand' ? { alertLevel: varkandAlert.level, alertSetAt: varkandAlert.setAt } : {}),
-      })),
+      })), env), // #1727 item (b): adds capitalCityId only when HARIMU_CITY_ID_SUMMARY_ENABLED is on; flag off returns the same array
       workOrders: workOrderResult.results.map((order) => ({
         id: order.id,
         nationId: order.nation_id,

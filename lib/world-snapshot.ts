@@ -9,6 +9,7 @@ import { readWorldSquares, mapWidth, mapHeight } from './map-zones.ts';
 import { nationIsPreview } from './nation-discovery.ts';
 import { populationBands } from './population-bands.ts';
 import { readWorldSimulation, type SimulationState } from './world-simulation.ts';
+import { cityIdSummaryEnabled, withCapitalCityIds } from './city-summary.ts'; // #1727 item (b)
 
 export const WORLD_SNAPSHOT_FLAG = 'HARIMU_WORLD_SNAPSHOT_ENABLED';
 export const worldSnapshotCache = 'public, s-maxage=60';
@@ -49,5 +50,6 @@ export async function readWorldSnapshot(db: GameDatabase, env: unknown, now = Ma
     db.prepare('SELECT kind, headline, detail, location, occurred_at FROM world_events ORDER BY sort_order').all<EventRow>(),
     readWorldSquares(db),
   ]);
-  return buildWorldSnapshot(sim, nations.results, Object.fromEntries(counts.results.map(r => [r.nation_id, Number(r.citizens)])), events.results, squares.squares);
+  const snapshot = buildWorldSnapshot(sim, nations.results, Object.fromEntries(counts.results.map(r => [r.nation_id, Number(r.citizens)])), events.results, squares.squares);
+  return cityIdSummaryEnabled(env) ? { ...snapshot, nations: withCapitalCityIds(snapshot.nations, env) } : snapshot; // #1727 item (b): capitalCityId per nation, flag off returns the same object
 }
