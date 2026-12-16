@@ -650,7 +650,7 @@ func _update_prompt() -> void:
 	if hint_label == null:
 		return
 	var spots := WalkLogic.resident_spots(residents.size())
-	near = WalkLogic.nearest_resident(x, z, spots, TALK_RANGE)
+	near = WalkLogic.nearest_resident(x, z, spots, TALK_RANGE, viewer_index())
 	hint_label.text = WalkLogic.walk_talk_prompt(near, residents)
 
 
@@ -677,10 +677,20 @@ func close_talk() -> void:
 	talk_close.release_focus()
 
 
+## The viewer's own resident, as the web's `self` (people.findIndex(person => person.you)); -1 if none.
+## The prompt and E skip it, as the web's nearestResident does. A click does not, also as on the web.
+func viewer_index() -> int:
+	for i in residents.size():
+		var row: Variant = residents[i]
+		if typeof(row) == TYPE_DICTIONARY and row.get("you", false) == true:
+			return i
+	return -1
+
+
 ## E: talk to the nearest resident within range.
 func talk_to_nearest() -> bool:
 	var spots := WalkLogic.resident_spots(residents.size())
-	return open_talk(WalkLogic.nearest_resident(x, z, spots, TALK_RANGE))
+	return open_talk(WalkLogic.nearest_resident(x, z, spots, TALK_RANGE, viewer_index()))
 
 
 ## Mouse click on a resident capsule opens its card, as the web raycast click does, at any distance.
