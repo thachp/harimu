@@ -4,8 +4,8 @@
  *  [ASSUMPTION] topic world is public, like GET /api/world/snapshot: no Clerk session and no Origin check.
  *  [ASSUMPTION] world.snapshot (seq 1, topic world) is the subscribe ack. A frame before it on topic world would take seq 1,
  *  and §7.2 says the snapshot is the first message on that topic. hello, error and pong omit topic.
- *  [ASSUMPTION] world.headline items are the snapshot's current news (world_events, the dashboard's News list), emitted once
- *  per subscribe. A later row is not pushed; the client sees it on the next subscribe. There is no world object to fan out from.
+ *  [ASSUMPTION] world.headline items are the snapshot's current news (world_events). A subscribe emits the current rows once.
+ *  The scheduled world tick pushes rows it newly writes to WorldRealtime subscribers (lib/world-tick-cron.ts). A raw insert does not.
  *  [ASSUMPTION] subprotocol harimu.v1 is echoed when offered and not required. The Durable Object closes idle sockets. */
 import { flagOn } from './flag-pack.mjs';
 import { presenceHeartbeatMs, presenceStaleMs } from './city-presence.ts';
@@ -18,7 +18,23 @@ import { withOccurredAtUnix } from './world-numeric.ts'; // #1727 item (c)
 export const REALTIME_WORLD_FLAG = 'HARIMU_REALTIME_WORLD_ENABLED';
 export const REALTIME_PATH = '/api/realtime';
 export const WORLD_TOPIC = 'world';
+/** Worker → WorldRealtime only. GET /api/realtime never forwards a non-upgrade, so a client cannot post here. */
+export const HEADLINE_FANOUT_PATH = '/internal/world-headlines';
 export const realtimeWorldEnabled = (env: unknown) => flagOn(env, REALTIME_WORLD_FLAG);
+
+type HeadlineRow = { kind: string; headline: string; detail: string; location: string | null; occurred_at: string };
+
+/** Same object as snapshot `news[]` (buildWorldSnapshot), then occurredAtUnix only when GRAY 139 is on. */
+export function worldHeadlineItems(rows: readonly HeadlineRow[], env: unknown) {
+  return withOccurredAtUnix(rows.map(row => ({ kind: row.kind, headline: row.headline, detail: row.detail, location: row.location, occurredAt: row.occurred_at })), env);
+}
+
+/** Encoded world.headline frames. seq starts at startSeq + 1, so a subscriber whose snapshot was seq 1 continues upward. */
+export function worldHeadlineFrames(items: readonly { occurredAt: unknown }[], startSeq: number, at: number): string[] {
+  const frames: string[] = [];
+  for (let i = 0; i < items.length; i++) frames.push(encodeEnvelope(buildEnvelope('world.headline', items[i], { topic: WORLD_TOPIC, seq: startSeq + i + 1, at })));
+  return frames;
+}
 
 export type RealtimeSocket = {
   send(data: string): void;
@@ -67,7 +83,9 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
         send(buildEnvelope('world.snapshot', snapshot, { topic: WORLD_TOPIC, seq: next(), at }));
         // #1727 item (c): occurredAtUnix right after occurredAt on each world.headline when HARIMU_WORLD_NUMERIC_FIELDS_ENABLED is on;
         // flag off returns the same news array, so every frame stays byte-identical.
-        for (const item of withOccurredAtUnix(snapshot.news, deps.env)) send(buildEnvelope('world.headline', item, { topic: WORLD_TOPIC, seq: next(), at }));
+        const frames = worldHeadlineFrames(withOccurredAtUnix(snapshot.news, deps.env), counters.topic, at);
+        for (const frame of frames) socket.send(frame);
+        counters.topic += frames.length;
       }
     },
   };
@@ -88,6 +106,16 @@ type WorldNamespace = { idFromName(name: string): unknown; get(id: unknown): { f
 const refuse = (error: string) => Response.json({ error, reason: 'upgrade_required' }, { status: 426, headers: { 'Cache-Control': 'private, no-store' } });
 export const offeredProtocol = (request: Request) =>
   request.headers.get('Sec-WebSocket-Protocol')?.split(',').map(part => part.trim()).includes('harimu.v1') ? 'harimu.v1' : null;
+
+/** Best-effort push of world_events rows with id > afterId. No call when there is nothing new or no binding. */
+export async function fanoutWorldTickHeadlines(db: GameDatabase, env: unknown, afterId: number, at: number) {
+  const selected = await db.prepare('SELECT kind, headline, detail, location, occurred_at FROM world_events WHERE id > ? ORDER BY id').bind(afterId).all<HeadlineRow>();
+  const items = worldHeadlineItems(selected.results ?? [], env);
+  if (items.length === 0) return;
+  const ns = (env as { WORLD_REALTIME?: WorldNamespace } | null)?.WORLD_REALTIME;
+  if (!ns) return;
+  await ns.get(ns.idFromName(WORLD_TOPIC)).fetch(new Request(`https://world.invalid${HEADLINE_FANOUT_PATH}`, { method: 'POST', body: JSON.stringify({ items, at }) }));
+}
 
 /** Flag on: a non-upgrade is 426 before the Durable Object is touched. An upgrade goes to the one WorldRealtime instance. */
 export function realtimeUpgrade(request: Request, env: unknown): Response | Promise<Response> {
