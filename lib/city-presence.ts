@@ -1,5 +1,6 @@
 import type { GameDatabase } from './database-contract';
 import type { CityLocation } from './city-location';
+import { bearerOriginBypass } from './origin-bypass.ts';
 /**
  * Realtime City square presence spike (#76). Pure helpers shared by the
  * Durable Object, the worker entry and tests. No game state lives here.
@@ -49,7 +50,7 @@ export async function presenceUpgrade(request: Request, bindings: PresenceEnv, d
   if (!presenceEnabled(bindings.HARIMU_REALTIME_PRESENCE) || !bindings.CITY_PRESENCE) return new Response('Realtime presence is off.', { status: 404 });
   if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket') return new Response('Expected WebSocket upgrade.', { status: 426 });
   const origin = request.headers.get('Origin');
-  if (!origin || new URL(origin).host !== new URL(request.url).host) return new Response('Same-origin socket required.', { status: 403 });
+  if ((!origin || new URL(origin).host !== new URL(request.url).host) && !bearerOriginBypass(request, bindings)) return new Response('Same-origin socket required.', { status: 403 }); // #1727 A2
   const userId = await deps.authenticatedUserId(request); // Clerk session JWT from the same-origin __session cookie.
   if (!userId) return new Response('Sign in required.', { status: 401 });
   const db = await deps.getDatabase();

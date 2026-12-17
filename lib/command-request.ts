@@ -1,6 +1,8 @@
 /** Browser commands must originate from this app; limit actual streamed bytes too. */
+import { bearerOriginBypass } from './origin-bypass.ts';
+
 export function isSameOriginCommand(request: Request): boolean {
-  return request.headers.get('Origin') === new URL(request.url).origin;
+  return bearerOriginBypass(request) || request.headers.get('Origin') === new URL(request.url).origin;
 }
 
 export async function readCommandObject(request: Request, maxBytes = 16384): Promise<Record<string, unknown>> {
