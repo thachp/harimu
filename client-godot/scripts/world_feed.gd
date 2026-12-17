@@ -17,6 +17,8 @@ extends RefCounted
 
 signal snapshot_received(envelope: Dictionary)
 signal headline_received(item: Dictionary)
+## #1729 city presence: a city.presence payload for city_topic, or {} when it is cleared (socket lost, refused, stopped).
+signal presence_received(data: Dictionary)
 
 const FEATURE := "realtimeWorld"
 const PATH := "/api/realtime"
@@ -30,6 +32,11 @@ const HEARTBEAT_DEFAULT := 20.0
 const CONNECT_TIMEOUT := 10.0
 const FALLBACK_REFRESH := 60.0
 const HEADLINES_KEEP := 64
+## City presence (ARC rulings 7790574720, 7788690170): topic city:<bare lowercase slug>, gated on realtimeCity, never realtimePresence.
+const CITY_FEATURE := "realtimeCity"
+const CITY_PREFIX := "city:"
+## Members kept from a roster (the server caps it at 50).
+const PRESENCE_KEEP := 50
 
 ## off, connecting, open (subscribed, waiting for the snapshot), live, waiting (backoff before the next connect).
 var state := "off"
@@ -71,6 +78,75 @@ var http_error := ""
 var last_error := ""
 var _http_busy := false
 var _host: Node = null
+## "" until follow_city() opens the presence gate. presence_reason says why it stays off.
+var city_topic := ""
+var presence_reason := "presence off"
+var presence_refused := ""
+var city_seq := 0
+var city_subscribed := false
+var presence: Dictionary = {}
+
+
+## Why city presence stays off, or "" when it may subscribe: world/live, not offline, Harimu-Protocol: 1, a signed-in session
+## (the Godot client has none today, so it stays off) and features.realtimeCity == true (strict bool).
+static func city_gate(live: bool, offline: bool, protocol: String, features: Variant, signed_in: bool) -> String:
+	var world := gate(live, offline, protocol, {"realtimeWorld": true})
+	if world != "":
+		return world.replace("realtime off", "presence off")
+	if not signed_in:
+		return "presence off (signed out)"
+	if not WorldSource.has_feature(features, CITY_FEATURE):
+		return "presence off (features lack realtimeCity: true)"
+	return ""
+
+
+## city:<bare lowercase slug> from the capital's name, as lib/cities.ts slug(): lower case, runs of other characters become "-".
+static func city_topic_for(capital: String) -> String:
+	var slug := ""
+	for c in capital.to_lower():
+		if (c >= "a" and c <= "z") or (c >= "0" and c <= "9"):
+			slug += c
+		elif not slug.ends_with("-"):
+			slug += "-"
+	slug = slug.trim_suffix("-")
+	return CITY_PREFIX + slug if slug != "" and slug.length() <= 64 else ""
+
+
+## Opens the presence gate for the capital's city. Subscribes now if the socket is open, otherwise when it next opens.
+func follow_city(capital: String, gate_reason: String) -> void:
+	presence_reason = gate_reason
+	city_topic = "" if gate_reason != "" else city_topic_for(capital)
+	if city_topic != "" and state in ["open", "live"]:
+		_subscribe_city()
+
+
+func _subscribe_city() -> void:
+	city_seq = 0
+	city_subscribed = true
+	_send({"v": 1, "type": "subscribe", "topics": [city_topic]})
+
+
+func _clear_presence() -> void:
+	city_subscribed = false
+	if not presence.is_empty():
+		presence = {}
+		presence_received.emit(presence)
+
+
+func _on_city_presence(envelope: Dictionary, seq: int) -> void:
+	var data: Variant = envelope.data
+	if envelope.get("topic") != city_topic or city_topic == "" or presence_refused != "" or typeof(data) != TYPE_DICTIONARY \
+			or typeof(data.get("members")) != TYPE_ARRAY or not (typeof(data.get("count")) in [TYPE_FLOAT, TYPE_INT]):
+		skipped += 1
+		return
+	if seq <= city_seq:
+		duplicates += 1
+		return
+	# A roster is full state, so a gap only means missed updates: keep the newest.
+	city_seq = seq
+	presence = data.duplicate()
+	presence.members = presence.members.filter(func(m): return typeof(m) == TYPE_DICTIONARY).slice(0, PRESENCE_KEEP)
+	presence_received.emit(presence)
 
 
 static func from_settings() -> WorldFeed:
@@ -125,6 +201,7 @@ func stop() -> void:
 	socket = null
 	state = "off"
 	fallback_active = false
+	_clear_presence()
 
 
 func _connect() -> void:
@@ -167,6 +244,8 @@ func _poll_socket(delta: float) -> void:
 			state = "open"
 			since_ping = 0.0
 			_send({"v": 1, "type": "subscribe", "topics": [TOPIC]})
+			if city_topic != "" and presence_refused == "":
+				_subscribe_city()
 		while socket != null and socket.get_available_packet_count() > 0:
 			var packet: PackedByteArray = socket.get_packet()
 			_on_text(packet.get_string_from_utf8())
@@ -196,6 +275,7 @@ func _on_lost(reason: String) -> void:
 		attempts = 0
 	socket = null
 	have_snapshot = false
+	_clear_presence()
 	attempts += 1
 	lost_reason = reason
 	if attempts >= MAX_ATTEMPTS and not fallback_active:
@@ -229,9 +309,18 @@ func _on_text(text: String) -> void:
 		"error":
 			var data: Variant = parsed.data
 			last_error = str(data.get("error", "")) if typeof(data) == TYPE_DICTIONARY else "error"
+			# unauthorized / forbidden on the city subscribe: stop following the city quietly. No retry, no reconnect.
+			if city_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"]:
+				presence_refused = str(data.reason)
+				_clear_presence()
 		"resync":
 			if parsed.get("topic") == TOPIC:
 				_resync()
+		"city.presence":
+			if not (typeof(seq) in [TYPE_FLOAT, TYPE_INT]) or float(seq) < 1.0:
+				skipped += 1
+			else:
+				_on_city_presence(parsed, int(seq))
 		"world.snapshot", "world.headline":
 			if parsed.get("topic") != TOPIC or not (typeof(seq) in [TYPE_FLOAT, TYPE_INT]) or float(seq) < 1.0:
 				skipped += 1
