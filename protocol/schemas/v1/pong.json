@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 pong envelope from attachRealtimeWorld. No topic and empty data. The Durable Object auto-response string \"pong\" is not this envelope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type", "seq", "at", "data"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "const": "pong" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "integer", "minimum": 0 },
+    "data": { "type": "object", "additionalProperties": false }
+  }
+}
