@@ -1,3 +1,4 @@
+import {applyIdempotencyKey} from '@/lib/idempotency-key'; // #1727 §8.3
 import {env} from 'cloudflare:workers';
 import {accountElectionEnabled,accountElectionDatabase,accountIdFor} from '@/lib/preview-election';
 import type {GameDatabase} from '@/lib/database-contract';
@@ -68,6 +69,7 @@ async function handleVote(request:Request){
  const accountLevel=preview(),raw=await getDatabase(),db=accountLevel?accountElectionDatabase(raw):raw;if(!await kindle(db,userId))return json({error:'This preview election is for Kindle citizens only.'},403);
  const verification=await readVerification(userId),el=await voterEligibility(db,userId,accountLevel,verification);if(!el.ok)return json({error:el.view.reason,verification},403);
  let body:Record<string,unknown>;try{body=await readCommandObject(request,2048);}catch{return json({error:'Expected a bounded ranked-ballot command.'},400);}
+ const idem=applyIdempotencyKey(request,body);if(idem.refusal)return idem.refusal;body=idem.body; // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
  const cid=cycleId(Math.floor(Date.now()/1000)),pub=accountLevel?accountIdFor(cid):cid;
  if(body.action!=='vote'||body.electionId!==pub||!validPetitionId(body.requestId)||!validRanking(body.ranking,candidateIds))return json({error:'Rank all three candidates exactly once and use a valid ballot receipt.'},400);
  const now=Math.floor(Date.now()/1000),requestId=body.requestId;
