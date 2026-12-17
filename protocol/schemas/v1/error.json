@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 error message. data is errorEnvelope's {error, reason?, status?}. topic is optional; the live world fail path omits it. This is not the §8.1 HTTP error body.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type", "seq", "at", "data"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "const": "error" },
+    "topic": { "type": "string", "pattern": "^(world|player:me|chat:city|city:[a-z0-9-]{1,64}|region:[a-z0-9_-]+(?::[A-Za-z0-9_.-]+)*|nation:[a-z0-9_-]+)$" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "integer", "minimum": 0 },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["error"],
+      "properties": {
+        "error": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 }
+      }
+    }
+  }
+}
