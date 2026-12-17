@@ -39,7 +39,7 @@ export class WorldRealtimeCore {
       this.deliverHeadlines(items, at);
       return new Response(null, { status: 204 });
     }
-    if (new URL(request.url).pathname === CITY_PUSH_PATH && realtimeCityEnabled(this.env)) return this.pushCity(await request.json() as PresenceMessage);
+    if (new URL(request.url).pathname === CITY_PUSH_PATH && realtimeCityEnabled(this.env)) return this.pushCity(await request.json().catch(() => null) as PresenceMessage | null); // a bad body pushes nothing, as HEADLINE_FANOUT_PATH
     const PairCtor = (globalThis as Globals).WebSocketPair;
     if (request.headers.get('Upgrade')?.toLowerCase() !== 'websocket' || !PairCtor) return Response.json({ error: 'Expected WebSocket upgrade.', reason: 'upgrade_required' }, { status: 426 });
     const pair = new PairCtor(), server = pair[1], now = this.nowMs();
@@ -90,7 +90,8 @@ export class WorldRealtimeCore {
   }
 
   /** #1727: a CityPresence roster change, as city.presence at the next seq to each socket subscribed to that city. No read. */
-  async pushCity(roster: PresenceMessage) {
+  async pushCity(roster: PresenceMessage | null) {
+    if (!roster || typeof roster.cityKey !== 'string') return new Response(null, { status: 204 });
     const at = Math.floor(this.nowMs() / 1000);
     for (const ws of this.ctx.getWebSockets()) {
       const attachment = this.attachment(ws), sub = attachment.cities?.[roster.cityKey];

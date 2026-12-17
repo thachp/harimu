@@ -12,7 +12,7 @@ const FLAG = 'HARIMU_REALTIME_CITY_ENABLED', USER = 'user_city_1727', iso = '202
 const writePattern = /^\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|DROP|ALTER)\b/i;
 const r = await localRuntime({ backend: 'sqlite' });
 after(() => r.close());
-const [city, mod, location, cities] = await Promise.all(['lib/realtime-city.ts', 'lib/world-realtime-do.ts', 'lib/city-location.ts', 'lib/cities.ts'].map(f => r.importModule(f)));
+const [city, mod, location, cities, rt] = await Promise.all(['lib/realtime-city.ts', 'lib/world-realtime-do.ts', 'lib/city-location.ts', 'lib/cities.ts', 'lib/realtime-world.ts'].map(f => r.importModule(f)));
 await r.db.prepare("INSERT INTO citizens (clerk_user_id,nation_id,display_name,capacity,influence,standing,created_at,updated_at) VALUES (?,'kindle','City 1727',18,0,'Good standing',?,?)").bind(USER, iso, iso).run();
 const other = cities.citiesForNation('kindle').find(c => !c.capital).id;
 const basePrepare = r.db.prepare.bind(r.db);
@@ -113,12 +113,41 @@ test('city.presence carries topic city:<slug> at seq 1, then 2, 3 on pushes; the
   assert.equal(ws.frames.at(-1).seq, 1, 'a fresh city subscribe restarts at 1');
 });
 
-test('mutants: dropping the flag gate or the current-city check is caught', () => {
+test('a headline push leaves attachment.cities intact: the next city push continues the city seq', async () => {
+  const on = rig();
+  const ws = await on.connect();
+  await on.say(ws, { type: 'subscribe', topics: ['world', 'city:forgehaven'] });
+  const cities = structuredClone(ws.att.cities), worldSeq = ws.att.topic;
+  const res = await on.core.fetch(new Request('https://world-realtime' + rt.HEADLINE_FANOUT_PATH, { method: 'POST', body: JSON.stringify({ items: [{ kind: 'wire', headline: 'Tick', detail: 'New', location: null, occurredAt: iso }] }) }));
+  assert.equal(res.status, 204);
+  assert.deepEqual([ws.frames.at(-1).type, ws.att.topic], ['world.headline', worldSeq + 1], 'the headline reached the subscriber');
+  assert.deepEqual(ws.att.cities, cities, 'the city subscriptions survive the headline push');
+  await on.push('kindle:forgehaven');
+  assert.deepEqual([ws.frames.at(-1).type, ws.frames.at(-1).topic, ws.frames.at(-1).seq], ['city.presence', 'city:forgehaven', 2]);
+});
+
+test('city push body: a valid roster is delivered vs an empty or invalid body returns 204 and pushes nothing', async () => {
+  const on = rig();
+  const ws = await on.connect();
+  await on.say(ws, { type: 'subscribe', topics: ['city:forgehaven'] });
+  const post = body => on.core.fetch(new Request('https://world-realtime' + city.CITY_PUSH_PATH, { method: 'POST', ...(body === undefined ? {} : { body }) }));
+  const from = ws.sent.length;
+  for (const body of [undefined, '', '{', 'null', '[]', '{"count":1}']) {
+    const res = await post(body);
+    assert.deepEqual([res.status, await res.text()], [204, ''], JSON.stringify(body ?? null));
+  }
+  assert.deepEqual([ws.sent.length, ws.att.cities['kindle:forgehaven'].seq], [from, 1], 'a bad body sends nothing');
+  assert.equal((await post(JSON.stringify(roster('kindle:forgehaven')))).status, 204);
+  assert.deepEqual(ws.frames.slice(from).map(f => [f.type, f.seq]), [['city.presence', 2]], 'a valid body is pushed');
+});
+
+test('mutants: dropping the flag gate, the current-city check, or the city subscriptions on a headline push is caught', () => {
   const tree = mutantTree();
   try {
     for (const [file, from, to, name] of [
       ['lib/world-realtime-do.ts', 'const otherTopic = realtimeCityEnabled(this.env) && readCityLocation ?', 'const otherTopic = readCityLocation ?', 'flag off:'],
       ['lib/realtime-city.ts', "!== city.presenceKey) { c.fail(", "=== 'never') { c.fail(", 'a known slug'],
+      ['lib/world-realtime-do.ts', '          ws.serializeAttachment(next);', '          ws.serializeAttachment({ ...next, cities: {} });', 'a headline push leaves'],
     ]) {
       const restore = tree.mutate(file, from, to);
       try { assert.notEqual(tree.run(['tests/realtime-city-1727.test.mjs'], name).status, 0, `mutant survived: ${to}`); } finally { restore(); }
