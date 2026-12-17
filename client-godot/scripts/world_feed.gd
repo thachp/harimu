@@ -115,7 +115,14 @@ static func city_topic_for(capital: String) -> String:
 ## Opens the presence gate for the capital's city. Subscribes now if the socket is open, otherwise when it next opens.
 func follow_city(capital: String, gate_reason: String) -> void:
 	presence_reason = gate_reason
-	city_topic = "" if gate_reason != "" else city_topic_for(capital)
+	var next := "" if gate_reason != "" else city_topic_for(capital)
+	# Capital switch: drop the old roster before following the new one. No city unsubscribe is sent: on dev (#1774) an
+	# unsubscribe for a city:<slug> topic gets an "Unknown topic." error, since only world is handled.
+	if next != city_topic:
+		city_subscribed = false
+		presence_refused = ""
+		_clear_presence()
+	city_topic = next
 	if city_topic != "" and state in ["open", "live"]:
 		_subscribe_city()
 
