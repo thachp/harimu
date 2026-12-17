@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 world.snapshot on topic world. data is the GET /api/world/snapshot body (§7.2). occurredAtUnix and capitalCityId are present only while their existing flags are on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type", "topic", "seq", "at", "data"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "const": "world.snapshot" },
+    "topic": { "const": "world" },
+    "seq": { "type": "integer", "minimum": 1 },
+    "at": { "type": "integer", "minimum": 0 },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asOf", "gameDay", "nations", "map", "wars", "treaties", "priceIndex", "news"],
+      "properties": {
+        "asOf": { "type": "integer", "minimum": 0 },
+        "gameDay": { "type": "integer", "minimum": 1 },
+        "priceIndex": { "type": ["number", "null"] },
+        "nations": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "name", "capital", "color", "motto", "populationBand", "leader"],
+          "properties": {
+            "id": { "type": "string" }, "name": { "type": "string" }, "capital": { "type": "string" }, "color": { "type": "string" }, "motto": { "type": "string" },
+            "populationBand": { "enum": ["thriving", "growing", "needs-citizens", "coming-soon"] },
+            "leader": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "title"], "properties": { "name": { "type": "string" }, "title": { "type": "string" } } },
+            "stability": { "type": ["number", "null"] }, "fogged": { "const": true },
+            "capitalCityId": { "type": ["string", "null"], "pattern": "^[a-z0-9-]{1,64}$" }
+          }
+        } },
+        "map": {
+          "type": "object", "additionalProperties": false, "required": ["width", "height", "owners", "capitals"],
+          "properties": {
+            "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 },
+            "owners": { "type": "array", "items": { "type": "string" } },
+            "capitals": { "type": "array", "items": { "type": "integer", "minimum": 0 } }
+          }
+        },
+        "wars": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["attacker", "defender", "status", "declaredAt"],
+          "properties": {
+            "attacker": { "type": "string" }, "defender": { "type": "string" },
+            "status": { "enum": ["mobilizing", "active"] }, "declaredAt": { "type": "integer" }
+          }
+        } },
+        "treaties": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["kind", "nations", "endsAt"],
+          "properties": {
+            "kind": { "enum": ["non-aggression", "trade"] },
+            "nations": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } },
+            "endsAt": { "type": ["integer", "null"] }
+          }
+        } },
+        "news": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["kind", "headline", "detail", "location", "occurredAt"],
+          "properties": {
+            "kind": { "type": "string" }, "headline": { "type": "string" }, "detail": { "type": "string" },
+            "location": { "type": ["string", "null"] }, "occurredAt": { "type": "string" },
+            "occurredAtUnix": { "type": ["integer", "null"] }
+          }
+        } }
+      }
+    }
+  }
+}
