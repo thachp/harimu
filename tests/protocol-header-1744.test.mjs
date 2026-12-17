@@ -282,7 +282,7 @@ test('ARC world-read-pure: listed in features only when GRAY 133 and GRAY 132 ar
 test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and httpErrorEnvelope are each listed only when its own GRAY flag is on, behind GRAY 133', async () => {
   const r = await localRuntime();
   const TICK = 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED';
-  const caps = { realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED', citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED', worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED' };
+  const caps = { realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED', citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED', worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED', realtimeCity: 'HARIMU_REALTIME_CITY_ENABLED' };
   const keys = Object.keys(caps);
   const today = { worldSnapshot: false, mapOverlays: false, mvpJobTypes: false, worldAges: false, faithFestivalHud: false, worldAtlasReads: false, realtimePresence: false };
   const allOn = Object.fromEntries(Object.values(caps).map(f => [f, 'true']));
@@ -296,7 +296,7 @@ test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and htt
     const mod = await r.importModule('lib/protocol-header.ts');
     assert.deepEqual(mod.PROTOCOL_CAPABILITIES, caps);
     const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-    assert.deepEqual(Object.values(caps).map(f => gray.indexOf(f) + 1), [137, 135, 139, 136], 'GRAY numbers');
+    assert.deepEqual(Object.values(caps).map(f => gray.indexOf(f) + 1), [137, 135, 139, 136, 140], 'GRAY numbers');
 
     // each flag on alone, flat and packed in HARIMU_GRAY_PACK_2: only its key is added, true, and the other three are absent
     for (const key of keys) {
@@ -322,8 +322,8 @@ test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and htt
       ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [TICK]: 'true', ...allOn }) }],
     ]) {
       const got = await featuresOf(env);
-      assert.deepEqual(got.body.features, { ...today, 'world-read-pure': true, realtimeWorld: true, citySummary: true, worldNumericFields: true, httpErrorEnvelope: true }, label);
-      assert.deepEqual(Object.keys(got.body.features).slice(-5), ['world-read-pure', ...keys], label);
+      assert.deepEqual(got.body.features, { ...today, 'world-read-pure': true, realtimeWorld: true, citySummary: true, worldNumericFields: true, httpErrorEnvelope: true, realtimeCity: true }, label);
+      assert.deepEqual(Object.keys(got.body.features).slice(-6), ['world-read-pure', ...keys], label);
       assert.deepEqual(Object.keys(got.body), ['sha', 'builtAt', 'protocol', 'features'], label);
     }
 
@@ -353,6 +353,66 @@ test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and htt
       assert.equal(off.body.features, undefined);
       assert.equal(off.protocol, null);
       assert.equal(off.text, plain, 'GRAY 133 off: plain version body');
+      const offHead = await w.fetch('/api/version', { method: 'HEAD', env });
+      assert.equal(offHead.text, ''); assert.equal(offHead.protocol, null);
+    }
+  } finally { await r.close(); }
+});
+
+test('#1727/#1729 realtimeCity: listed only when GRAY 133 and GRAY 140 are both on; does not follow legacy realtimePresence; HEAD has headers and no body', async () => {
+  const r = await localRuntime();
+  const CITY = 'HARIMU_REALTIME_CITY_ENABLED', WORLD = 'HARIMU_REALTIME_WORLD_ENABLED';
+  const today = { worldSnapshot: false, mapOverlays: false, mvpJobTypes: false, worldAges: false, faithFestivalHud: false, worldAtlasReads: false, realtimePresence: false };
+  try {
+    const w = await loadWorker(r, { '/api/version': request => { const res = version.GET(); return request.method === 'HEAD' ? new Response(null, { status: res.status, headers: res.headers }) : res; } });
+    const get = async env => { const v = await w.fetch('/api/version', { env }); assert.equal(v.status, 200); return v; };
+    const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
+    assert.equal(gray.indexOf(CITY) + 1, 140, 'HARIMU_REALTIME_CITY_ENABLED is GRAY 140');
+
+    // GRAY 133 + 140 on, flat and packed: realtimeCity true, last key; realtimePresence unchanged
+    for (const [label, env] of [
+      ['flat', { [FLAG]: 'true', [CITY]: 'true' }],
+      ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [CITY]: 'true' }) }],
+    ]) {
+      const v = await get(env);
+      assert.equal(v.protocol, '1', label);
+      const features = JSON.parse(v.text).features;
+      assert.deepEqual(features, { ...today, realtimeCity: true }, label);
+      assert.equal(Object.keys(features).at(-1), 'realtimeCity', label);
+    }
+    // GRAY 140 on together with realtimeWorld: both keys, in capability order
+    const bothRt = JSON.parse((await get({ [FLAG]: 'true', [CITY]: 'true', [WORLD]: 'true' })).text).features;
+    assert.deepEqual(bothRt, { ...today, realtimeWorld: true, realtimeCity: true });
+    // realtimeWorld on alone does not add realtimeCity; legacy realtimePresence on does not either
+    assert.equal(Object.hasOwn(JSON.parse((await get({ [FLAG]: 'true', [WORLD]: 'true' })).text).features, 'realtimeCity'), false);
+    const legacy = JSON.parse((await get({ [FLAG]: 'true', HARIMU_REALTIME_PRESENCE: 'true' })).text).features;
+    assert.deepEqual(legacy, { ...today, realtimePresence: true }, 'legacy realtimePresence does not add realtimeCity');
+
+    // GRAY 133 on, GRAY 140 off / "false" / "TRUE" / "1": key omitted, map unchanged
+    const base = await get({ [FLAG]: 'true' });
+    for (const env of [{ [FLAG]: 'true', [CITY]: 'false' }, { [FLAG]: 'true', [CITY]: 'TRUE' }, { [FLAG]: 'true', [CITY]: '1' },
+      { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [CITY]: 'false' }) }]) {
+      const v = await get(env);
+      const features = JSON.parse(v.text).features;
+      assert.equal(Object.hasOwn(features, 'realtimeCity'), false, JSON.stringify(env));
+      assert.deepEqual(features, today, JSON.stringify(env));
+      assert.equal(v.text, base.text, 'GRAY 140 off gives the body from before this change');
+    }
+
+    // HEAD /api/version with GRAY 140 on: same headers as GET, no body
+    const headEnv = { [FLAG]: 'true', [CITY]: 'true' };
+    const head = await w.fetch('/api/version', { method: 'HEAD', env: headEnv });
+    const g = await get(headEnv);
+    assert.equal(head.status, 200); assert.equal(head.text, '', 'HEAD has no body'); assert.equal(head.protocol, '1');
+    const noId = hs => hs.filter(([k]) => k !== 'x-request-id');
+    assert.deepEqual(noId(head.headers), noId(g.headers), 'HEAD headers equal GET headers (X-Request-Id is per request)');
+
+    // GRAY 133 off with GRAY 140 on: no features, no protocol, byte-identical to the plain version body
+    const plain = await (version.GET()).text();
+    for (const env of [{ [CITY]: 'true' }, { [FLAG]: 'false', [CITY]: 'true' }, { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'false', [CITY]: 'true' }) }]) {
+      const v = await get(env);
+      assert.equal(v.text, plain, JSON.stringify(env));
+      assert.equal(v.protocol, null);
       const offHead = await w.fetch('/api/version', { method: 'HEAD', env });
       assert.equal(offHead.text, ''); assert.equal(offHead.protocol, null);
     }
