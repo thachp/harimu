@@ -9,6 +9,7 @@ import { armyBattlesEnabled, battleFrontierCaptureEnabled, battleTerrainEnabled 
 import { winterMarchEnabled } from './winter-march';
 import { flagOn } from './flag-pack.mjs';
 import { advanceWorld } from './world-simulation';
+import { fanoutWorldTickHeadlines, realtimeWorldEnabled } from './realtime-world.ts'; // #1727 live world.headline fan-out (GRAY 137)
 
 /** What GET /api/world passes to advanceWorld. Flag off calls advanceWorld with this object. npcSupply is the order-book flag. */
 export function worldGetTickOptions(env: unknown) {
@@ -22,5 +23,18 @@ export function worldTickCronOptions(env: unknown) {
 }
 
 export async function runWorldTickCron(db: GameDatabase, now: number, env: unknown) {
-  return advanceWorld(db, now, worldTickCronOptions(env));
+  // GRAY 137 off: the call below is the whole function, so the tick does not read world_events and does not touch WORLD_REALTIME.
+  if (!realtimeWorldEnabled(env)) return advanceWorld(db, now, worldTickCronOptions(env));
+  let watermark: number | null = null;
+  try {
+    const row = await db.prepare('SELECT COALESCE(MAX(id), 0) AS id FROM world_events').first<{ id: number | string }>();
+    const id = Number(row?.id ?? 0);
+    watermark = Number.isSafeInteger(id) && id >= 0 ? id : null;
+  } catch { watermark = null; }
+  const state = await advanceWorld(db, now, worldTickCronOptions(env));
+  if (watermark !== null) {
+    try { await fanoutWorldTickHeadlines(db, env, watermark, now); }
+    catch (error) { console.warn('[world] headline fan-out failed', error instanceof Error ? error.name : 'unknown'); }
+  }
+  return state;
 }
