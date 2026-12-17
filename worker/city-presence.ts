@@ -1,5 +1,6 @@
 import { DurableObject } from 'cloudflare:workers';
 import { isFresh, presenceRoster, type PresenceMember } from '../lib/city-presence';
+import { CITY_ROSTER_PATH, pushCityRoster, realtimeCityEnabled } from '../lib/realtime-city.ts';
 
 /**
  * One instance per nation:city (#76). Hibernation WebSockets: heartbeats are
@@ -13,6 +14,8 @@ export class CityPresence extends DurableObject {
   }
 
   async fetch(request: Request): Promise<Response> {
+    // #1727 city:<slug>: WorldRealtime reads this city's roster. Flag off: not taken.
+    if (new URL(request.url).pathname === CITY_ROSTER_PATH && realtimeCityEnabled(this.env)) return Response.json(presenceRoster(request.headers.get('X-Harimu-Presence-City') ?? '', this.live().map(ws => ws.deserializeAttachment() as PresenceMember)));
     const id = request.headers.get('X-Harimu-Presence-User'), name = request.headers.get('X-Harimu-Presence-Name'),
       nationId = request.headers.get('X-Harimu-Presence-Nation'), cityKey = request.headers.get('X-Harimu-Presence-City');
     if (!id || !name || !nationId || !cityKey || request.headers.get('Upgrade') !== 'websocket') return new Response('Bad presence request', { status: 400 });
@@ -46,7 +49,9 @@ export class CityPresence extends DurableObject {
 
   private broadcast(cityKey: string, only?: WebSocket, exclude?: WebSocket) {
     const sockets = this.live(exclude);
-    const payload = JSON.stringify(presenceRoster(cityKey, sockets.map(ws => ws.deserializeAttachment() as PresenceMember)));
+    const roster = presenceRoster(cityKey, sockets.map(ws => ws.deserializeAttachment() as PresenceMember)), payload = JSON.stringify(roster);
+    const pushed = only ? null : pushCityRoster(this.env, roster); // #1727: city:<slug> subscribers on /api/realtime. Flag off: null.
+    if (pushed) this.ctx.waitUntil(pushed);
     for (const ws of only ? [only] : sockets) { try { ws.send(payload); } catch {} }
   }
 }
