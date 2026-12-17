@@ -30,6 +30,8 @@ export const PROTOCOL_CAPABILITIES: Readonly<Record<string, string>> = {
   httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED',
   // #1727 / #1729 (ARC ruling 7790574720): realtimeCity GRAY 140. Not the legacy realtimePresence (/api/presence/ws).
   realtimeCity: 'HARIMU_REALTIME_CITY_ENABLED',
+  // #1727 A2: bearerOriginBypass GRAY 141.
+  bearerOriginBypass: 'HARIMU_BEARER_ORIGIN_BYPASS_ENABLED',
 };
 export function protocolFeatures(env: unknown): Record<string, boolean> {
   const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
