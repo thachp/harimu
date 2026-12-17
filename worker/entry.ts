@@ -28,6 +28,7 @@ export { CityPresence } from './city-presence';
 export { WorldRealtime } from './world-realtime'; // #1727 hibernating DO
 
 async function dispatch(request: Request, workerEnv: unknown, ctx: ExecutionContext) {
+    (globalThis as Record<symbol, unknown>)[Symbol.for('harimu.originBypassBindings')] = env; // #1727 A2 bindings for isSameOriginCommand (lib/origin-bypass.ts); no import, so entry-stubbing tests are unchanged
     // WebSocket upgrade for the realtime presence spike (#76). #1318: /api/auth/* is Better Auth, not a vinext route.
     const url = new URL(request.url);
     // #1744: an unsupported Harimu-Protocol request header is a 426 before any route, auth or suspension check. No header: unchanged.

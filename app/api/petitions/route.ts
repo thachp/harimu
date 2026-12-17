@@ -1,3 +1,4 @@
+import {applyIdempotencyKey} from '@/lib/idempotency-key'; // #1727 §8.3
 import type {GameDatabase} from '@/lib/database-contract';
 import {authenticatedUserId} from '@/lib/auth';
 import {getDatabase} from '@/lib/db';
@@ -21,6 +22,7 @@ export async function POST(request:Request){
  if(!isSameOriginCommand(request))return json({error:'Same-origin request required.'},403);
  const userId=await authenticatedUserId(request);if(!userId)return json({error:'Sign in required.'},401);
  let body:Record<string,unknown>;try{body=await readCommandObject(request,4096);}catch{return json({error:'Expected a bounded JSON command.'},400);}
+ const idem=applyIdempotencyKey(request,body);if(idem.refusal)return idem.refusal;body=idem.body; // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
  if(!['create','sign'].includes(String(body.action))||!validPetitionId(body.requestId)||body.action==='create'&&(!validPetitionText(body.title,5,100)||!validPetitionText(body.demand,10,1000))||body.action==='sign'&&!validPetitionId(body.petitionId))return json({error:'Use a valid request identifier, title (5–100 characters) and demand (10–1000 characters).'},400);
  const db=await getDatabase();if((await citizen(db,userId))?.nation_id!=='kindle')return json({error:'Collective petitions are available to Kindle citizens only.'},403);
  const verification=await readVerification(userId);if(!verification.countedActionsEligible)return json({error:verification.reason,verification},403);

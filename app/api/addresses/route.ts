@@ -1,3 +1,4 @@
+import {applyIdempotencyKey} from '@/lib/idempotency-key'; // #1727 §8.3
 import {env} from 'cloudflare:workers';
 import {authenticatedUserId} from '@/lib/auth';
 import {getDatabase} from '@/lib/db';
@@ -18,6 +19,7 @@ export async function POST(request:Request){
  if(!isSameOriginCommand(request))return json({error:'Same-origin request required.'},403);
  const ctx=await context(request);if(!ctx)return json({error:'Sign in required.'},401);if(!ctx.nationId)return json({error:'Choose citizenship before reacting.'},403);
  let body:Record<string,unknown>;try{body=await readCommandObject(request,2048);}catch{return json({error:'Expected a bounded reaction command.'},400);}
+ const idem=applyIdempotencyKey(request,body);if(idem.refusal)return idem.refusal;body=idem.body; // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
  if(body.action!=='react'||!validPetitionId(body.requestId)||typeof body.addressId!=='string'||body.addressId.length>80||!['agree','disagree'].includes(String(body.reaction)))return json({error:'Choose agree or disagree and use a valid request identifier.'},400);
  if(body.expectedNationId!==ctx.nationId)return json({error:'Citizenship changed. Refresh your citizen before reacting.'},409);
  const id=(body.requestId as string).toLowerCase();
