@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/world core body. simulation, workOrders and planningTasks stay open objects. capitalCityId, alertLevel and occurredAtUnix are flag-gated. Stored instants have no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["worldAges", "faithFestivalHud", "simulation", "nations", "workOrders", "planningTasks", "worldEvents"],
+  "properties": {
+    "worldAges": { "type": "boolean" },
+    "faithFestivalHud": { "type": "boolean" },
+    "simulation": { "type": "object" },
+    "workOrders": { "type": "array" },
+    "planningTasks": { "type": "array" },
+    "nations": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "shortName", "government", "economy", "currency", "religion", "capital", "population", "treasury", "stability", "color", "softColor", "motto", "tradeStatus", "position", "populationBand"],
+      "properties": {
+        "id": { "type": "string" }, "name": { "type": "string" }, "shortName": { "type": "string" },
+        "government": { "type": "string" }, "economy": { "type": "string" }, "currency": { "type": "string" }, "religion": { "type": "string" },
+        "capital": { "type": "string" }, "population": { "type": "string" }, "treasury": { "type": "string" }, "stability": { "type": "number" },
+        "color": { "type": "string" }, "softColor": { "type": "string" }, "motto": { "type": "string" }, "tradeStatus": { "type": "string" },
+        "position": { "type": "object", "additionalProperties": false, "required": ["x", "y"], "properties": { "x": { "type": "number" }, "y": { "type": "number" } } },
+        "populationBand": { "enum": ["thriving", "growing", "needs-citizens", "coming-soon"] },
+        "capitalCityId": { "type": ["string", "null"] }, "alertLevel": { "type": "string" }, "alertSetAt": { "type": ["integer", "null"] }
+      }
+    } },
+    "worldEvents": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "kind", "headline", "detail", "location", "occurredAt"],
+      "properties": {
+        "id": { "type": "integer" }, "kind": { "type": "string" }, "headline": { "type": "string" }, "detail": { "type": "string" },
+        "location": { "type": ["string", "null"] }, "occurredAt": { "type": "string" }, "occurredAtUnix": { "type": ["integer", "null"] }
+      }
+    } }
+  }
+}
