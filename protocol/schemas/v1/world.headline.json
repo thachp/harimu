@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "v1 world.headline on topic world. data is one snapshot news item (§7.2). occurredAtUnix is present only while HARIMU_WORLD_NUMERIC_FIELDS_ENABLED is on.",
+  "description": "v1 world.headline on topic world. data is one snapshot news item (§7.2). occurredAtUnix is an integer (negative before 1970) or null, present only while HARIMU_WORLD_NUMERIC_FIELDS_ENABLED is on.",
   "type": "object",
   "additionalProperties": false,
   "required": ["v", "type", "topic", "seq", "at", "data"],
@@ -20,7 +20,7 @@
         "detail": { "type": "string" },
         "location": { "type": ["string", "null"] },
         "occurredAt": { "type": "string" },
-        "occurredAtUnix": { "type": ["integer", "null"], "minimum": 0 }
+        "occurredAtUnix": { "type": ["integer", "null"] }
       }
     }
   }

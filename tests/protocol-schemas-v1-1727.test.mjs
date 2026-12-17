@@ -67,6 +67,8 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live builders ma
   t.after(() => r.close());
   const mod = await r.importModule('lib/realtime-world.ts');
   const now = Math.floor(r.now / 1000);
+  const moon = '1969-07-20T20:17:40Z', moonUnix = -14182940;
+  await r.db.prepare("INSERT INTO world_events (kind, headline, detail, location, occurred_at, sort_order) VALUES ('wire', 'Tranquility', 'A pre-1970 wire.', 'Moon', ?, 50)").bind(moon).run();
   const envs = [{}, { HARIMU_WORLD_NUMERIC_FIELDS_ENABLED: 'true', HARIMU_CITY_ID_SUMMARY_ENABLED: 'true' }];
   for (const env of envs) {
     const sent = [];
@@ -114,6 +116,15 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live builders ma
     assert.ok(problems(schemas['world.headline'], { ...heads[0], data: withoutAt }).some(e => e.includes('occurredAt')));
     const numeric = env.HARIMU_WORLD_NUMERIC_FIELDS_ENABLED === 'true';
     for (const item of snap.data.news) assert.equal('occurredAtUnix' in item, numeric);
+    const moonItem = snap.data.news.find(item => item.occurredAt === moon);
+    const moonHead = heads.find(message => message.data.occurredAt === moon);
+    assert.ok(moonItem && moonHead, 'the pre-1970 world event is on the snapshot and a headline');
+    if (numeric) {
+      assert.equal(moonItem.occurredAtUnix, moonUnix);
+      assert.equal(moonHead.data.occurredAtUnix, moonUnix);
+      ok(schemas['world.snapshot'], snap);
+      ok(schemas['world.headline'], moonHead);
+    }
     for (const nation of snap.data.nations) assert.equal('capitalCityId' in nation, env.HARIMU_CITY_ID_SUMMARY_ENABLED === 'true');
     const korund = snap.data.nations.find(n => n.id === 'korund');
     assert.equal(korund.fogged, true);

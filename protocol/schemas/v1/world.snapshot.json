@@ -41,7 +41,7 @@
           "type": "object", "additionalProperties": false, "required": ["attacker", "defender", "status", "declaredAt"],
           "properties": {
             "attacker": { "type": "string" }, "defender": { "type": "string" },
-            "status": { "enum": ["mobilizing", "active"] }, "declaredAt": { "type": "integer", "minimum": 0 }
+            "status": { "enum": ["mobilizing", "active"] }, "declaredAt": { "type": "integer" }
           }
         } },
         "treaties": { "type": "array", "items": {
@@ -49,7 +49,7 @@
           "properties": {
             "kind": { "enum": ["non-aggression", "trade"] },
             "nations": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "string" } },
-            "endsAt": { "type": ["integer", "null"], "minimum": 0 }
+            "endsAt": { "type": ["integer", "null"] }
           }
         } },
         "news": { "type": "array", "items": {
@@ -58,7 +58,7 @@
           "properties": {
             "kind": { "type": "string" }, "headline": { "type": "string" }, "detail": { "type": "string" },
             "location": { "type": ["string", "null"] }, "occurredAt": { "type": "string" },
-            "occurredAtUnix": { "type": ["integer", "null"], "minimum": 0 }
+            "occurredAtUnix": { "type": ["integer", "null"] }
           }
         } }
       }
