@@ -68,6 +68,11 @@ var ticker_meta: Label
 var ticker_title: Label
 var ticker_detail: Label
 var hud_font_size := BASE_FONT
+## #1729 city presence panel (ARC ruling 7790574720): dormant, since the gate needs a signed-in session the client never has today.
+const PRESENCE_ROWS := 6
+var presence_box: PanelContainer
+var presence_title: Label
+var presence_names: Label
 
 
 func _ready() -> void:
@@ -88,6 +93,14 @@ func _ready() -> void:
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
+	feed.presence_received.connect(_on_presence)
+	# Signed out: the Godot client has no session (ruling 7790574720), so the presence gate stays closed and nothing is sent.
+	if live:
+		source.loaded.connect(_start_presence)
+	else:
+		feed.follow_city(_capital(), WorldFeed.city_gate(bool(WorldSource.setting("live", false)), true, "", null, false))
+	if test_presence_enabled(opts):
+		_on_presence(test_presence_roster(nation_id))
 	if live:
 		source.loaded.connect(_refresh_place)
 		source.loaded.connect(_start_feed)
@@ -109,6 +122,90 @@ static func test_headlines_enabled(opts: Dictionary, debug := OS.is_debug_build(
 	if not debug or not opts.has("test-headlines"):
 		return false
 	return str(opts["test-headlines"]).strip_edges().to_lower() not in ["false", "0", "off", "no"]
+
+
+func _capital() -> String:
+	return str(source.nation(nation_id).get("capital", PlaceData.profile(nation_id).capital))
+
+
+func _start_presence() -> void:
+	feed.follow_city(_capital(), WorldFeed.city_gate(true, false, source.version_protocol, source.version_features, false))
+
+
+## Test-only, debug builds: --test-presence shows the panel with the capital's AI residents from the checked-in sample
+## (real Notable names) as the roster, since no presence capture exists.
+static func test_presence_enabled(opts: Dictionary, debug := OS.is_debug_build()) -> bool:
+	return debug and opts.has("test-presence") and str(opts["test-presence"]).strip_edges().to_lower() not in ["false", "0", "off", "no"]
+
+
+static func test_presence_roster(nation: String) -> Dictionary:
+	var members: Array = []
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(Residents.SAMPLE)) if FileAccess.file_exists(Residents.SAMPLE) else null
+	var city: Dictionary = parsed.get("cities", {}).get(nation, {}) if typeof(parsed) == TYPE_DICTIONARY else {}
+	for r in city.get("residents", []):
+		members.append({"name": str(r.get("name", "")), "nationId": str(r.get("nationId", nation))})
+	return {"cityId": str(city.get("cityId", "")), "presenceKey": nation + ":" + str(city.get("cityId", "")), "count": members.size(), "members": members, "truncated": false}
+
+
+## Lines for the panel: a count line, then up to PRESENCE_ROWS names, then "+N more" (also when the server truncated the roster).
+static func presence_lines(data: Dictionary) -> Array:
+	var count := int(data.get("count", 0))
+	var names: Array = []
+	for m in data.get("members", []):
+		if typeof(m) == TYPE_DICTIONARY and str(m.get("name", "")).strip_edges() != "":
+			names.append(str(m.name))
+	var lines: Array = ["In the city now · %d" % count]
+	lines.append_array(names.slice(0, PRESENCE_ROWS))
+	var hidden := maxi(count, names.size()) - mini(names.size(), PRESENCE_ROWS)
+	if hidden > 0 or bool(data.get("truncated", false)):
+		lines.append("+%d more" % hidden if hidden > 0 else "and more")
+	return lines
+
+
+func _build_presence(layer: Node, font_size: int) -> void:
+	presence_box = ticker_box.duplicate() as PanelContainer
+	presence_box.name = "Presence"
+	for child in presence_box.get_children():
+		presence_box.remove_child(child)
+		child.free()
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	presence_box.add_child(column)
+	presence_title = _ticker_label("PresenceTitle", HINT_FG, font_size)
+	presence_names = _ticker_label("PresenceNames", HINT_FG, font_size)
+	column.add_child(presence_title)
+	column.add_child(presence_names)
+	presence_box.accessibility_name = "City presence"
+	presence_box.visible = false
+	layer.add_child(presence_box)
+
+
+func _on_presence(data: Dictionary) -> void:
+	if presence_box == null:
+		return
+	presence_box.visible = not data.is_empty() and int(data.get("count", 0)) >= 0 and typeof(data.get("members")) == TYPE_ARRAY
+	if not presence_box.visible:
+		return
+	var lines := presence_lines(data)
+	var width := ticker_text_width()
+	presence_title.text = _wrap_label(presence_title, lines[0], width)
+	var rest: Array = lines.slice(1)
+	presence_names.text = "\n".join(rest.map(func(l): return _wrap_label(presence_names, l, width)))
+	presence_names.visible = not rest.is_empty()
+	presence_box.accessibility_name = "City presence: " + ", ".join(lines)
+	presence_box.reset_size()
+	_place_presence()
+
+
+## Top left, under the place panel, and under the ticker while a headline shows.
+func _place_presence() -> void:
+	if presence_box == null or not presence_box.visible:
+		return
+	var place_h := maxf(place_panel.size.y, place_panel.get_combined_minimum_size().y)
+	var y := place_panel.position.y + place_h + 8.0
+	if ticker_box.visible:
+		y += maxf(ticker_box.size.y, ticker_box.get_combined_minimum_size().y) + 8.0
+	presence_box.position = Vector2(12, y)
 
 
 func _start_feed() -> void:
@@ -327,6 +424,7 @@ func _build_hud() -> void:
 	_build_tags(layer, font_size)
 	_build_talk(layer, font_size)
 	_build_ticker(font_size)
+	_build_presence(ticker_box.get_parent(), font_size)
 	_update_prompt()
 
 
@@ -542,6 +640,7 @@ func _process(delta: float) -> void:
 	if feed:
 		feed.step(delta)
 	_update_ticker(delta)
+	_place_presence()
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):

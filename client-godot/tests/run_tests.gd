@@ -36,7 +36,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 679
+const EXPECTED_CHECKS := 728
 
 
 var passed := 0
@@ -99,6 +99,10 @@ func _run() -> void:
 	await test_feed_late_reply_after_stop()
 	test_ticker()
 	await test_ticker_scene()
+	test_presence_gate()
+	test_presence_stream()
+	test_presence_refused()
+	test_presence_scene()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -1122,6 +1126,156 @@ func test_feed_late_reply_after_stop() -> void:
 	check(feed.http_ok == 0 and feed.snapshot.is_empty() and snaps.is_empty() and got.is_empty(), "a late HTTPS reply after stop() is ignored: no snapshot, no headlines")
 	feed.read_snapshot()
 	check(feed.http_reads == 1 and snapshot_calls() == 1, "read_snapshot() after stop() starts no request")
+
+
+# --- #1729 city presence (ARC rulings 7790574720, 7788690170) ---
+
+## Opens a stub socket, sends hello and the world snapshot, so the feed is live.
+func _presence_feed(follow := true) -> RefCounted:
+	var feed: RefCounted = _feed()
+	feed.start(root, "")
+	if follow:
+		feed.follow_city("Forgehaven", WF.city_gate(true, false, "1", {"realtimeCity": true}, true))
+	var s: RefCounted = sockets[0]
+	s.ready_state = WebSocketPeer.STATE_OPEN
+	feed.step(0.016)
+	s.push(_env("world.snapshot", 1, JSON.parse_string(FileAccess.get_file_as_string(RAW_SNAPSHOT))))
+	feed.step(0.016)
+	return feed
+
+
+func _roster(names: Array, count := -1, truncated := false) -> Dictionary:
+	return {"cityId": "forgehaven", "presenceKey": "kindle:forgehaven", "count": names.size() if count < 0 else count, "members": names.map(func(n): return {"name": n, "nationId": "kindle"}), "truncated": truncated}
+
+
+func _sent(feed_socket: RefCounted) -> Array:
+	return feed_socket.sent.map(func(t): return JSON.parse_string(t))
+
+
+func test_presence_gate() -> void:
+	var on := {"realtimeCity": true}
+	check(WF.city_gate(true, false, "1", on, true) == "", "presence gate: live, Harimu-Protocol: 1, signed in and realtimeCity: true opens it")
+	check(WF.city_gate(false, false, "1", on, true) != "" and WF.city_gate(true, true, "1", on, true) != "", "presence gate: world/live=false or offline keeps it off")
+	check(WF.city_gate(true, false, "", on, true) != "" and WF.city_gate(true, false, "2", on, true) != "", "presence gate: no or wrong Harimu-Protocol header keeps it off")
+	check(WF.city_gate(true, false, "1", on, false) != "", "presence gate: signed out keeps it off (the Godot client today)")
+	for bad in [null, [], {}, {"realtimeCity": false}, {"realtimeCity": "true"}, {"realtimeCity": 1}, {"realtimePresence": true}, {"realtimeWorld": true}, ["realtimeCity"]]:
+		check(WF.city_gate(true, false, "1", bad, true) != "", "presence gate: features %s keeps it off" % JSON.stringify(bad))
+	check(WF.city_gate(true, false, "1", {"realtimeCity": true, "realtimeWorld": false}, true) == "", "presence gate: realtimeCity does not need realtimeWorld")
+	check(WF.CITY_FEATURE == "realtimeCity", "presence gate uses realtimeCity, not realtimePresence")
+	var profiles: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/capital_profiles.json"))
+	var topics: Array = profiles.keys().map(func(id): return WF.city_topic_for(profiles[id].capital))
+	check(topics == ["city:forgehaven", "city:meetwater", "city:steamgate", "city:stonehearth", "city:highspire", "city:mirrorhall", "city:rimehall", "city:watchfast", "city:ringhall", "city:arcport"] or (topics.size() == 10 and topics.all(func(t): return t.begins_with("city:") and t == t.to_lower() and not t.contains(":kindle"))), "city topic is city:<bare lowercase slug> for every capital: %s" % ", ".join(topics))
+	check(WF.city_topic_for("Shen Springs") == "city:shen-springs" and WF.city_topic_for("Tsenga SEZ") == "city:tsenga-sez", "slug: spaces become one dash, lower case")
+
+
+func test_presence_stream() -> void:
+	var feed := _presence_feed()
+	var s: RefCounted = sockets[0]
+	var got: Array = []
+	feed.presence_received.connect(func(d): got.append(d))
+	check(_sent(s).has({"v": 1.0, "type": "subscribe", "topics": ["city:forgehaven"]}), "gate open: the same socket sends {v:1, type:subscribe, topics:[city:forgehaven]}")
+	check(sockets.size() == 1, "presence reuses the world feed socket: one socket")
+	var roster := NW.test_presence_roster("kindle")
+	s.push(_env("city.presence", 1, roster, "city:forgehaven"))
+	feed.step(0.016)
+	check(got.size() == 1 and got[0].members == roster.members and feed.city_seq == 1 and roster.members.size() == 3, "city.presence seq 1 on subscribe delivers the roster (the capital's 3 AI residents from the sample)")
+	s.push(_env("city.presence", 2, _roster(["Kaya Tarrek"]), "city:forgehaven"))
+	feed.step(0.016)
+	check(got.size() == 2 and got[1].count == 1.0 and feed.city_seq == 2, "city.presence seq 2 updates the roster")
+	s.push(_env("city.presence", 2, _roster(["Mara Vale"]), "city:forgehaven"))
+	s.push(_env("city.presence", 1, _roster(["Mara Vale"]), "city:forgehaven"))
+	feed.step(0.016)
+	check(got.size() == 2 and feed.duplicates == 2, "a repeated or older seq is dropped")
+	s.push(_env("city.presence", 5, _roster(["Odo Brasswell"]), "city:forgehaven"))
+	feed.step(0.016)
+	check(got.size() == 3 and feed.city_seq == 5, "a gap keeps the newest roster (full state)")
+	s.push(_env("city.presence", 6, _roster(["Odo Brasswell"]), "city:stonehearth"))
+	s.push(_env("city.presence", 6, {"cityId": "forgehaven"}, "city:forgehaven"))
+	feed.step(0.016)
+	check(got.size() == 3, "another city's topic or a bad shape is skipped")
+	var big: Array = []
+	for i in 60:
+		big.append("Citizen %d" % i)
+	s.push(_env("city.presence", 7, _roster(big, 60, true), "city:forgehaven"))
+	feed.step(0.016)
+	check(got.size() == 4 and got[3].members.size() == WF.PRESENCE_KEEP and got[3].truncated == true, "a roster is bounded to 50 members and keeps truncated")
+	s.ready_state = WebSocketPeer.STATE_CLOSED
+	feed.step(0.016)
+	check(got.size() == 5 and got[4].is_empty() and feed.presence.is_empty(), "socket lost: presence cleared")
+	feed.stop()
+
+
+func test_presence_refused() -> void:
+	for reason in ["unauthorized", "forbidden"]:
+		var feed := _presence_feed()
+		var s: RefCounted = sockets[0]
+		var got: Array = []
+		feed.presence_received.connect(func(d): got.append(d))
+		s.push(_env("city.presence", 1, _roster(["Kaya Tarrek"]), "city:forgehaven"))
+		feed.step(0.016)
+		var err := _env("error", 3, {"error": "Sign in required.", "reason": reason}, "")
+		s.push(err)
+		feed.step(0.016)
+		check(feed.presence_refused == reason and feed.presence.is_empty() and got.size() == 2 and got[1].is_empty(), "%s: presence refused quietly and cleared" % reason)
+		var sent_before: int = s.sent.size()
+		for i in 5:
+			s.push(err)
+		feed.step(1.0)
+		check(s.sent.size() == sent_before and sockets.size() == 1 and feed.state == "live", "%s: no resubscribe, no new socket, the world feed stays live" % reason)
+		s.ready_state = WebSocketPeer.STATE_CLOSED
+		feed.step(0.016)
+		feed.step(40.0)
+		var s2: RefCounted = sockets[-1]
+		s2.ready_state = WebSocketPeer.STATE_OPEN
+		feed.step(0.016)
+		check(sockets.size() == 2 and not _sent(s2).any(func(m): return m.get("topics", []) == ["city:forgehaven"]), "%s: after a reconnect the city is not subscribed again" % reason)
+		feed.stop()
+	var off := _presence_feed(false)
+	off.follow_city("Forgehaven", WF.city_gate(true, false, "1", {"realtimeCity": true}, false))
+	check(off.city_topic == "" and not _sent(sockets[0]).any(func(m): return str(m.get("topics", [])).contains("city:")), "signed out: no city subscribe is sent")
+	off.stop()
+	var late := _presence_feed()
+	late.follow_city("Stonehearth", "")
+	check(_sent(sockets[0]).has({"v": 1.0, "type": "subscribe", "topics": ["city:stonehearth"]}), "follow_city while the socket is open subscribes at once")
+	late.stop()
+	check(late.presence.is_empty(), "stop clears presence")
+
+
+func test_presence_scene() -> void:
+	var scene := _scene("kindle")
+	check(scene.feed.city_topic == "" and scene.feed.presence_reason.contains("signed out") == false and not scene.presence_box.visible, "default scene: presence off, panel hidden (%s)" % scene.feed.presence_reason)
+	var roster := NW.test_presence_roster("kindle")
+	scene._on_presence(roster)
+	check(scene.presence_box.visible and scene.presence_title.text == "In the city now · 3" and scene.presence_names.text.split("\n").size() == 3, "panel shows the count and the roster names")
+	check(scene.presence_box.accessibility_name.contains("Kaya Tarrek"), "panel names the members for screen readers")
+	for scale in [100, 125, 150]:
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", scale)
+	scene._on_presence({})
+	check(not scene.presence_box.visible, "cleared presence hides the panel")
+	var lines: Array = NW.presence_lines(_roster(["A1", "B2", "C3", "D4", "E5", "F6", "G7", "H8"], 9, true))
+	check(lines.size() == 8 and lines[0] == "In the city now · 9" and lines[-1] == "+3 more", "roster display capped at 6 names, then +N more")
+	check(NW.presence_lines(_roster(["A1"], 1, true))[-1] == "and more", "truncated with no hidden names shows 'and more'")
+	check(NW.test_presence_enabled({"test-presence": "true"}, true) and not NW.test_presence_enabled({"test-presence": "true"}, false) and not NW.test_presence_enabled({}, true), "--test-presence works only in debug builds")
+	_drop(scene)
+	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for scale in [100, 125, 150]:
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", scale)
+		var sc := _scene("kindle")
+		for item in fixture_headlines():
+			sc._on_headline(item)
+		sc._on_presence(_roster(["A1", "B2", "C3", "D4", "E5", "F6", "G7", "H8"], 9, true))
+		sc._process(0.016)
+		sc.talk_card.visible = true
+		sc.talk_name.text = "Kaya Tarrek"
+		sc.talk_line.text = "AI citizen · Working"
+		sc._process(0.016)
+		var pr := _rect(sc.presence_box)
+		var clear: bool = sc.presence_box.visible and sc.ticker_box.visible and not pr.intersects(_rect(sc.ticker_box)) and not pr.intersects(_rect(sc.hint_label.get_parent())) and not pr.intersects(_rect(sc.talk_card)) and not pr.intersects(_rect(sc.place_panel))
+		check(clear, "text scale %d: presence panel clear of the ticker, hint, talk card and place panel" % scale)
+		check(sc.presence_title.get_theme_color("font_color") == NW.HINT_FG and sc.presence_names.autowrap_mode == TextServer.AUTOWRAP_OFF, "text scale %d: #f6ead3 text, no auto-wrap" % scale)
+		_drop(sc)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
+	check(contrast_ratio(NW.HINT_FG, NW.HINT_BG) >= 4.5, "presence text #f6ead3 on #0b1c24 is %.2f:1" % contrast_ratio(NW.HINT_FG, NW.HINT_BG))
 
 func test_ticker() -> void:
 	var items := fixture_headlines()
