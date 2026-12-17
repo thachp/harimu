@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/cities/summary body from readCitySummary. Flag off is a 404 error envelope, not this object.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["cityId", "nationId", "presenceKey", "name", "capital", "role", "kind", "tier", "tierName", "districtSlots", "districts"],
+  "properties": {
+    "cityId": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$" },
+    "nationId": { "type": "string" },
+    "presenceKey": { "type": "string" },
+    "name": { "type": "string" },
+    "capital": { "type": "boolean" },
+    "role": { "type": "string" },
+    "kind": { "enum": ["catalog", "outpost", "founded"] },
+    "tier": { "type": "integer", "minimum": 1 },
+    "tierName": { "enum": ["Village", "Town", "City", "Metropolis"] },
+    "districtSlots": { "type": "integer", "minimum": 0 },
+    "districts": { "type": "array", "items": { "type": "string" } }
+  }
+}
