@@ -75,7 +75,10 @@ test('the five HTTP schemas are draft 2020-12 and closed', () => {
   assert.equal(schemas['city-summary'].properties.capital.type, 'boolean');
   assert.equal(schemas['city-summary'].properties.kind.enum.join(','), 'catalog,outpost,founded');
   assert.equal(schemas.version.properties.sha.type, 'string');
+  assert.deepEqual(schemas.version.properties.builtAt.type, ['string', 'null']);
   assert.equal(schemas.version.properties.features.properties.realtimeCity.type, 'boolean');
+  assert.equal(schemas.version.properties.features.properties.bearerOriginBypass.type, 'boolean');
+  assert.equal(schemas.world.properties.nations.items.properties.stability.type, 'number');
   assert.equal(schemas['error-envelope'].properties.code.type, 'string');
 });
 
@@ -89,14 +92,18 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live public read
   ]);
   const version = versionRoute();
   ok(schemas.version, await (await version.GET()).json());
-  const enriched = await header.withProtocolHeader(new Request('https://fixture.invalid/api/version'), version.GET(), { HARIMU_PROTOCOL_HEADER_ENABLED: 'true', HARIMU_REALTIME_CITY_ENABLED: 'true' });
+  const featureKeys = [...Object.keys(header.PROTOCOL_FEATURES), 'world-read-pure', ...Object.keys(header.PROTOCOL_CAPABILITIES)];
+  assert.deepEqual(Object.keys(schemas.version.properties.features.properties).sort(), featureKeys.sort(), 'every live features key is in the schema');
+  const enriched = await header.withProtocolHeader(new Request('https://fixture.invalid/api/version'), version.GET(), { HARIMU_PROTOCOL_HEADER_ENABLED: 'true', HARIMU_REALTIME_CITY_ENABLED: 'true', HARIMU_BEARER_ORIGIN_BYPASS_ENABLED: 'true' });
   const featuresOn = await enriched.json();
   ok(schemas.version, featuresOn);
   assert.equal(featuresOn.features.realtimeCity, true);
+  assert.equal(featuresOn.features.bearerOriginBypass, true);
   assert.deepEqual(featuresOn.protocol, { min: 1, max: 1 });
   const featuresOff = await (await header.withProtocolHeader(new Request('https://fixture.invalid/api/version'), version.GET(), { HARIMU_PROTOCOL_HEADER_ENABLED: 'true' })).json();
   ok(schemas.version, featuresOff);
   assert.equal('realtimeCity' in featuresOff.features, false);
+  assert.equal('bearerOriginBypass' in featuresOff.features, false);
   const refused = header.protocolRefusal(new Request('https://fixture.invalid/api/version', { headers: { 'Harimu-Protocol': '7' } }));
   ok(schemas['error-envelope'], await refused.json());
 

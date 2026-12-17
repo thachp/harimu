@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "GET /api/version. protocol and features are added only while HARIMU_PROTOCOL_HEADER_ENABLED is on. Capability keys such as realtimeCity are present only while their own flag is on.",
+  "description": "GET /api/version. protocol and features are added only while HARIMU_PROTOCOL_HEADER_ENABLED is on. Capability keys such as realtimeCity and bearerOriginBypass are present only while their own flag is on.",
   "type": "object",
   "additionalProperties": false,
   "required": ["sha", "builtAt"],
@@ -18,7 +18,7 @@
         "worldAges": { "type": "boolean" }, "faithFestivalHud": { "type": "boolean" }, "worldAtlasReads": { "type": "boolean" },
         "realtimePresence": { "type": "boolean" }, "world-read-pure": { "type": "boolean" },
         "realtimeWorld": { "type": "boolean" }, "citySummary": { "type": "boolean" }, "worldNumericFields": { "type": "boolean" },
-        "httpErrorEnvelope": { "type": "boolean" }, "realtimeCity": { "type": "boolean" }
+        "httpErrorEnvelope": { "type": "boolean" }, "realtimeCity": { "type": "boolean" }, "bearerOriginBypass": { "type": "boolean" }
       }
     }
   }
