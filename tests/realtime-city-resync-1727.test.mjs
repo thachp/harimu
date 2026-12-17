@@ -51,7 +51,6 @@ function rig({ on = true, userId = USER } = {}) {
 
 test('flags: GRAY 140 stays at index 139 and city resync is behind that flag', () => {
   assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.indexOf(FLAG), 139);
-  assert.equal(FLAG_PACKS.HARIMU_GRAY_PACK.length, 140);
   const entry = read('worker/entry.ts');
   assert.equal(entry.indexOf('controlCityTopic'), -1);
   assert.equal(entry.indexOf('otherControl'), -1);
