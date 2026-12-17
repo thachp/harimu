@@ -36,7 +36,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 728
+const EXPECTED_CHECKS := 737
 
 
 var passed := 0
@@ -99,6 +99,7 @@ func _run() -> void:
 	await test_feed_late_reply_after_stop()
 	test_ticker()
 	await test_ticker_scene()
+	test_presence_tags()
 	test_presence_gate()
 	test_presence_stream()
 	test_presence_refused()
@@ -1276,6 +1277,32 @@ func test_presence_scene() -> void:
 		_drop(sc)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
 	check(contrast_ratio(NW.HINT_FG, NW.HINT_BG) >= 4.5, "presence text #f6ead3 on #0b1c24 is %.2f:1" % contrast_ratio(NW.HINT_FG, NW.HINT_BG))
+
+
+## QA3 nit on #1776: with a headline showing, the presence panel must not cover resident name tags.
+func test_presence_tags() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for n in ["kindle", "aurelle", "korund"]:
+		for sc in [100, 125, 150]:
+			ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+			var scene := _scene(n, RS.sample_for(n))
+			for item in fixture_headlines():
+				scene._on_headline(item)
+			scene._on_presence(NW.test_presence_roster(n))
+			scene.talk_card.visible = true
+			scene._process(0.016)
+			scene._update_tags()
+			var pr := _rect(scene.presence_box)
+			var shown := 0
+			var clear := true
+			for t in scene.tag_nodes:
+				if t.visible:
+					shown += 1
+					clear = clear and not pr.intersects(t.get_global_rect())
+			clear = clear and scene.ticker_box.visible and not pr.intersects(_rect(scene.ticker_box)) and not pr.intersects(_rect(scene.hint_label.get_parent())) and not pr.intersects(_rect(scene.talk_card)) and not pr.intersects(_rect(scene.place_panel))
+			check(shown > 0 and clear, "%s text scale %d: with a headline, presence panel clear of %d name tags, ticker, hint, talk card and place panel" % [n, sc, shown])
+			_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
 
 func test_ticker() -> void:
 	var items := fixture_headlines()

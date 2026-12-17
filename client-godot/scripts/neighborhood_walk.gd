@@ -197,15 +197,14 @@ func _on_presence(data: Dictionary) -> void:
 	_place_presence()
 
 
-## Top left, under the place panel, and under the ticker while a headline shows.
+## Bottom left, above the walk hint.
 func _place_presence() -> void:
 	if presence_box == null or not presence_box.visible:
 		return
-	var place_h := maxf(place_panel.size.y, place_panel.get_combined_minimum_size().y)
-	var y := place_panel.position.y + place_h + 8.0
-	if ticker_box.visible:
-		y += maxf(ticker_box.size.y, ticker_box.get_combined_minimum_size().y) + 8.0
-	presence_box.position = Vector2(12, y)
+	# Bottom left, above the walk hint, so a headline never pushes it down into the resident name tags (QA3 nit on #1776).
+	var hint: Control = hint_label.get_parent()
+	var h := maxf(presence_box.size.y, presence_box.get_combined_minimum_size().y)
+	presence_box.position = Vector2(12, hint.position.y - 8.0 - h)
 
 
 func _start_feed() -> void:

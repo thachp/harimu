@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 728 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 737 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -251,7 +251,7 @@ Refs #1729, #1727. ARC rulings 7790574720 (#1729) and 7788690170 (#1770).
 
 **Refusals.** An `error` with reason `unauthorized` or `forbidden` stops following the city quietly: the panel hides, nothing is retried, and after a reconnect the city is not subscribed again. The world feed is unaffected. A lost socket clears the roster.
 
-**Panel.** Top left under the place panel, and under the ticker while a headline shows, on the ticker's layer. Same plate `#0b1c24` with the `#f6ead3` outline; text `#f6ead3`, 14.62:1. It shows `In the city now · <count>`, up to 6 names, then `+N more` (or `and more` when `truncated`). Hidden when there is no roster. Labels are hand-wrapped and never auto-wrap. Tests check it stays clear of the ticker, walk hint, talk card and place panel at text scales 100, 125 and 150.
+**Panel.** Bottom left, above the walk hint, on the ticker's layer. Its position does not change when a headline shows, so it stays clear of the resident name tags (QA3 nit on #1776). Same plate `#0b1c24` with the `#f6ead3` outline; text `#f6ead3`, 14.62:1. It shows `In the city now · <count>`, up to 6 names, then `+N more` (or `and more` when `truncated`). Hidden when there is no roster. Labels are hand-wrapped and never auto-wrap. Tests check it stays clear of the ticker, walk hint, talk card, place panel and the resident name tags at text scales 100, 125 and 150 in Kindle, Aurelle and Korund, with a headline showing.
 
 Test-only, debug builds: `--test-presence` shows the panel with the capital's AI residents from `fixtures/residents-ai-sample.json` (real Notable names), because no presence capture exists.
 
@@ -290,13 +290,13 @@ Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 81,116 B | 65,232 B |
-| Linux x86_64 | folder total / zip of folder | 73,600,532 B | 28,374,318 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 80,940 B | 65,082 B |
+| Linux x86_64 | folder total / zip of folder | 73,600,356 B | 28,374,172 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 81,116 B | 65,226 B |
+| Web | `index.pck` (game data) | 80,940 B | 65,076 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,930,496 B | 10,231,942 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,930,320 B | 10,231,795 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
-**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 65,226 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
+**Compared with the web client:** the web walk is not a separate chunk. In a local production build of this branch, and on preview, the walk (`neighborhood-walk-hint`, `WebGLRenderer`) is inside the page chunk `page-*.js`, together with the rest of the game page: 1,343,141 B uncompressed, 373,414 B gzip -9. That chunk is not a like-for-like walk size, so it is only a rough reference. The Godot web export's game data (`index.pck`, 65,076 B gzip) is smaller than that chunk, but the web export also needs the engine `index.wasm` (about 10.1 MB gzip).
