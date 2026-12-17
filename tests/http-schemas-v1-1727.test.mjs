@@ -55,6 +55,28 @@ test('the five HTTP schemas are draft 2020-12 and closed', () => {
   }
   assert.ok(problems(schemas['error-envelope'], {}).some(e => e.includes('error')));
   assert.ok(problems(schemas.version, { sha: 'abc', builtAt: null, extra: 1 }).includes('$.extra unexpected'));
+  const required = {
+    version: ['sha', 'builtAt'],
+    'world-snapshot': ['asOf', 'gameDay', 'nations', 'map', 'wars', 'treaties', 'priceIndex', 'news'],
+    'city-summary': ['cityId', 'nationId', 'presenceKey', 'name', 'capital', 'role', 'kind', 'tier', 'tierName', 'districtSlots', 'districts'],
+    world: ['worldAges', 'faithFestivalHud', 'simulation', 'nations', 'workOrders', 'planningTasks', 'worldEvents'],
+    'error-envelope': ['error'],
+  };
+  for (const [name, keys] of Object.entries(required)) assert.deepEqual(schemas[name].required, keys, name);
+  const news = schemas['world-snapshot'].properties.news.items;
+  assert.deepEqual(news.required, ['kind', 'headline', 'detail', 'location', 'occurredAt']);
+  assert.deepEqual(news.properties.occurredAtUnix.type, ['integer', 'null']);
+  assert.equal(news.properties.occurredAtUnix.minimum, undefined, 'a pre-1970 instant stays unbounded');
+  assert.equal(schemas['world-snapshot'].properties.wars.items.properties.declaredAt.type, 'integer');
+  assert.equal(schemas['world-snapshot'].properties.wars.items.properties.declaredAt.minimum, undefined);
+  assert.equal(schemas['world-snapshot'].properties.asOf.type, 'integer');
+  assert.equal(schemas.world.properties.worldAges.type, 'boolean');
+  assert.equal(schemas.world.properties.worldEvents.items.properties.occurredAtUnix.minimum, undefined);
+  assert.equal(schemas['city-summary'].properties.capital.type, 'boolean');
+  assert.equal(schemas['city-summary'].properties.kind.enum.join(','), 'catalog,outpost,founded');
+  assert.equal(schemas.version.properties.sha.type, 'string');
+  assert.equal(schemas.version.properties.features.properties.realtimeCity.type, 'boolean');
+  assert.equal(schemas['error-envelope'].properties.code.type, 'string');
 });
 
 for (const backend of ['sqlite', 'postgres']) test(`${backend}: live public reads match the v1 HTTP schemas`, async t => {
@@ -81,11 +103,19 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live public read
   await r.db.prepare("INSERT INTO world_events (kind, headline, detail, location, occurred_at, sort_order) VALUES ('wire', 'Tranquility', 'A pre-1970 wire.', 'Moon', ?, 50)").bind('1969-07-20T20:17:40Z').run();
   r.setFixtureEnv('HARIMU_WORLD_SNAPSHOT_ENABLED', 'true');
   ok(schemas['world-snapshot'], await (await snap.GET()).json());
+  const now = Math.floor(r.now / 1000);
+  await r.db.prepare("INSERT INTO wars (id,request_id,pair_key,attacker_nation,defender_nation,casus_belli,declared_by,declared_at,mobilization_ends_at) VALUES ('w-http','r-http','aurelle:kindle','kindle','aurelle','border','fixture',?,?)").bind(now - 3 * 86400, now - 86400).run();
+  await r.db.prepare("INSERT INTO treaties (id,request_id,pair_key,kind,proposer_nation,other_nation,proposed_by,proposed_at,status,decided_at,ratified_at,ends_at) VALUES ('t-http','rt-http','kindle:korund','trade','kindle','korund','fixture',?,'in_force',?,?,?)").bind(now - 5 * 86400, now - 4 * 86400, now - 4 * 86400, now + 30 * 86400).run();
+  await r.db.prepare("INSERT INTO world_cities (id,nation_id,name,tier,center_x,center_y,authority,founded_by,request_id,founded_at) VALUES ('city-kindle-21-13','kindle','Emberford',1,21,13,'kindle-charter','alice','found-http',?)").bind(now).run();
   r.setFixtureEnv('HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', 'true');
   r.setFixtureEnv('HARIMU_CITY_ID_SUMMARY_ENABLED', 'true');
+  r.setFixtureEnv('HARIMU_WAR_ENABLED', 'true');
+  r.setFixtureEnv('HARIMU_DIPLOMACY_ENABLED', 'true');
   const snapOn = await (await snap.GET()).json();
   ok(schemas['world-snapshot'], snapOn);
   assert.equal(snapOn.news.find(item => item.occurredAt === '1969-07-20T20:17:40Z').occurredAtUnix, -14182940);
+  assert.ok(snapOn.wars.some(war => war.status === 'active' && war.attacker === 'kindle' && war.defender === 'aurelle'));
+  assert.ok(snapOn.treaties.some(treaty => treaty.kind === 'trade' && treaty.nations.includes('kindle') && treaty.nations.includes('korund')));
 
   r.setFixtureEnv('HARIMU_WORLD_SNAPSHOT_ENABLED', 'false');
   const missing = await snap.GET();
@@ -97,9 +127,16 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live public read
   assert.equal(err.code, 'world.not_found');
   assert.equal(typeof err.requestId, 'string');
 
-  const city = await summary.GET(new Request('https://fixture.invalid/api/cities/summary?cityId=forgehaven'));
-  assert.equal(city.status, 200);
-  ok(schemas['city-summary'], await city.json());
+  const cityOf = async id => summary.GET(new Request(`https://fixture.invalid/api/cities/summary?cityId=${id}`));
+  const catalog = await (await cityOf('forgehaven')).json();
+  ok(schemas['city-summary'], catalog);
+  assert.equal(catalog.kind, 'catalog');
+  const outpost = await (await cityOf('ashby-crossing')).json();
+  ok(schemas['city-summary'], outpost);
+  assert.equal(outpost.kind, 'outpost');
+  const founded = await (await cityOf('city-kindle-21-13')).json();
+  ok(schemas['city-summary'], founded);
+  assert.equal(founded.kind, 'founded');
   const world = await r.call('world');
   assert.equal(world.status, 200);
   ok(schemas.world, world.data);
