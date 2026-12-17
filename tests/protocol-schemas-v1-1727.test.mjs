@@ -136,8 +136,17 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live builders ma
     assert.equal(sent[looseFrom].type, 'world.snapshot');
     assert.equal(sent[looseFrom].seq, 1);
   }
-  ok(schemas['city.presence'], buildEnvelope('city.presence', {}, { topic: 'city:forgehaven', seq: 1, at: now }));
-  assert.ok(problems(schemas['city.presence'], buildEnvelope('city.presence', { count: 2 }, { topic: 'city:kindle:ringhall', seq: 1, at: now })).length > 0);
+  const city = await r.importModule('lib/realtime-city.ts');
+  const presence = await r.importModule('lib/city-presence.ts');
+  const roster = members => presence.presenceRoster('kindle:forgehaven', members);
+  const frame = (seq, members) => JSON.parse(city.cityPresenceFrame({ topic: 'city:forgehaven', cityId: 'forgehaven', seq }, 'kindle:forgehaven', roster(members), now));
+  const plain = frame(0, [{ id: 'a', name: 'Ash', nationId: 'kindle' }]);
+  ok(schemas['city.presence'], plain);
+  assert.deepEqual([plain.seq, plain.data], [1, { cityId: 'forgehaven', presenceKey: 'kindle:forgehaven', count: 1, members: [{ name: 'Ash', nationId: 'kindle' }], truncated: false }]);
+  const cut = frame(1, Array.from({ length: presence.presenceRosterCap + 1 }, (_, i) => ({ id: `m${i}`, name: `N${String(i).padStart(2, '0')}`, nationId: 'kindle' })));
+  ok(schemas['city.presence'], cut);
+  assert.deepEqual([cut.seq, cut.data.truncated, cut.data.count, cut.data.members.length], [2, true, presence.presenceRosterCap + 1, presence.presenceRosterCap]);
+  assert.ok(problems(schemas['city.presence'], buildEnvelope('city.presence', {}, { topic: 'city:forgehaven', seq: 1, at: now })).some(e => e.includes('required')));
   ok(schemas.error, errorEnvelope({ error: 'Not found.', reason: 'not_found', status: 404 }, { seq: 3, at: now, topic: 'player:me' }));
   ok(schemas.error, errorEnvelope({ error: 'Sign in.' }, { seq: 4, at: now }));
   const liveError = (await (async () => {
