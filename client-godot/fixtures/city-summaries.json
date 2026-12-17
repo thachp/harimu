@@ -1,0 +1,15 @@
+{
+ "source": "preview.harimu.com GET /api/cities/summary?cityId=<slug>, captured 2026-12-16 6:05 PM PT, signed out, Harimu-Protocol: 1",
+ "cities": {
+  "kindle": {"cityId": "forgehaven", "nationId": "kindle", "presenceKey": "kindle:forgehaven", "name": "Forgehaven", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "confluence": {"cityId": "meetwater", "nationId": "confluence", "presenceKey": "confluence:meetwater", "name": "Meetwater", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "meridian": {"cityId": "steamgate", "nationId": "meridian", "presenceKey": "meridian:steamgate", "name": "Steamgate", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "korund": {"cityId": "stonehearth", "nationId": "korund", "presenceKey": "korund:stonehearth", "name": "Stonehearth", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "aurelle": {"cityId": "highspire", "nationId": "aurelle", "presenceKey": "aurelle:highspire", "name": "Highspire", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "ilmar": {"cityId": "mirrorhall", "nationId": "ilmar", "presenceKey": "ilmar:mirrorhall", "name": "Mirrorhall", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "hoarvale": {"cityId": "rimehall", "nationId": "hoarvale", "presenceKey": "hoarvale:rimehall", "name": "Rimehall", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "varkand": {"cityId": "watchfast", "nationId": "varkand", "presenceKey": "varkand:watchfast", "name": "Watchfast", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "veldwood": {"cityId": "ringhall", "nationId": "veldwood", "presenceKey": "veldwood:ringhall", "name": "Ringhall", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]},
+  "fulmara": {"cityId": "arcport", "nationId": "fulmara", "presenceKey": "fulmara:arcport", "name": "Arcport", "capital": true, "role": "capital", "kind": "catalog", "tier": 1, "tierName": "Village", "districtSlots": 2, "districts": ["Residential", "Industrial"]}
+ }
+}

@@ -15,6 +15,7 @@ const RS := preload("res://scripts/residents.gd")
 # Loaded at runtime, not preloaded: a preload of a stub_http.gd that does not compile stops run_tests.gd itself
 # from compiling, and Godot then exits 1 before scripts_load() can report exit 2 (QA3 nit 3 on #1759).
 var StubHttp: GDScript
+var CS: GDScript
 var WF: GDScript
 var HT: GDScript
 const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
@@ -36,7 +37,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 737
+const EXPECTED_CHECKS := 772
 
 
 var passed := 0
@@ -104,6 +105,10 @@ func _run() -> void:
 	test_presence_stream()
 	test_presence_refused()
 	test_presence_scene()
+	await test_summary_gate()
+	test_summary_switch()
+	test_summary_layout()
+	test_summary_presence_switch()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -132,6 +137,7 @@ func scripts_load() -> bool:
 	StubSocket = load("res://tests/stub_socket.gd") if ResourceLoader.exists("res://tests/stub_socket.gd") else null
 	WF = load("res://scripts/world_feed.gd") if ResourceLoader.exists("res://scripts/world_feed.gd") else null
 	HT = load("res://scripts/headline_ticker.gd") if ResourceLoader.exists("res://scripts/headline_ticker.gd") else null
+	CS = load("res://scripts/city_summary.gd") if ResourceLoader.exists("res://scripts/city_summary.gd") else null
 	for key in SCRIPT_PATHS:
 		var path: String = SCRIPT_PATHS[key]
 		var script: Variant = load(path) if ResourceLoader.exists(path) else null
@@ -150,7 +156,7 @@ func scripts_load() -> bool:
 		if not known.has(c):
 			printerr("MISSING CLASS ", c)
 			ok = false
-	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS, "WF": WF, "HT": HT, "SS": StubSocket}
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS, "WF": WF, "HT": HT, "CS": CS, "SS": StubSocket}
 	for key in preloaded:
 		var ps: Variant = preloaded[key]
 		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
@@ -1428,3 +1434,113 @@ func test_ticker_scene() -> void:
 	check(worst >= 3.0, "ticker plate edge (dark plate or light outline) is at least 3:1 on every nation's sky, ground and road (worst %.2f:1)" % worst)
 	check(NW.test_headlines_enabled({"test-headlines": "true"}, true) and not NW.test_headlines_enabled({"test-headlines": "true"}, false) and not NW.test_headlines_enabled({"test-headlines": "false"}, true) and not NW.test_headlines_enabled({}, true), "--test-headlines works only in debug builds, and =false turns it off")
 
+
+func _summary_stub(reply: Dictionary) -> Node:
+	var stub: Node = StubHttp.new()
+	stub.reply = reply
+	realtime_stubs.append(stub)
+	return stub
+
+
+func test_summary_gate() -> void:
+	var cs: RefCounted = CS.from_fixture()
+	var same: bool = cs.fixture.size() == 10
+	for nation in cs.fixture:
+		var d: Dictionary = cs.fixture[nation]
+		same = same and d.nationId == nation and d.capital == true and d.presenceKey == nation + ":" + d.cityId and CS.valid(d)
+	check(same, "summary fixture holds the 10 captured capital summaries, each with presenceKey nation:city")
+	check(not cs.fixture.aurelle.has("population"), "the endpoint returns no population")
+	var on := {"citySummary": true}
+	check(CS.gate(false, false, "1", on) == "summary fixture (world/live=false)", "world/live off: fixture")
+	check(CS.gate(true, true, "1", on) == "summary fixture (offline, shot or bench)", "--offline: fixture")
+	check(CS.gate(true, false, "", on) == "summary fixture (version response has no Harimu-Protocol: 1 header)", "no Harimu-Protocol: 1: fixture")
+	check(CS.gate(true, false, "1", {"realtimeWorld": true, "realtimeCity": true}) != "" and CS.gate(true, false, "1", {"citySummary": "true"}) != "" and CS.gate(true, false, "1", {"citySummary": 1}) != "", "citySummary missing or not a boolean true: fixture")
+	check(CS.gate(true, false, "1", on) == "", "live, protocol 1 and citySummary true: live read")
+	var scene := _scene("aurelle")
+	check(scene.summary.reads == 0 and scene.summary.summary == cs.fixture.aurelle and scene.summary_box.visible, "default scene: fixture summary, no summary request")
+	check(scene.summary_label.text.begins_with("Highspire\nAurelle · capital\nPopulation 924k\nTier 1 · Village"), "card: name, nation, world-snapshot population, tier")
+	_drop(scene)
+	var live: RefCounted = CS.from_fixture()
+	var source: RefCounted = WS.from_fixture()
+	var stub := _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(["Harimu-Protocol: 1"]), "body": JSON.stringify(cs.fixture.kindle)})
+	live.transport = func(_h): return stub
+	live.show(root, source, "kindle", "forgehaven", "")
+	await stub.request_completed
+	check(live.reads == 1 and live.live_ok and stub.url.ends_with("/api/cities/summary?cityId=forgehaven") and stub.headers.has("Harimu-Protocol: 1"), "live read: GET /api/cities/summary?cityId=forgehaven with Harimu-Protocol: 1")
+	var bad := _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 404, "headers": PackedStringArray(), "body": "{\"error\":\"Not found.\"}"})
+	live.transport = func(_h): return bad
+	live.show(root, source, "korund", "stonehearth", "")
+	await bad.request_completed
+	check(not live.live_ok and live.summary == cs.fixture.korund and live.reason == "summary fixture (live read failed)", "404 (flag off): the fixture stays")
+
+
+func test_summary_switch() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	check(scene.residents.size() == 3 and scene.tag_nodes.size() == 3, "Aurelle with the AI sample: 3 residents and tags")
+	scene.switch_next.grab_focus()
+	scene.switch_capital(1)
+	var order: Array = scene.summary.fixture.keys()
+	var want: String = order[order.find("aurelle") + 1]
+	check(scene.nation_id == want and ProjectSettings.get_setting("harimu/walk/nation") == want, "Next capital: the next nation, and harimu/walk/nation follows")
+	check(scene.summary.summary.nationId == want and scene.summary_label.text.begins_with(str(scene.summary.fixture[want].name)), "summary reloads for the chosen capital")
+	check(scene.residents.is_empty() and scene.tag_nodes.is_empty() and scene.resident_nodes.is_empty(), "residents reload for the chosen capital (no sample residents there)")
+	check(scene.switch_next.has_focus(), "focus stays on the Next button after switching")
+	check(near(scene.x, 0.0) and near(scene.z, -2.0) and scene.avatar != null, "the walker returns to spawn")
+	var meshes: int = scene.get_children().filter(func(c): return c is MeshInstance3D).size()
+	scene.switch_capital(-1)
+	var again: int = scene.get_children().filter(func(c): return c is MeshInstance3D).size()
+	check(scene.nation_id == "aurelle" and again == meshes, "Previous returns to Aurelle, and the old world is freed (same mesh count)")
+	scene.opts["test-residents"] = "true"
+	scene.switch_capital(1)
+	scene.switch_capital(-1)
+	check(not NW.test_residents_enabled({"test-residents": "true"}) or (scene.residents.size() == 3 and scene.tag_nodes.size() == 3), "--test-residents: residents and tags reload from the AI sample for the chosen capital")
+	for b in [scene.switch_prev, scene.switch_next]:
+		check(b.focus_mode == Control.FOCUS_ALL and b.accessibility_name != "", "%s is keyboard-focusable and named" % b.name)
+	var ring: StyleBoxFlat = scene.switch_next.get_theme_stylebox("focus")
+	check(ring.border_color == NW.HINT_FG and ring.get_border_width(SIDE_LEFT) == 3, "focus ring: 3px #f6ead3")
+	for i in 10:
+		scene.switch_capital(1)
+	check(scene.nation_id == "aurelle", "10 Next presses cycle through all capitals and back")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", saved)
+
+
+func test_summary_layout() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for n in ["kindle", "aurelle", "korund"]:
+		for sc in [100, 125, 150]:
+			ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+			var scene := _scene(n, RS.sample_for(n))
+			for item in fixture_headlines():
+				scene._on_headline(item)
+			scene._on_presence(NW.test_presence_roster(n))
+			scene.talk_card.visible = true
+			scene._process(0.016)
+			scene._update_tags()
+			scene._place_summary()
+			var sr := _rect(scene.summary_box)
+			var clear: bool = scene.summary_box.visible and sr.end.x <= 1280 and sr.position.x >= 0
+			var shown := 0
+			for t in scene.tag_nodes:
+				if t.visible:
+					shown += 1
+					clear = clear and not sr.intersects(t.get_global_rect())
+			for other in [scene.ticker_box, scene.hint_label.get_parent(), scene.talk_card, scene.place_panel, scene.presence_box]:
+				clear = clear and not sr.intersects(_rect(other))
+			check(shown > 0 and clear, "%s text scale %d: summary card clear of %d name tags, ticker, hint, talk card, place and presence panels" % [n, sc, shown])
+			_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
+
+
+func test_summary_presence_switch() -> void:
+	var feed: RefCounted = _presence_feed()
+	var s: RefCounted = sockets[sockets.size() - 1]
+	var before: int = s.sent.size()
+	feed.follow_city("Stonehearth", "")
+	var sent := _sent(s).slice(before)
+	check(sent.size() == 1 and sent[0].type == "subscribe" and sent[0].topics == ["city:stonehearth"], "capital switch: subscribe city:stonehearth, and no city unsubscribe (server answers Unknown topic)")
+	check(feed.city_topic == "city:stonehearth" and feed.presence.is_empty(), "old presence cleared; following the new city")
+	s.push(JSON.stringify({"v": 1, "type": "city.presence", "topic": "city:forgehaven", "seq": 9, "at": 1, "data": {"count": 2, "members": []}}))
+	feed.step(0.016)
+	check(feed.presence.is_empty(), "a late city.presence for the old city is ignored")

@@ -73,6 +73,13 @@ const PRESENCE_ROWS := 6
 var presence_box: PanelContainer
 var presence_title: Label
 var presence_names: Label
+var CS: GDScript = load("res://scripts/city_summary.gd")
+var summary: RefCounted
+var summary_box: PanelContainer
+var summary_label: Label
+var switch_prev: Button
+var switch_next: Button
+var summary_live := false
 
 
 func _ready() -> void:
@@ -86,10 +93,16 @@ func _ready() -> void:
 	if not TEXT_SCALES.has(text_scale):
 		text_scale = 100
 	source = WorldSource.from_fixture()
+	summary = CS.from_fixture()
+	summary.changed.connect(_on_summary)
 	_build_world()
 	_build_hud()
 	# One live read on load, no polling. --offline, and the shot and bench modes, stay on the fixture.
 	var live: bool = bool(WorldSource.setting("live", false)) and not opts.has("offline") and not opts.has("shot") and not opts.has("bench")
+	summary_live = live
+	if live:
+		source.loaded.connect(_show_summary)
+	_show_summary()
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
@@ -122,6 +135,130 @@ static func test_headlines_enabled(opts: Dictionary, debug := OS.is_debug_build(
 	if not debug or not opts.has("test-headlines"):
 		return false
 	return str(opts["test-headlines"]).strip_edges().to_lower() not in ["false", "0", "off", "no"]
+
+
+func _summary_city() -> String:
+	var city: String = summary.fixture.get(nation_id, {}).get("cityId", "")
+	return city if city != "" else WorldFeed.city_topic_for(_capital()).trim_prefix(WorldFeed.CITY_PREFIX)
+
+
+func _show_summary() -> void:
+	var gate: String = CS.gate(summary_live, not summary_live, source.version_protocol, source.version_features)
+	summary.show(self, source, nation_id, _summary_city(), gate)
+
+
+func _on_summary(data: Dictionary) -> void:
+	if summary_box == null:
+		return
+	var nation: Dictionary = source.nation(nation_id)
+	var lines: Array = CS.lines(data, str(nation.get("name", nation_id)))
+	if not lines.is_empty() and nation.has("population"):
+		lines.insert(2, "Population %s" % str(nation.population))
+	var width := ticker_text_width()
+	summary_label.text = "\n".join(lines.map(func(l): return _wrap_label(summary_label, l, width)))
+	summary_box.accessibility_name = "City summary: " + ", ".join(lines)
+	summary_box.visible = not lines.is_empty()
+	summary_box.reset_size()
+	_place_summary()
+
+
+func _place_summary() -> void:
+	if summary_box == null or not summary_box.visible:
+		return
+	var hint: Control = hint_label.get_parent()
+	var size := Vector2(maxf(summary_box.size.x, summary_box.get_combined_minimum_size().x), maxf(summary_box.size.y, summary_box.get_combined_minimum_size().y))
+	var view := get_viewport().get_visible_rect().size
+	summary_box.position = Vector2(view.x - 12.0 - size.x, hint.position.y - 8.0 - size.y)
+
+
+func _build_summary(layer: Node, font_size: int) -> void:
+	summary_box = ticker_box.duplicate() as PanelContainer
+	summary_box.name = "CitySummary"
+	for child in summary_box.get_children():
+		summary_box.remove_child(child)
+		child.free()
+	var column := VBoxContainer.new()
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	summary_box.add_child(column)
+	summary_label = _ticker_label("SummaryText", HINT_FG, font_size)
+	column.add_child(summary_label)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	column.add_child(row)
+	switch_prev = _switch_button("PrevCapital", "‹ Previous", "Previous capital", font_size)
+	switch_next = _switch_button("NextCapital", "Next ›", "Next capital", font_size)
+	row.add_child(switch_prev)
+	row.add_child(switch_next)
+	switch_prev.pressed.connect(switch_capital.bind(-1))
+	switch_next.pressed.connect(switch_capital.bind(1))
+	summary_box.accessibility_name = "City summary"
+	summary_box.visible = false
+	layer.add_child(summary_box)
+
+
+func _switch_button(id: String, text: String, accessible: String, font_size: int) -> Button:
+	var b := Button.new()
+	b.name = id
+	b.text = text
+	b.accessibility_name = accessible
+	b.focus_mode = Control.FOCUS_ALL
+	b.add_theme_font_size_override("font_size", font_size)
+	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		b.add_theme_color_override(state, HINT_FG)
+	var normal := StyleBoxFlat.new()
+	normal.bg_color = HINT_BG
+	normal.border_color = TICKER_META
+	normal.set_border_width_all(1)
+	normal.content_margin_left = 8
+	normal.content_margin_right = 8
+	normal.content_margin_top = 2
+	normal.content_margin_bottom = 2
+	var focus := normal.duplicate() as StyleBoxFlat
+	focus.border_color = HINT_FG
+	focus.set_border_width_all(3)
+	b.add_theme_stylebox_override("normal", normal)
+	b.add_theme_stylebox_override("hover", normal)
+	b.add_theme_stylebox_override("pressed", focus)
+	b.add_theme_stylebox_override("focus", focus)
+	return b
+
+
+func switch_capital(step: int) -> void:
+	var order: Array = summary.fixture.keys()
+	if order.is_empty():
+		return
+	var i := order.find(nation_id)
+	nation_id = order[posmod(i + step, order.size())] if i >= 0 else order[0]
+	ProjectSettings.set_setting("harimu/walk/nation", nation_id)
+	var keep: Button = switch_prev if step < 0 else switch_next
+	var focused := keep.has_focus() or (switch_next.has_focus() if step < 0 else switch_prev.has_focus())
+	close_talk()
+	for node in get_children():
+		if node is Node3D or node is WorldEnvironment or node is DirectionalLight3D:
+			remove_child(node)
+			node.free()
+	resident_nodes = []
+	resident_rims = []
+	resident_outer_rims = []
+	for pill in tag_nodes:
+		pill.queue_free()
+	tag_nodes = []
+	server_residents = null
+	pose = WalkLogic.SPAWN
+	x = pose.x
+	z = pose.y
+	yaw = 0.0
+	talking = -1
+	_build_world()
+	_build_tags(tag_layer.get_parent(), hud_font_size)
+	_refresh_place()
+	_update_prompt()
+	feed.follow_city(_capital(), feed.presence_reason)
+	if test_presence_enabled(opts):
+		_on_presence(test_presence_roster(nation_id))
+	_show_summary()
+	if focused:
+		keep.grab_focus()
 
 
 func _capital() -> String:
@@ -195,6 +332,7 @@ func _on_presence(data: Dictionary) -> void:
 	presence_box.accessibility_name = "City presence: " + ", ".join(lines)
 	presence_box.reset_size()
 	_place_presence()
+	_place_summary()
 
 
 ## Bottom left, above the walk hint.
@@ -424,6 +562,8 @@ func _build_hud() -> void:
 	_build_talk(layer, font_size)
 	_build_ticker(font_size)
 	_build_presence(ticker_box.get_parent(), font_size)
+	_build_summary(ticker_box.get_parent(), font_size)
+	_on_summary(summary.summary)
 	_update_prompt()
 
 
@@ -640,6 +780,7 @@ func _process(delta: float) -> void:
 		feed.step(delta)
 	_update_ticker(delta)
 	_place_presence()
+	_place_summary()
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):
