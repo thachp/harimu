@@ -22,12 +22,14 @@ export const PROTOCOL_FEATURES: Readonly<Record<string, string>> = {
   worldAtlasReads: 'HARIMU_WORLD_ATLAS_READS_ENABLED',
   realtimePresence: 'HARIMU_REALTIME_PRESENCE',
 };
-/** #1727 capability key -> the existing GRAY flag that gates it: realtimeWorld GRAY 137, citySummary GRAY 135, worldNumericFields GRAY 139, httpErrorEnvelope GRAY 136. */
+/** #1727 capability key -> the existing GRAY flag that gates it: realtimeWorld GRAY 137, citySummary GRAY 135, worldNumericFields GRAY 139, httpErrorEnvelope GRAY 136, realtimeCity GRAY 140. */
 export const PROTOCOL_CAPABILITIES: Readonly<Record<string, string>> = {
   realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED',
   citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED',
   worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED',
   httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED',
+  // #1727 / #1729 (ARC ruling 7790574720): realtimeCity GRAY 140. Not the legacy realtimePresence (/api/presence/ws).
+  realtimeCity: 'HARIMU_REALTIME_CITY_ENABLED',
 };
 export function protocolFeatures(env: unknown): Record<string, boolean> {
   const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
