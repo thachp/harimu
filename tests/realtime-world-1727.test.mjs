@@ -172,7 +172,7 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: subscribe to wor
   assert.equal('topic' in sent.at(-1), false);
   const skipped = sent.length;
   await session.onMessage(JSON.stringify({ v: 1, type: 'unsubscribe', topics: ['world'] }));
-  assert.equal(sent.length, skipped, 'an unknown client type is skipped');
+  assert.equal(sent.length, skipped, 'unsubscribe of world sends no frame');
   assert.equal(prepares, 0, 'a bad or missing topic does not read');
   assert.deepEqual(writes, []);
 

@@ -6,7 +6,11 @@
  *  and §7.2 says the snapshot is the first message on that topic. hello, error and pong omit topic.
  *  [ASSUMPTION] world.headline items are the snapshot's current news (world_events). A subscribe emits the current rows once.
  *  The scheduled world tick pushes rows it newly writes to WorldRealtime subscribers (lib/world-tick-cron.ts). A raw insert does not.
- *  [ASSUMPTION] subprotocol harimu.v1 is echoed when offered and not required. The Durable Object closes idle sockets. */
+ *  [ASSUMPTION] subprotocol harimu.v1 is echoed when offered and not required. The Durable Object closes idle sockets.
+ *  [ASSUMPTION] ARC 7790508737: resync reads `topic` and re-sends world.snapshot only, at ++topic seq (it never assigns 1 over a higher seq)
+ *  and does not join or leave fan-out. unsubscribe reads `topics` (or one `topic`) and, for world, sets subscribed false with no frame and
+ *  keeps the seq. Any other topic is subscribe's bad_topic error, and a later world in that list still applies. Fan-out skips
+ *  subscribed === false; a missing field still counts as subscribed, including sockets that hibernated before this field existed. */
 import { flagOn } from './flag-pack.mjs';
 import { presenceHeartbeatMs, presenceStaleMs } from './city-presence.ts';
 import type { GameDatabase } from './database-contract.ts';
@@ -43,7 +47,7 @@ export type RealtimeSocket = {
 };
 type Clock = number | (() => number);
 type Deps = { env: unknown; db?: GameDatabase; getDatabase?: () => Promise<GameDatabase>; now?: Clock };
-export type RealtimeCounters = { conn: number; topic: number };
+export type RealtimeCounters = { conn: number; topic: number; subscribed?: boolean };
 
 const atOf = (now?: Clock) => typeof now === 'function' ? now() : (now ?? Math.floor(Date.now() / 1000));
 
@@ -69,13 +73,30 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
       if (!value || typeof value !== 'object' || Array.isArray(value)) { fail('Malformed message.', 'malformed'); return; }
       const msg = value as { type?: unknown; topic?: unknown; topics?: unknown };
       if (msg.type === 'ping') { send(buildEnvelope('pong', {}, { seq: connSeq(), at: stamp() })); return; }
-      if (msg.type !== 'subscribe') return; // skip-unknown: unsubscribe and anything else are not an error
+      // #1727 ARC 7790508737. resync's snapshot seq is ++topic, never a reset. unsubscribe only clears fan-out.
+      if (msg.type === 'resync' || msg.type === 'unsubscribe') {
+        const topics = msg.type === 'resync' ? (msg.topic !== undefined ? [msg.topic] : []) : (Array.isArray(msg.topics) ? msg.topics : (msg.topic !== undefined ? [msg.topic] : []));
+        if (topics.length === 0) { fail('A topic is required.'); return; }
+        for (const topic of topics) {
+          if (topic !== WORLD_TOPIC) { fail('Unknown topic.'); continue; }
+          if (msg.type === 'unsubscribe') { counters.subscribed = false; continue; } // no frame; the topic seq stays for a later resync
+          const wasLive = counters.topic >= 1 && counters.subscribed !== false;
+          if (!wasLive) counters.subscribed = false; // resync does not start live headline fan-out
+          const at = stamp();
+          const db = deps.db ?? await deps.getDatabase!();
+          const snapshot = await readWorldSnapshot(db, deps.env, at);
+          send(buildEnvelope('world.snapshot', snapshot, { topic: WORLD_TOPIC, seq: ++counters.topic, at }));
+        }
+        return;
+      }
+      if (msg.type !== 'subscribe') return; // skip-unknown: any other client type is not an error
       const topics = Array.isArray(msg.topics) ? msg.topics : (msg.topic !== undefined ? [msg.topic] : []);
       if (topics.length === 0) { fail('A topic is required.'); return; }
       for (const topic of topics) {
         if (topic !== WORLD_TOPIC) { fail('Unknown topic.'); continue; }
         const at = stamp();
         const db = deps.db ?? await deps.getDatabase!();
+        delete counters.subscribed; // a subscribe counts as live again
         counters.topic = 0; // a subscribe starts the topic at seq 1; the snapshot is that first frame
         const snapshot = await readWorldSnapshot(db, deps.env, at);
         const next = () => ++counters.topic;

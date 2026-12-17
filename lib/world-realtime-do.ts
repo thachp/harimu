@@ -3,7 +3,7 @@
  *  world.snapshot (seq 1) then world.headline per current news item through attachRealtimeWorld. A text 'ping' gets 'pong'
  *  from the runtime (setWebSocketAutoResponse) without waking the object, and its timestamp counts as activity. The alarm
  *  closes a socket with no client message or auto-response for WORLD_IDLE_MS. A POST to HEADLINE_FANOUT_PATH pushes
- *  world.headline to sockets that already subscribed; topic seq continues and the idle timer is not refreshed.
+ *  world.headline to sockets that count as subscribed (topic seq ≥ 1 and subscribed !== false). Topic seq continues and the idle timer is not refreshed.
  *  [ASSUMPTION] idle close code 4000 reason 'idle', like CityPresence's 4000 'stale'. */
 import type { GameDatabase } from './database-contract.ts';
 import { attachRealtimeWorld, HEADLINE_FANOUT_PATH, offeredProtocol, upgradeResponse, worldHeadlineFrames, type RealtimeCounters } from './realtime-world.ts';
@@ -76,12 +76,12 @@ export class WorldRealtimeCore {
     return { conn: 0, topic: 0, lastActive: 0, ...(ws.deserializeAttachment() as Partial<Attachment> | null) };
   }
 
-  /** Subscribers only (topic seq ≥ 1; seq 1 is the snapshot). One socket's send failure does not stop the others. */
+  /** Live subscribers only (topic seq ≥ 1, the snapshot, and not unsubscribed). One socket's send failure does not stop the others. */
   private deliverHeadlines(items: readonly { occurredAt: unknown }[], at: number) {
     if (items.length === 0) return;
     for (const ws of this.ctx.getWebSockets()) {
       const next = this.attachment(ws);
-      if (next.topic < 1) continue;
+      if (next.topic < 1 || next.subscribed === false) continue; // absent subscribed stays live, so older attachments still fan out
       try {
         for (const frame of worldHeadlineFrames(items, next.topic, at)) {
           ws.send(frame);
