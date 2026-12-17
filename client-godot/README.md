@@ -259,7 +259,7 @@ Test-only, debug builds: `--test-presence` shows the panel with the capital's AI
 
 ## City summary card and capital switcher
 
-Refs #1729, #1727. ARC ruling 7792379703. Bottom right, above the walk hint: city name, nation and role, the nation's population from the world snapshot, tier and districts. `GET /api/cities/summary` returns no population. Live read only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.citySummary === true`; otherwise, and on any failed read, the fixture. **Previous** and **Next** buttons switch capitals (Tab, Enter or Space; 3px `#f6ead3` focus ring). A switch rebuilds the world and residents, returns to spawn, sets `harimu/walk/nation`, reloads the summary and, if presence is active, clears the old roster and subscribes to the new `city:<slug>`; late `city.presence` for the old city is ignored. No city `unsubscribe` is sent, because dev (#1774) answers a city unsubscribe with `Unknown topic.`
+Refs #1729, #1727. ARC ruling 7792379703. Bottom right, above the walk hint: city name, nation and role, the nation's population from the world snapshot, shown as "<nation name> population <n>", tier and districts. `GET /api/cities/summary` returns no population. Live read only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.citySummary === true`; otherwise, and on any failed read, the fixture. **Previous** and **Next** buttons switch capitals (Tab, Enter or Space; 3px `#f6ead3` focus ring). A switch rebuilds the world and residents, returns to spawn, sets `harimu/walk/nation`, reloads the summary and, if presence is active, clears the old roster and subscribes to the new `city:<slug>`; late `city.presence` for the old city is ignored. No city `unsubscribe` is sent, because dev (#1774) answers a city unsubscribe with `Unknown topic.`
 
 ## Known gaps
 
@@ -296,12 +296,12 @@ Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 91,736 B | 73,107 B |
-| Linux x86_64 | folder total / zip of folder | 73,611,152 B | 28,382,073 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 91,640 B | 73,059 B |
+| Linux x86_64 | folder total / zip of folder | 73,611,056 B | 28,382,018 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 91,736 B | 73,101 B |
+| Web | `index.pck` (game data) | 91,640 B | 73,053 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,941,116 B | 10,239,701 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,941,020 B | 10,239,646 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 

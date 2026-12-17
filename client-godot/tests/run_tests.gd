@@ -1458,7 +1458,7 @@ func test_summary_gate() -> void:
 	check(CS.gate(true, false, "1", on) == "", "live, protocol 1 and citySummary true: live read")
 	var scene := _scene("aurelle")
 	check(scene.summary.reads == 0 and scene.summary.summary == cs.fixture.aurelle and scene.summary_box.visible, "default scene: fixture summary, no summary request")
-	check(scene.summary_label.text.begins_with("Highspire\nAurelle · capital\nPopulation 924k\nTier 1 · Village"), "card: name, nation, world-snapshot population, tier")
+	check(scene.summary_label.text.begins_with("Highspire\nAurelle · capital\nAurelle population 924k\nTier 1 · Village"), "card: name, nation, world-snapshot population, tier")
 	_drop(scene)
 	var live: RefCounted = CS.from_fixture()
 	var source: RefCounted = WS.from_fixture()

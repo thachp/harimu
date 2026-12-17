@@ -153,7 +153,7 @@ func _on_summary(data: Dictionary) -> void:
 	var nation: Dictionary = source.nation(nation_id)
 	var lines: Array = CS.lines(data, str(nation.get("name", nation_id)))
 	if not lines.is_empty() and nation.has("population"):
-		lines.insert(2, "Population %s" % str(nation.population))
+		lines.insert(2, "%s population %s" % [str(nation.get("name", nation_id)), str(nation.population)])
 	var width := ticker_text_width()
 	summary_label.text = "\n".join(lines.map(func(l): return _wrap_label(summary_label, l, width)))
 	summary_box.accessibility_name = "City summary: " + ", ".join(lines)
