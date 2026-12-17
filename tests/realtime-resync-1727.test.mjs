@@ -176,3 +176,36 @@ test('resync continues seq and a bad topic is an error with no topic; unsubscrib
   assert.equal(ws.sent.length, alone);
   assert.deepEqual(spy.writes, []);
 });
+
+test('resync with topics and no topic is rejected', async () => {
+  const { wake, connect } = rig();
+  const ws = await connect();
+  const before = { reads: spy.reads, opens: spy.opens, topic: ws.att.topic, sent: ws.sent.length };
+  await wake().webSocketMessage(ws, JSON.stringify({ v: 1, type: 'resync', topics: ['world'] }));
+  const text = ws.sent.at(-1), frame = JSON.parse(text);
+  assert.equal(ws.sent.length, before.sent + 1);
+  assert.deepEqual([frame.type, frame.data.error, frame.data.reason, 'topic' in frame], ['error', 'A topic is required.', 'bad_topic', false]);
+  assert.ok(text.indexOf('"reason":"bad_topic"') > 0);
+  assert.equal(text.indexOf('"topic"'), -1);
+  assert.equal(ws.att.topic, before.topic, 'a topics-only resync does not move the topic seq');
+  assert.deepEqual({ reads: spy.reads, opens: spy.opens }, { reads: before.reads, opens: before.opens }, 'a topics-only resync does not read');
+});
+
+test('world unsubscribe, subscribe, and resync each keep attachment.cities', async () => {
+  const { wake, connect } = rig();
+  const ws = await connect();
+  const cities = { 'kindle:forgehaven': { topic: 'city:forgehaven', cityId: 'forgehaven', seq: 4 } };
+  ws.att = { ...ws.att, cities };
+  await wake().webSocketMessage(ws, JSON.stringify({ v: 1, type: 'unsubscribe', topics: ['world'] }));
+  assert.equal(ws.att.subscribed, false);
+  assert.deepEqual(ws.att.cities, cities, 'unsubscribe keeps cities');
+  const from = ws.sent.length;
+  await wake().webSocketMessage(ws, JSON.stringify({ v: 1, type: 'subscribe', topics: ['world'] }));
+  assert.deepEqual([ws.frames[from].type, ws.frames[from].seq, ws.frames[from].topic], ['world.snapshot', 1, 'world']);
+  assert.equal('subscribed' in ws.att, false);
+  assert.deepEqual(ws.att.cities, cities, 'subscribe keeps cities');
+  const seq = ws.att.topic;
+  await wake().webSocketMessage(ws, JSON.stringify({ v: 1, type: 'resync', topic: 'world' }));
+  assert.deepEqual([ws.frames.at(-1).type, ws.frames.at(-1).seq, ws.frames.at(-1).topic], ['world.snapshot', seq + 1, 'world']);
+  assert.deepEqual(ws.att.cities, cities, 'resync keeps cities');
+});
