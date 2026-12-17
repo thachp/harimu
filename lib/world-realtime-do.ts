@@ -4,11 +4,12 @@
  *  from the runtime (setWebSocketAutoResponse) without waking the object, and its timestamp counts as activity. The alarm
  *  closes a socket with no client message or auto-response for WORLD_IDLE_MS. A POST to HEADLINE_FANOUT_PATH pushes
  *  world.headline to sockets that count as subscribed (topic seq ≥ 1 and subscribed !== false). Topic seq continues and the idle timer is not refreshed.
- *  A city:<slug> subscribe (GRAY 140) and a CityPresence roster push send city.presence with a per-socket city seq kept in cities.
+ *  A city:<slug> subscribe, resync, or unsubscribe (GRAY 140) keeps a per-socket city seq in cities. Resync does not change
+ *  subscribed. Unsubscribe sets it false so a roster push skips that city. A missing subscribed stays live.
  *  [ASSUMPTION] idle close code 4000 reason 'idle', like CityPresence's 4000 'stale'. */
 import type { GameDatabase } from './database-contract.ts';
 import { attachRealtimeWorld, HEADLINE_FANOUT_PATH, offeredProtocol, upgradeResponse, worldHeadlineFrames, type RealtimeCounters } from './realtime-world.ts';
-import { CITY_PUSH_PATH, cityPresenceFrame, realtimeCityEnabled, subscribeCityTopic, type CitySubscriptions, type ReadCityLocation } from './realtime-city.ts';
+import { CITY_PUSH_PATH, cityPresenceFrame, controlCityTopic, realtimeCityEnabled, subscribeCityTopic, type CitySubscriptions, type ReadCityLocation } from './realtime-city.ts';
 import type { PresenceMessage } from './city-presence.ts';
 
 export const WORLD_IDLE_MS = 5 * 60 * 1000;
@@ -86,7 +87,9 @@ export class WorldRealtimeCore {
     const { getDatabase, readCityLocation } = this.deps, send = (data: string) => ws.send(data);
     const otherTopic = realtimeCityEnabled(this.env) && readCityLocation ? (topic: unknown, fail: (error: string, reason?: string) => void, at: number) =>
       subscribeCityTopic(topic, { getDatabase, env: this.env, userId: counters.userId ?? null, readCityLocation, subs: counters.cities ??= {}, send, fail, at }) : undefined;
-    return attachRealtimeWorld({ send }, { env: this.env, getDatabase, now: () => Math.floor(this.nowMs() / 1000), otherTopic }, counters);
+    const otherControl = realtimeCityEnabled(this.env) && readCityLocation ? (kind: 'resync' | 'unsubscribe', topic: unknown, fail: (error: string, reason?: string) => void, at: number) =>
+      controlCityTopic(kind, topic, { getDatabase, env: this.env, userId: counters.userId ?? null, readCityLocation, hold: counters, send, fail, at }) : undefined;
+    return attachRealtimeWorld({ send }, { env: this.env, getDatabase, now: () => Math.floor(this.nowMs() / 1000), otherTopic, otherControl }, counters);
   }
 
   /** #1727: a CityPresence roster change, as city.presence at the next seq to each socket subscribed to that city. No read. */
@@ -95,7 +98,7 @@ export class WorldRealtimeCore {
     const at = Math.floor(this.nowMs() / 1000);
     for (const ws of this.ctx.getWebSockets()) {
       const attachment = this.attachment(ws), sub = attachment.cities?.[roster.cityKey];
-      if (!sub) continue;
+      if (!sub || sub.subscribed === false) continue; // a missing subscribed stays live, including attachments from before this field
       try { ws.send(cityPresenceFrame(sub, roster.cityKey, roster, at)); ws.serializeAttachment(attachment); } catch {}
     }
     return new Response(null, { status: 204 });

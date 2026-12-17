@@ -9,7 +9,8 @@
  *  [ASSUMPTION] subprotocol harimu.v1 is echoed when offered and not required. The Durable Object closes idle sockets.
  *  [ASSUMPTION] ARC 7790508737: resync reads `topic` and re-sends world.snapshot only, at ++topic seq (it never assigns 1 over a higher seq)
  *  and does not join or leave fan-out. unsubscribe reads `topics` (or one `topic`) and, for world, sets subscribed false with no frame and
- *  keeps the seq. Any other topic is subscribe's bad_topic error, and a later world in that list still applies. Fan-out skips
+ *  keeps the seq. Any other topic is that same bad_topic error unless otherControl handles it, and a later world in that list still applies.
+ *  otherControl is unset when city realtime is off, so those frames stay byte-identical. Fan-out skips
  *  subscribed === false; a missing field still counts as subscribed, including sockets that hibernated before this field existed. */
 import { flagOn } from './flag-pack.mjs';
 import { presenceHeartbeatMs, presenceStaleMs } from './city-presence.ts';
@@ -47,7 +48,8 @@ export type RealtimeSocket = {
 };
 type Clock = number | (() => number);
 type Deps = { env: unknown; db?: GameDatabase; getDatabase?: () => Promise<GameDatabase>; now?: Clock;
-  otherTopic?: (topic: unknown, fail: (error: string, reason?: string) => void, at: number) => Promise<boolean> }; // #1727 city:<slug>
+  otherTopic?: (topic: unknown, fail: (error: string, reason?: string) => void, at: number) => Promise<boolean>; // #1727 city:<slug>
+  otherControl?: (kind: 'resync' | 'unsubscribe', topic: unknown, fail: (error: string, reason?: string) => void, at: number) => Promise<boolean> }; // #1727 city resync/unsubscribe
 export type RealtimeCounters = { conn: number; topic: number; subscribed?: boolean };
 
 const atOf = (now?: Clock) => typeof now === 'function' ? now() : (now ?? Math.floor(Date.now() / 1000));
@@ -79,7 +81,10 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
         const topics = msg.type === 'resync' ? (msg.topic !== undefined ? [msg.topic] : []) : (Array.isArray(msg.topics) ? msg.topics : (msg.topic !== undefined ? [msg.topic] : []));
         if (topics.length === 0) { fail('A topic is required.'); return; }
         for (const topic of topics) {
-          if (topic !== WORLD_TOPIC) { fail('Unknown topic.'); continue; }
+          if (topic !== WORLD_TOPIC) { // unset otherControl (city flag off): the same synchronous Unknown topic error
+            if (!(deps.otherControl && await deps.otherControl(msg.type, topic, fail, stamp()))) fail('Unknown topic.');
+            continue;
+          }
           if (msg.type === 'unsubscribe') { counters.subscribed = false; continue; } // no frame; the topic seq stays for a later resync
           const wasLive = counters.topic >= 1 && counters.subscribed !== false;
           if (!wasLive) counters.subscribed = false; // resync does not start live headline fan-out
