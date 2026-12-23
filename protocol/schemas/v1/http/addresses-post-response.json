@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/addresses 200 body: {ok: true} plus the caller's weekly address archive. Unlike GET, POST does not add reportsEnabled.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "nationId", "currentWeek", "nextAddressAt", "addresses", "nextBeforeWeek"],
+  "properties": {
+    "ok": {"const": true},
+    "nationId": {"enum": ["kindle", "korund", "aurelle"]},
+    "currentWeek": {"type": "integer", "minimum": 0},
+    "nextAddressAt": {"type": "integer", "minimum": 0},
+    "addresses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "week", "scheduledAt", "publishedAt", "leaderName", "office", "title", "transcript", "provenance", "agree", "disagree", "ownReaction"],
+        "properties": {
+          "id": {"type": "string"},
+          "week": {"type": "integer", "minimum": 0},
+          "scheduledAt": {"type": "integer", "minimum": 0},
+          "publishedAt": {"type": "integer", "minimum": 0},
+          "leaderName": {"type": "string"},
+          "office": {"type": "string"},
+          "title": {"type": "string"},
+          "transcript": {"type": "string"},
+          "provenance": {"const": "authored-poc"},
+          "agree": {"type": "integer", "minimum": 0},
+          "disagree": {"type": "integer", "minimum": 0},
+          "ownReaction": {"enum": ["agree", "disagree", null]}
+        }
+      }
+    },
+    "nextBeforeWeek": {"type": ["integer", "null"], "minimum": 0}
+  }
+}

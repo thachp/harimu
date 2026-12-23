@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/election 200 body: {ok: true} plus the published presidential ballot view. A replay of a recorded receipt also carries alreadyRecorded: true and message. certification, nextOpen, result.districts, result.turnout, electionEligibility.tenure and electionEligibility.activity are flag-gated.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "nationId",
+    "id",
+    "candidates",
+    "status",
+    "opensAt",
+    "closesAt",
+    "voted",
+    "result",
+    "privacyReady",
+    "privacyReason",
+    "electionEligibility",
+    "verification"
+  ],
+  "properties": {
+    "ok": {"const": true},
+    "alreadyRecorded": {"const": true},
+    "message": {"type": "string"},
+    "nationId": {"const": "kindle"},
+    "id": {"type": "string"},
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "platform"],
+        "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "platform": {"type": "string"}}
+      }
+    },
+    "status": {"enum": ["waiting", "open", "closed"]},
+    "opensAt": {"type": ["integer", "null"], "minimum": 0},
+    "closesAt": {"type": ["integer", "null"], "minimum": 0},
+    "voted": {"type": "boolean"},
+    "result": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["winner", "humanBallots", "simulatedPublicUnits", "weightScale", "rounds"],
+          "properties": {
+            "winner": {"type": ["string", "null"]},
+            "humanBallots": {"type": "integer", "minimum": 0},
+            "simulatedPublicUnits": {"type": "integer", "minimum": 0},
+            "weightScale": {"const": 4},
+            "rounds": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["human", "simulatedUnits", "weightedUnits", "eliminated"],
+                "properties": {
+                  "human": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+                  "simulatedUnits": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+                  "weightedUnits": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0}},
+                  "eliminated": {"type": ["string", "null"]}
+                }
+              }
+            },
+            "districts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["districtId", "name", "ballots"],
+                "properties": {"districtId": {"type": "string"}, "name": {"type": "string"}, "ballots": {"type": "integer", "minimum": 0}}
+              }
+            },
+            "turnout": {"type": "string"}
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "privacyReady": {"type": "boolean"},
+    "privacyReason": {"type": "string"},
+    "electionEligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eligible", "scope", "reason"],
+      "properties": {
+        "eligible": {"type": "boolean"},
+        "scope": {"enum": ["preview-citizen", "tier1"]},
+        "reason": {"type": "string"},
+        "tenure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["eligible", "daysRemaining"],
+          "properties": {"eligible": {"type": "boolean"}, "daysRemaining": {"type": "integer", "minimum": 0}}
+        },
+        "activity": {"type": "object", "additionalProperties": false, "required": ["eligible"], "properties": {"eligible": {"type": "boolean"}}}
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "countedActionsEligible", "status", "reason"],
+      "properties": {
+        "tier": {"enum": [0, 1]},
+        "countedActionsEligible": {"type": "boolean"},
+        "status": {"enum": ["unavailable", "required", "eligible"]},
+        "reason": {"type": "string"}
+      }
+    },
+    "certification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["state", "certifiesAt", "line"],
+      "properties": {
+        "state": {"enum": ["awaiting", "certified"]},
+        "certifiesAt": {"type": "integer", "minimum": 0},
+        "line": {"type": "string"},
+        "transition": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["endsAt", "line"],
+          "properties": {"endsAt": {"type": "integer", "minimum": 0}, "line": {"type": "string"}}
+        }
+      }
+    },
+    "nextOpen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "line", "proposal"],
+      "properties": {"at": {"type": "integer", "minimum": 0}, "line": {"type": "string"}, "proposal": {"const": true}}
+    }
+  }
+}

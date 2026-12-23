@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/city-chat body (HARIMU_CITY_CHAT_ENABLED). post: id is the message id and request key (#1782 Idempotency-Key fallback fills an absent id, GRAY 133); text is 1-280 characters after trim; expectedCityId is the city the client sees. delete names an existing own message by id. Extra keys are ignored by the route.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "text", "expectedCityId"],
+      "properties": {
+        "action": {"const": "post"},
+        "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "text": {"type": "string"},
+        "expectedCityId": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "id"],
+      "properties": {
+        "action": {"const": "delete"},
+        "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    }
+  ]
+}
