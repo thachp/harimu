@@ -85,6 +85,15 @@ var presence_refused := ""
 var city_seq := 0
 var city_subscribed := false
 var presence: Dictionary = {}
+## #1729 nation:<slug> (lib/realtime-nation.ts, #1785): public nation.snapshot {asOf, gameDay, nation, wars, treaties}.
+signal nation_received(data: Dictionary)
+const NATION_SLUGS := ["kindle", "korund", "aurelle", "fulmara", "meridian", "confluence", "ilmar", "hoarvale", "veldwood", "varkand"]
+var nation_topic := ""
+var nation_reason := "nation off"
+var nation_refused := ""
+var nation_seq := 0
+var nation_subscribed := false
+var nation_data: Dictionary = {}
 
 
 ## Why city presence stays off, or "" when it may subscribe: world/live, not offline, Harimu-Protocol: 1, a signed-in session
@@ -110,6 +119,58 @@ static func city_topic_for(capital: String) -> String:
 			slug += "-"
 	slug = slug.trim_suffix("-")
 	return CITY_PREFIX + slug if slug != "" and slug.length() <= 64 else ""
+
+
+## Why nation updates stay off, or "" when it may subscribe: same gates as city presence, with features.realtimeNation == true.
+static func nation_gate(live: bool, offline: bool, protocol: String, features: Variant, signed_in: bool) -> String:
+	var city := city_gate(live, offline, protocol, {"realtimeCity": true}, signed_in).replace("presence", "nation")
+	if city != "":
+		return city
+	if not WorldSource.has_feature(features, "realtimeNation"):
+		return "nation off (features lack realtimeNation: true)"
+	return ""
+
+
+func follow_nation(nation: String, gate_reason: String) -> void:
+	nation_reason = gate_reason
+	var next := "nation:" + nation if gate_reason == "" and nation in NATION_SLUGS else ""
+	if next != nation_topic:
+		# Nation switch: leave the old topic (nation unsubscribe is supported and sends nothing back) and drop its state.
+		if nation_topic != "" and nation_subscribed and state in ["open", "live"]:
+			_send({"v": 1, "type": "unsubscribe", "topics": [nation_topic]})
+		nation_subscribed = false
+		nation_refused = ""
+		_clear_nation()
+	nation_topic = next
+	if nation_topic != "" and state in ["open", "live"]:
+		_subscribe_nation()
+
+
+func _subscribe_nation() -> void:
+	nation_seq = 0
+	nation_subscribed = true
+	_send({"v": 1, "type": "subscribe", "topics": [nation_topic]})
+
+
+func _clear_nation() -> void:
+	nation_subscribed = false
+	if not nation_data.is_empty():
+		nation_data = {}
+		nation_received.emit(nation_data)
+
+
+func _on_nation_snapshot(envelope: Dictionary, seq: int) -> void:
+	var data: Variant = envelope.data
+	if envelope.get("topic") != nation_topic or nation_topic == "" or nation_refused != "" or typeof(data) != TYPE_DICTIONARY \
+			or typeof(data.get("nation")) != TYPE_DICTIONARY or typeof(data.get("wars")) != TYPE_ARRAY or typeof(data.get("treaties")) != TYPE_ARRAY:
+		skipped += 1
+		return
+	if seq <= nation_seq:
+		duplicates += 1
+		return
+	nation_seq = seq
+	nation_data = data.duplicate()
+	nation_received.emit(nation_data)
 
 
 ## Opens the presence gate for the capital's city. Subscribes now if the socket is open, otherwise when it next opens.
@@ -209,6 +270,7 @@ func stop() -> void:
 	state = "off"
 	fallback_active = false
 	_clear_presence()
+	_clear_nation()
 
 
 func _connect() -> void:
@@ -253,6 +315,8 @@ func _poll_socket(delta: float) -> void:
 			_send({"v": 1, "type": "subscribe", "topics": [TOPIC]})
 			if city_topic != "" and presence_refused == "":
 				_subscribe_city()
+			if nation_topic != "" and nation_refused == "":
+				_subscribe_nation()
 		while socket != null and socket.get_available_packet_count() > 0:
 			var packet: PackedByteArray = socket.get_packet()
 			_on_text(packet.get_string_from_utf8())
@@ -283,6 +347,7 @@ func _on_lost(reason: String) -> void:
 	socket = null
 	have_snapshot = false
 	_clear_presence()
+	_clear_nation()
 	attempts += 1
 	lost_reason = reason
 	if attempts >= MAX_ATTEMPTS and not fallback_active:
@@ -320,9 +385,17 @@ func _on_text(text: String) -> void:
 			if city_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"]:
 				presence_refused = str(data.reason)
 				_clear_presence()
+			if nation_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"]:
+				nation_refused = str(data.reason)
+				_clear_nation()
 		"resync":
 			if parsed.get("topic") == TOPIC:
 				_resync()
+		"nation.snapshot":
+			if not (typeof(seq) in [TYPE_FLOAT, TYPE_INT]) or float(seq) < 1.0:
+				skipped += 1
+			else:
+				_on_nation_snapshot(parsed, int(seq))
 		"city.presence":
 			if not (typeof(seq) in [TYPE_FLOAT, TYPE_INT]) or float(seq) < 1.0:
 				skipped += 1

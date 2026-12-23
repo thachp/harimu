@@ -91,6 +91,10 @@ var capital_buttons: Array = []
 var presence_active := false
 var summary_active := false
 var world_edge_hidden: Array = []
+## #1729 nation panel (nation:<slug>), dormant: the gate needs a signed-in session the client never has today.
+var nation_box: PanelContainer
+var nation_label: Label
+var nation_active := false
 
 
 func _ready() -> void:
@@ -121,13 +125,17 @@ func _ready() -> void:
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
 	feed.presence_received.connect(_on_presence)
+	feed.nation_received.connect(_on_nation)
 	# Signed out: the Godot client has no session (ruling 7790574720), so the presence gate stays closed and nothing is sent.
 	if live:
 		source.loaded.connect(_start_presence)
 	else:
 		feed.follow_city(_capital(), WorldFeed.city_gate(bool(WorldSource.setting("live", false)), true, "", null, false))
+		feed.follow_nation(nation_id, WorldFeed.nation_gate(bool(WorldSource.setting("live", false)), true, "", null, false))
 	if test_presence_enabled(opts):
 		_on_presence(test_presence_roster(nation_id))
+	if test_nation_enabled(opts):
+		_on_nation(test_nation_snapshot(nation_id))
 	if live:
 		source.loaded.connect(_refresh_place)
 		source.loaded.connect(_start_feed)
@@ -276,8 +284,12 @@ func go_to_nation(target: String, step := 1) -> void:
 	_refresh_place()
 	_update_prompt()
 	feed.follow_city(_capital(), feed.presence_reason)
+	feed.follow_nation(nation_id, feed.nation_reason)
+	_on_nation({})
 	if test_presence_enabled(opts):
 		_on_presence(test_presence_roster(nation_id))
+	if test_nation_enabled(opts):
+		_on_nation(test_nation_snapshot(nation_id))
 	_show_summary()
 	if focused:
 		keep.grab_focus()
@@ -350,7 +362,7 @@ func toggle_world_overview() -> void:
 
 ## Hide the competing HUD panels and name tags while the modal overlay is open.
 func _hide_under_world() -> void:
-	for c in [summary_box, presence_box, talk_card, ticker_box, tag_layer]:
+	for c in [summary_box, presence_box, nation_box, talk_card, ticker_box, tag_layer]:
 		c.visible = false
 	world_edge_hidden = []
 	var orr := _world_rect(world_overlay)
@@ -373,6 +385,7 @@ func _close_world_overview() -> void:
 	world_overlay.visible = false
 	summary_box.visible = summary_active
 	presence_box.visible = presence_active
+	nation_box.visible = nation_active
 	talk_card.visible = talking >= 0
 	ticker_box.visible = not ticker.current.is_empty()
 	tag_layer.visible = true
@@ -405,12 +418,65 @@ func _place_world() -> void:
 		world_overlay.position = ((view - os) * 0.5).max(Vector2(8, 8))
 
 
+func _on_nation(data: Dictionary) -> void:
+	if nation_box == null:
+		return
+	nation_active = typeof(data.get("nation")) == TYPE_DICTIONARY
+	if nation_active:
+		var nation: Dictionary = data.nation
+		var lines: Array = ["%s · day %d" % [str(nation.get("name", nation_id)), int(data.get("gameDay", 0))]]
+		var wars: Array = data.get("wars", [])
+		var treaties: Array = data.get("treaties", [])
+		lines.append("Wars: %d · Treaties: %d" % [wars.size(), treaties.size()])
+		for w in wars.slice(0, 3):
+			if typeof(w) == TYPE_DICTIONARY:
+				lines.append("%s vs %s · %s" % [str(w.get("attacker", "")), str(w.get("defender", "")), str(w.get("status", ""))])
+		for t in treaties.slice(0, 3):
+			if typeof(t) == TYPE_DICTIONARY and typeof(t.get("nations")) == TYPE_ARRAY:
+				lines.append("%s · %s" % [str(t.get("kind", "")), " and ".join(t.nations.map(func(n): return str(n)))])
+		var width := ticker_text_width()
+		nation_label.text = "\n".join(lines.map(func(l): return _wrap_label(nation_label, l, width)))
+		nation_box.accessibility_name = "Nation updates: " + ", ".join(lines)
+	nation_box.visible = nation_active and not _world_open()
+	nation_box.reset_size()
+	_place_nation()
+	_place_presence()
+
+
+## Bottom left, above the city presence panel (or the walk hint when presence is hidden).
+func _place_nation() -> void:
+	if nation_box == null or not nation_box.visible:
+		return
+	var below: Control = presence_box if presence_box.visible else hint_label.get_parent()
+	var h := maxf(nation_box.size.y, nation_box.get_combined_minimum_size().y)
+	nation_box.position = Vector2(12, below.position.y - 8.0 - h)
+
+
+## Test-only, debug builds: --test-nation shows the nation panel with this nation's entry, wars and treaties from the
+## checked-in world snapshot capture (real data), since the panel is dormant while signed out.
+static func test_nation_enabled(opts: Dictionary, debug := OS.is_debug_build()) -> bool:
+	return debug and opts.has("test-nation") and str(opts["test-nation"]).strip_edges().to_lower() not in ["false", "0", "off", "no"]
+
+
+static func test_nation_snapshot(nation: String) -> Dictionary:
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://fixtures/world-snapshot.json"))
+	var snap: Dictionary = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
+	var entry: Variant = null
+	for n in snap.get("nations", []):
+		if typeof(n) == TYPE_DICTIONARY and n.get("id") == nation:
+			entry = n
+	return {"asOf": snap.get("asOf", 0), "gameDay": snap.get("gameDay", 0), "nation": entry,
+		"wars": snap.get("wars", []).filter(func(w): return typeof(w) == TYPE_DICTIONARY and nation in [w.get("attacker"), w.get("defender")]),
+		"treaties": snap.get("treaties", []).filter(func(t): return typeof(t) == TYPE_DICTIONARY and nation in t.get("nations", []))}
+
+
 func _capital() -> String:
 	return str(source.nation(nation_id).get("capital", PlaceData.profile(nation_id).capital))
 
 
 func _start_presence() -> void:
 	feed.follow_city(_capital(), WorldFeed.city_gate(true, false, source.version_protocol, source.version_features, false))
+	feed.follow_nation(nation_id, WorldFeed.nation_gate(true, false, source.version_protocol, source.version_features, false))
 
 
 ## Test-only, debug builds: --test-presence shows the panel with the capital's AI residents from the checked-in sample
@@ -707,6 +773,16 @@ func _build_hud() -> void:
 	_build_talk(layer, font_size)
 	_build_ticker(font_size)
 	_build_presence(ticker_box.get_parent(), font_size)
+	nation_box = presence_box.duplicate() as PanelContainer
+	nation_box.name = "NationPanel"
+	for child in nation_box.get_children():
+		nation_box.remove_child(child)
+		child.free()
+	nation_label = _ticker_label("NationText", HINT_FG, font_size)
+	nation_box.add_child(nation_label)
+	nation_box.accessibility_name = "Nation updates"
+	nation_box.visible = false
+	ticker_box.get_parent().add_child(nation_box)
 	_build_summary(ticker_box.get_parent(), font_size)
 	_build_world_overview(ticker_box.get_parent(), font_size)
 	_on_summary(summary.summary)
@@ -934,6 +1010,7 @@ func _process(delta: float) -> void:
 		feed.step(delta)
 	_update_ticker(delta)
 	_place_presence()
+	_place_nation()
 	_place_summary()
 	_place_world()
 	if opts.has("shot-talk") and talking < 0:

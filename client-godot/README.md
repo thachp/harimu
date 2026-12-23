@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 827 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 871 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -259,6 +259,18 @@ Refs #1729, #1727. ARC rulings 7790574720 (#1729) and 7788690170 (#1770).
 
 Test-only, debug builds: `--test-presence` shows the panel with the capital's AI residents from `fixtures/residents-ai-sample.json` (real Notable names), because no presence capture exists.
 
+## Nation updates panel (dormant, off by default)
+
+Refs #1729, #1727. `WorldFeed` can also follow the current nation's topic on the **same** `/api/realtime` socket: `nation:<bare lowercase nation slug>` (`nation:aurelle`), one of the 10 public nation ids. The server (#1785) answers `nation.snapshot` (seq 1) with `data` `{asOf, gameDay, nation, wars, treaties}`, where `wars` and `treaties` are those involving the nation, and re-sends it on resync at the next seq. This is nation state, not a presence roster: there are no members, count or `truncated`. A repeated or older seq is dropped. A `nation:<slug>` unsubscribe is supported (it sends nothing back), so a nation switch sends `unsubscribe` for the old nation, then `subscribe` for the new one, clears the panel and ignores late snapshots for the old nation. Unknown slugs are never subscribed.
+
+**Gate.** Same as city presence, plus `features.realtimeNation === true` (strict bool). The Godot client is signed out, so the panel stays off and hidden.
+
+**Refusals.** `unauthorized` or `forbidden` hides the panel quietly, with no retry and no nation re-subscribe after a reconnect; the world feed is unaffected.
+
+**Panel.** Bottom left, above the city presence panel (or the walk hint when that is hidden). Plate `#0b1c24`, text `#f6ead3`, 14.62:1. It shows `<nation> · day <n>`, `Wars: N · Treaties: M`, up to 3 wars and up to 3 treaties. `visible` is `nation_active and not overview_open`: it hides while World Overview is open, and updates or clears that arrive while it is open show on close. Tests check zero overlap with the city presence panel, ticker, place panel, summary card, talk card, World (M) button, hint and name tags at 100, 125 and 150% in Kindle, Aurelle and Korund.
+
+Test-only, debug builds: `--test-nation` shows the panel with the nation's entry from `fixtures/world-snapshot.json`.
+
 ## City summary card and capital switcher
 
 Refs #1729, #1727. ARC ruling 7792379703. Bottom right, above the walk hint: city name, nation and role, the nation's population from the world snapshot, shown as "<nation name> population <n>", tier and districts. `GET /api/cities/summary` returns no population. Live read only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.citySummary === true`; otherwise, and on any failed read, the fixture. **Previous** and **Next** buttons switch capitals (Tab, Enter or Space; 3px `#f6ead3` focus ring). A switch rebuilds the world and residents, returns to spawn, sets `harimu/walk/nation`, reloads the summary and, if presence is active, clears the old roster and subscribes to the new `city:<slug>`; late `city.presence` for the old city is ignored. No city `unsubscribe` is sent, because dev (#1774) answers a city unsubscribe with `Unknown topic.`
@@ -297,17 +309,17 @@ node --test client-godot/tools/check-export-pack.test.mjs
 
 `tools/check-export-pack.mjs` lists the files in an exported `.pck` and fails if an excluded file is in it or if the world fixture, the data tables, the walk scene or a script is missing. Export output goes outside the repo and is never committed.
 
-Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command: every file in the export folder, sorted by name, stored under its bare name. `gzip -c` also stores the file name in its header, so measure the files under these names.
+Measured Dec 23, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command: every file in the export folder, sorted by name, stored under its bare name. `gzip -c` also stores the file name in its header, so measure the files under these names.
 
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 104,904 B | 80,877 B |
-| Linux x86_64 | folder total / zip of folder | 73,624,320 B | 28,389,937 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 109,624 B | 85,627 B |
+| Linux x86_64 | folder total / zip of folder | 73,629,040 B | 28,394,674 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 104,904 B | 80,871 B |
+| Web | `index.pck` (game data) | 109,624 B | 85,621 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,954,285 B | 10,247,565 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,959,005 B | 10,252,303 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
