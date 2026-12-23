@@ -11,11 +11,12 @@ import type { GameDatabase } from './database-contract.ts';
 import { attachRealtimeWorld, HEADLINE_FANOUT_PATH, offeredProtocol, upgradeResponse, worldHeadlineFrames, type RealtimeCounters } from './realtime-world.ts';
 import { CITY_PUSH_PATH, cityPresenceFrame, controlCityTopic, realtimeCityEnabled, subscribeCityTopic, type CitySubscriptions, type ReadCityLocation } from './realtime-city.ts';
 import type { PresenceMessage } from './city-presence.ts';
+import { controlNationTopic, realtimeNationEnabled, subscribeNationTopic, type NationSubscriptions } from './realtime-nation.ts';
 
 export const WORLD_IDLE_MS = 5 * 60 * 1000;
 export const IDLE_CLOSE_CODE = 4000;
 
-type Attachment = RealtimeCounters & { lastActive: number; userId?: string | null; cities?: CitySubscriptions };
+type Attachment = RealtimeCounters & { lastActive: number; userId?: string | null; cities?: CitySubscriptions; nations?: NationSubscriptions };
 type Deps = { getDatabase: () => Promise<GameDatabase>; nowMs?: () => number; authenticatedUserId?: (request: Request) => Promise<string | null>; readCityLocation?: ReadCityLocation };
 export type HibernatingSocket = { send(data: string): void; close(code?: number, reason?: string): void; serializeAttachment(value: unknown): void; deserializeAttachment(): unknown };
 export type WorldRealtimeState = {
@@ -89,7 +90,13 @@ export class WorldRealtimeCore {
       subscribeCityTopic(topic, { getDatabase, env: this.env, userId: counters.userId ?? null, readCityLocation, subs: counters.cities ??= {}, send, fail, at }) : undefined;
     const otherControl = realtimeCityEnabled(this.env) && readCityLocation ? (kind: 'resync' | 'unsubscribe', topic: unknown, fail: (error: string, reason?: string) => void, at: number) =>
       controlCityTopic(kind, topic, { getDatabase, env: this.env, userId: counters.userId ?? null, readCityLocation, hold: counters, send, fail, at }) : undefined;
-    return attachRealtimeWorld({ send }, { env: this.env, getDatabase, now: () => Math.floor(this.nowMs() / 1000), otherTopic, otherControl }, counters);
+    let [nationTopic, nationControl] = [otherTopic, otherControl];
+    if (realtimeNationEnabled(this.env)) {
+      // #1727 A5: nation:<slug> first, then city:<slug>; with the nation flag off the city hooks are passed unchanged.
+      nationTopic = async (topic, fail, at) => await subscribeNationTopic(topic, { getDatabase, env: this.env, hold: counters, send, fail, at }) || (otherTopic ? await otherTopic(topic, fail, at) : false);
+      nationControl = async (kind, topic, fail, at) => await controlNationTopic(kind, topic, { getDatabase, env: this.env, hold: counters, send, fail, at }) || (otherControl ? await otherControl(kind, topic, fail, at) : false);
+    }
+    return attachRealtimeWorld({ send }, { env: this.env, getDatabase, now: () => Math.floor(this.nowMs() / 1000), otherTopic: nationTopic, otherControl: nationControl }, counters);
   }
 
   /** #1727: a CityPresence roster change, as city.presence at the next seq to each socket subscribed to that city. No read. */
