@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/world/unrest body from unrestMap. Flag off is a 404 error envelope, not this object. unpublished lists withheld nation ids only. cells are [x, y, band] tuples.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width", "height", "nations", "cells", "unpublished"],
+  "properties": {
+    "width": { "type": "integer", "minimum": 1 },
+    "height": { "type": "integer", "minimum": 1 },
+    "nations": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["nationId", "unrest", "band"],
+      "properties": {
+        "nationId": { "type": "string" }, "unrest": { "type": "number" },
+        "band": { "enum": ["Calm", "Tense", "Riot"] }
+      }
+    } },
+    "cells": { "type": "array", "items": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "prefixItems": [{ "type": "integer", "minimum": 0 }, { "type": "integer", "minimum": 0 }, { "enum": ["Calm", "Tense", "Riot"] }]
+    } },
+    "unpublished": { "type": "array", "items": { "type": "string" } }
+  }
+}
