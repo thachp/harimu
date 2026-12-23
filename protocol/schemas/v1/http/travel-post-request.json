@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/travel start-travel command (#1786 Idempotency-Key fallback, GRAY 133): integer destination x/y. requestId (8-64 letters, digits or hyphens) is optional in the body only when the Idempotency-Key header (UUID v4) supplies it. Extra keys are ignored by the route.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["action", "x", "y"],
+  "properties": {"action": {"const": "start-travel"}, "x": {"type": "integer"}, "y": {"type": "integer"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}
+}
