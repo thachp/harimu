@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/faith body from readFaith. Signed-out is 401. Flag off still returns 200 with enabled false. harmony is present only while HARIMU_RELIGIOUS_HARMONY_ENABLED is on for Kindle, Korund or Aurelle. missionary is null with the flag off or in Korund. underground is null unless Korund holds a hidden faith. chosenAt, changeAvailableAt, worship.nextAt, underground.nextAt and lastRaid.at are stored instants with no minimum. festivals[].startsAt and endsAt are ISO strings.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "supported", "nationId", "faith", "hiddenFaith", "options", "devotion", "worship", "worshipBlockedReason", "changeAvailableAt", "changeBlockedReason", "festivals", "holiday", "banEvents", "missionary", "underground", "leaveCost", "royalFavor", "leaveBlockedReason"],
+  "properties": {
+    "enabled": { "type": "boolean" }, "supported": { "type": "boolean" }, "nationId": { "type": ["string", "null"] },
+    "faith": { "type": "object", "additionalProperties": false, "required": ["id", "name", "chosen", "chosenAt"], "properties": {
+      "id": { "type": "string" }, "name": { "type": "string" }, "chosen": { "type": "boolean" }, "chosenAt": { "type": ["integer", "null"] }
+    } },
+    "hiddenFaith": { "type": ["object", "null"], "additionalProperties": false, "required": ["id", "name", "private"], "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "private": { "const": true } } },
+    "options": { "type": "object", "additionalProperties": false, "required": ["public", "hidden"], "properties": {
+      "public": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } },
+      "hidden": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } } }
+    } },
+    "devotion": { "type": "object", "additionalProperties": false, "required": ["value", "max", "tier", "explanation"], "properties": {
+      "value": { "type": "integer", "minimum": 0, "maximum": 100 }, "max": { "type": "integer", "minimum": 1 }, "explanation": { "type": "string" },
+      "tier": { "type": ["object", "null"], "additionalProperties": false, "required": ["min", "max", "label", "line", "proposal"], "properties": {
+        "min": { "type": "integer", "minimum": 0 }, "max": { "type": "integer", "minimum": 0 }, "label": { "type": "string" }, "line": { "type": "string" }, "proposal": { "type": "boolean" }
+      } }
+    } },
+    "worship": { "type": ["object", "null"], "additionalProperties": false, "required": ["faithId", "label", "body", "completion", "proposal", "gameDay", "worshippedToday", "nextAt"], "properties": {
+      "faithId": { "type": "string" }, "label": { "type": "string" }, "body": { "type": "array", "items": { "type": "string" } },
+      "completion": { "type": "string" }, "proposal": { "const": true }, "gameDay": { "type": "integer" },
+      "worshippedToday": { "type": "boolean" }, "nextAt": { "type": ["integer", "null"] }
+    } },
+    "worshipBlockedReason": { "type": ["string", "null"] },
+    "changeAvailableAt": { "type": ["integer", "null"] },
+    "changeBlockedReason": { "type": ["string", "null"] },
+    "festivals": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "faithId", "name", "description", "stance", "stanceLine", "occurrence", "gameDay", "gameYear", "dayOfYear", "startsAt", "endsAt", "active", "publicHoliday", "banner", "joined", "joinBlockedReason"],
+      "properties": {
+        "id": { "type": "string" }, "faithId": { "type": "string" }, "name": { "type": "string" }, "description": { "type": "string" },
+        "stance": { "enum": ["endorsed", "tolerated", "banned", null] }, "stanceLine": { "type": ["string", "null"] },
+        "occurrence": { "type": "integer" }, "gameDay": { "type": "integer" }, "gameYear": { "type": "integer" }, "dayOfYear": { "type": "integer" },
+        "startsAt": { "type": "string" }, "endsAt": { "type": "string" }, "active": { "type": "boolean" }, "publicHoliday": { "type": "boolean" },
+        "banner": { "type": ["object", "null"], "additionalProperties": false, "required": ["text", "joinButton"], "properties": { "text": { "type": "string" }, "joinButton": { "type": "string" } } },
+        "joined": { "type": "boolean" }, "joinBlockedReason": { "type": ["string", "null"] }
+      }
+    } },
+    "holiday": { "type": ["object", "null"], "additionalProperties": false, "required": ["festivalId", "name", "shiftReduction", "stabilityRaised", "line"], "properties": {
+      "festivalId": { "type": "string" }, "name": { "type": "string" }, "shiftReduction": { "type": "integer" }, "stabilityRaised": { "type": "boolean" }, "line": { "type": ["string", "null"] }
+    } },
+    "banEvents": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["festivalId", "gameDay", "at", "text"],
+      "properties": { "festivalId": { "type": "string" }, "gameDay": { "type": "integer" }, "at": { "type": "string" }, "text": { "type": ["string", "null"] } }
+    } },
+    "missionary": { "type": ["object", "null"], "additionalProperties": false, "required": ["minDevotion", "presenceGameDays", "mission", "request", "here", "offer", "notice", "muted", "labels", "mute"], "properties": {
+      "minDevotion": { "type": "integer", "minimum": 0 }, "presenceGameDays": { "type": "integer", "minimum": 0 },
+      "mission": { "type": ["object", "null"], "additionalProperties": false, "required": ["id", "faithId", "faithName", "hostNation", "hostName", "status", "statusText", "requestedAt", "expiresAt", "arrivesAt", "endsAt", "travelSeconds"], "properties": {
+        "id": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" }, "hostNation": { "type": "string" }, "hostName": { "type": "string" },
+        "status": { "type": "string" }, "statusText": { "type": "string" }, "requestedAt": { "type": "integer" }, "expiresAt": { "type": "integer" },
+        "arrivesAt": { "type": ["integer", "null"] }, "endsAt": { "type": ["integer", "null"] }, "travelSeconds": { "type": ["integer", "null"] }
+      } },
+      "request": { "type": "object", "additionalProperties": false, "required": ["blockedReason", "hosts"], "properties": {
+        "blockedReason": { "type": ["string", "null"] },
+        "hosts": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["nationId", "name", "allowed", "reason"], "properties": {
+          "nationId": { "type": "string" }, "name": { "type": "string" }, "allowed": { "type": "boolean" }, "reason": { "type": ["string", "null"] }
+        } } }
+      } },
+      "here": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["missionId", "faithId", "faithName", "until", "line"], "properties": {
+        "missionId": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" }, "until": { "type": "integer" }, "line": { "type": "string" }
+      } } },
+      "offer": { "type": ["object", "null"], "additionalProperties": false, "required": ["missionId", "faithId", "faithName", "pitch", "body", "buttons", "warnings"], "properties": {
+        "missionId": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" }, "pitch": { "type": "string" }, "body": { "type": "string" },
+        "buttons": { "type": "object", "additionalProperties": false, "required": ["accept", "notNow", "mute"], "properties": { "accept": { "type": "string" }, "notNow": { "type": "string" }, "mute": { "type": "string" } } },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      } },
+      "notice": { "type": ["string", "null"] }, "muted": { "type": "boolean" },
+      "labels": { "type": "object", "additionalProperties": false, "required": ["heading", "intro", "setOut", "send"], "properties": {
+        "heading": { "type": "string" }, "intro": { "type": "string" }, "setOut": { "type": "string" }, "send": { "type": "object", "additionalProperties": { "type": "string" } }
+      } },
+      "mute": { "type": "object", "additionalProperties": false, "required": ["label", "muted", "unmuted"], "properties": { "label": { "type": "string" }, "muted": { "type": "string" }, "unmuted": { "type": "string" } } }
+    } },
+    "underground": { "type": ["object", "null"], "additionalProperties": false, "required": ["faithId", "label", "worshippedToday", "blockedReason", "nextAt", "confirmation", "lastRaid", "quietWeek", "suspicion", "duty"], "properties": {
+      "faithId": { "type": "string" }, "label": { "type": "string" }, "worshippedToday": { "type": "boolean" },
+      "blockedReason": { "type": ["string", "null"] }, "nextAt": { "type": ["integer", "null"] }, "confirmation": { "type": "string" },
+      "lastRaid": { "type": ["object", "null"], "additionalProperties": false, "required": ["at", "text", "devotionNote", "repeat"], "properties": {
+        "at": { "type": "integer" }, "text": { "type": "string" }, "devotionNote": { "type": "string" }, "repeat": { "type": "boolean" }
+      } },
+      "quietWeek": { "type": ["string", "null"] },
+      "suspicion": { "type": ["object", "null"], "additionalProperties": false, "required": ["line", "privateTag", "tooltip"], "properties": {
+        "line": { "type": "string" }, "privateTag": { "type": "string" }, "tooltip": { "type": "array", "items": { "type": "string" } }
+      } },
+      "duty": { "type": ["object", "null"], "additionalProperties": false, "required": ["active", "label", "banner", "daysLeft", "lines", "appeal"], "properties": {
+        "active": { "type": "boolean" }, "label": { "type": "string" }, "banner": { "type": ["string", "null"] }, "daysLeft": { "type": ["string", "null"] },
+        "lines": { "type": "array", "items": { "type": "string" } },
+        "appeal": { "type": "object", "additionalProperties": false, "required": ["available", "explainer", "status", "statusLine"], "properties": {
+          "available": { "type": "boolean" }, "explainer": { "type": "string" }, "status": { "enum": ["granted", "denied", null] }, "statusLine": { "type": ["string", "null"] }
+        } }
+      } }
+    } },
+    "leaveCost": { "type": ["integer", "null"] },
+    "royalFavor": { "type": ["integer", "null"] },
+    "leaveBlockedReason": { "type": ["string", "null"] },
+    "harmony": { "type": "object", "additionalProperties": false, "required": ["line"], "properties": { "line": { "type": "string" } } }
+  }
+}

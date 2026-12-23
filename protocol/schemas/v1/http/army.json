@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/army body. Flag off is a 404 error envelope. Signed-out is 401. unit is null when the citizen has no MVP home-guard. strength and morale are present only while HARIMU_ARMY_DRILLS_ENABLED is on. supply is present only while supply is on and strength is shown; rangeSquares and quartermasterSquares only while quartermaster is also on. battle is present only while battles are on and the unit is in a battle. serveUntil, woundedUntil, march and newcomerShield are optional. endsAt, serveUntil, woundedUntil and march.arrivesAt are stored instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["army"],
+  "properties": {
+    "army": { "type": "object", "additionalProperties": false, "required": ["unit", "member", "stance"], "properties": {
+      "member": { "type": "boolean" },
+      "stance": { "enum": ["hold", "advance", "fall_back", null] },
+      "serveUntil": { "type": "integer" },
+      "woundedUntil": { "type": "integer" },
+      "march": { "type": "object", "additionalProperties": false, "required": ["arrivesAt", "time"], "properties": { "arrivesAt": { "type": "integer" }, "time": { "type": "string" } } },
+      "newcomerShield": { "type": "object", "additionalProperties": false, "required": ["label", "banner", "explainer", "endsAt"], "properties": {
+        "label": { "type": "string" }, "banner": { "type": "string" }, "explainer": { "type": "string" }, "endsAt": { "type": "integer" }, "proposal": { "const": true }
+      } },
+      "unit": { "type": ["object", "null"], "additionalProperties": false, "required": ["id", "name", "officer", "memberCount", "openToVolunteers"], "properties": {
+        "id": { "type": "string" }, "name": { "type": "string" }, "officer": { "type": "string" },
+        "memberCount": { "type": "integer", "minimum": 0 }, "openToVolunteers": { "type": "boolean" },
+        "strength": { "type": "integer", "minimum": 0 }, "morale": { "type": "integer", "minimum": 0 },
+        "supply": { "type": "object", "additionalProperties": false, "required": ["cut", "cutDays", "strengthLossPct"], "properties": {
+          "cut": { "type": "boolean" }, "cutDays": { "type": "integer", "minimum": 0 }, "strengthLossPct": { "type": "integer", "minimum": 0 },
+          "rangeSquares": { "type": "integer", "minimum": 0 }, "quartermasterSquares": { "type": "integer", "minimum": 0 }
+        } },
+        "battle": { "type": "object", "additionalProperties": false, "required": ["opponentNationId", "attacking", "rounds", "status"], "properties": {
+          "opponentNationId": { "type": "string" }, "attacking": { "type": "boolean" }, "rounds": { "type": "integer", "minimum": 0 },
+          "status": { "enum": ["ongoing", "attacker_won", "defender_won"] },
+          "stances": { "type": "object", "additionalProperties": false, "required": ["hold", "advance", "fall_back"], "properties": { "hold": { "type": "integer", "minimum": 0 }, "advance": { "type": "integer", "minimum": 0 }, "fall_back": { "type": "integer", "minimum": 0 } } },
+          "opponentStances": { "type": "object", "additionalProperties": false, "required": ["hold", "advance", "fall_back"], "properties": { "hold": { "type": "integer", "minimum": 0 }, "advance": { "type": "integer", "minimum": 0 }, "fall_back": { "type": "integer", "minimum": 0 } } },
+          "terrain": { "type": ["string", "null"] }, "terrainBonusPct": { "type": "integer", "minimum": 0 }
+        } }
+      } }
+    } }
+  }
+}
