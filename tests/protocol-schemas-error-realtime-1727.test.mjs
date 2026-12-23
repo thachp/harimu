@@ -51,18 +51,24 @@ function problems(schema, value, path = '$') {
 const ok = (schema, value) => { const found = problems(schema, value); assert.deepEqual(found, [], `${found.join('; ')} ${JSON.stringify(value).slice(0, 280)}`); };
 
 test('error.json, resync.json and unsubscribe.json pin required lists and types', () => {
-  for (const schema of [errorOn, resync, unsubscribe]) {
-    assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
-    assert.equal(schema.additionalProperties, false);
-  }
+  for (const schema of [errorOn, resync, unsubscribe]) assert.equal(schema.$schema, 'https://json-schema.org/draft/2020-12/schema');
+  assert.equal(errorOn.additionalProperties, true, 'GRAY 136 keeps route-specific error keys');
+  for (const schema of [resync, unsubscribe]) assert.equal(schema.additionalProperties, false);
   assert.deepEqual(errorOn.required, ['error', 'code', 'requestId']);
   assert.deepEqual(errorOff.required, ['error']);
+  assert.equal(errorOn.properties.error.type, 'string');
   assert.equal(errorOn.properties.code.type, 'string');
   assert.equal(errorOn.properties.code.pattern, '^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$');
   assert.equal(errorOn.properties.requestId.type, 'string');
   assert.equal(errorOn.properties.retryAfter.type, 'integer');
   assert.equal(errorOn.properties.retryAfter.minimum, 0);
+  assert.equal(errorOn.properties.details.type, 'object');
   assert.equal(errorOn.properties.min.minimum, 1);
+  assert.ok(problems(errorOn, { code: 'world.not_found', requestId: 'r' }).some(e => e.includes('error')));
+  assert.ok(problems(errorOn, { error: 'Not found.', requestId: 'r' }).some(e => e.includes('code')));
+  assert.ok(problems(errorOn, { error: 'Not found.', code: 'world.not_found' }).some(e => e.includes('requestId')));
+  assert.ok(problems(errorOn, { error: 'Not found.', code: 'world.not_found', requestId: 1 }).some(e => e.includes('requestId')));
+  assert.deepEqual(problems(errorOn, { error: 'Sign in required.', code: 'test_faucet.unauthorized', requestId: 'r', test: true, label: 'Test faucet, preview only' }), []);
   assert.ok(problems(errorOn, { error: 'Not found.', reason: 'not_found' }).some(e => e.includes('code')));
   assert.deepEqual(problems(errorOff, { error: 'Not found.', reason: 'not_found' }), []);
   assert.deepEqual(resync.required, ['v', 'type', 'topic']);
@@ -70,12 +76,14 @@ test('error.json, resync.json and unsubscribe.json pin required lists and types'
   assert.equal(resync.properties.topic.pattern, '^(world|city:[a-z0-9-]{1,64})$');
   assert.ok(problems(resync, { v: 1, type: 'resync', topics: ['world'] }).length > 0);
   assert.ok(problems(resync, { type: 'resync', topic: 'world' }).includes('$.v required'));
+  assert.ok(problems(resync, { v: 1, type: 'resync', topic: 'world', extra: 1 }).includes('$.extra unexpected'));
   assert.deepEqual(unsubscribe.required, ['v', 'type', 'topics']);
   assert.deepEqual(unsubscribe.required, rootUnsub.required);
   assert.equal(unsubscribe.properties.type.const, 'unsubscribe');
   assert.equal(unsubscribe.properties.topics.minItems, 1);
   assert.equal(unsubscribe.properties.topics.items.pattern, '^(world|city:[a-z0-9-]{1,64})$');
   assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topic: 'world' }).length > 0);
+  assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['world'], extra: 1 }).includes('$.extra unexpected'));
 });
 
 class FakeWs {
@@ -143,6 +151,18 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live GRAY 136 er
   assert.equal(on429.code, 'account.rate_limited');
   assert.equal(on429.retryAfter, 540);
   assert.equal(on429.retryAfter, Number(on429Res.headers.get('Retry-After')));
+
+  const faucet = await r.importModule('app/api/test-faucet/route.ts');
+  const faucetReq = new Request('https://fixture.invalid/api/test-faucet');
+  const faucetRes = await faucet.GET(faucetReq);
+  assert.equal(faucetRes.status, 401);
+  const faucetOn = await (await httpErr.applyHttpErrorEnvelope({ HARIMU_HTTP_ERROR_ENVELOPE_ENABLED: 'true' }, faucetReq, faucetRes)).json();
+  ok(errorOn, faucetOn);
+  assert.equal(faucetOn.error, 'Sign in required.');
+  assert.equal(faucetOn.test, true);
+  assert.equal(faucetOn.label, 'Test faucet, preview only');
+  assert.equal(faucetOn.code, 'test_faucet.unauthorized');
+  assert.equal(typeof faucetOn.requestId, 'string');
 
   const now = Math.floor(r.now / 1000);
   const sent = [];
