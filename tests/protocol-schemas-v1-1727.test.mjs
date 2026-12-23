@@ -58,6 +58,14 @@ test('schema files are the nine v1 envelopes and the checker rejects a closed-sc
   assert.ok(problems(schemas.ping, { v: 1, type: 'ping', seq: 1 }).includes('$.seq unexpected'));
   assert.ok(problems(schemas.ping, { type: 'ping' }).includes('$.v required'));
   assert.ok(problems(schemas.subscribe, { v: 1, type: 'subscribe', topic: 'world' }).length > 0);
+  assert.equal(schemas.subscribe.properties.topics.items.pattern, '^(world|player:me|chat:city|city:[a-z0-9-]{1,64}|region:[a-z0-9_-]+(?::[A-Za-z0-9_.-]+)*|nation:(kindle|korund|aurelle|fulmara|meridian|confluence|ilmar|hoarvale|veldwood|varkand))$');
+  assert.deepEqual(problems(schemas.subscribe, { v: 1, type: 'subscribe', topics: ['nation:kindle'] }), []);
+  assert.ok(problems(schemas.subscribe, { v: 1, type: 'subscribe', topics: ['nation:KINDLE'] }).length > 0);
+  assert.ok(problems(schemas.subscribe, { v: 1, type: 'subscribe', topics: ['nation:atlantis'] }).length > 0);
+  assert.equal(schemas.unsubscribe.properties.topics.items.pattern, '^(world|city:[a-z0-9-]{1,64}|nation:(kindle|korund|aurelle|fulmara|meridian|confluence|ilmar|hoarvale|veldwood|varkand))$');
+  assert.deepEqual(problems(schemas.unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:kindle'] }), []);
+  assert.ok(problems(schemas.unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:KINDLE'] }).length > 0);
+  assert.ok(problems(schemas.unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:atlantis'] }).length > 0);
   assert.ok(problems(schemas.error, { v: 1, type: 'error', seq: 1, at: 1, data: { error: 'x', status: 99 } }).length > 0);
   assert.ok(problems(schemas['world.headline'], { v: 1, type: 'world.headline', topic: 'world', seq: 0, at: 1, data: {} }).length > 0);
 });
