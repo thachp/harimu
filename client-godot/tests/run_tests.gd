@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 915
+const EXPECTED_CHECKS := 954
 
 
 var passed := 0
@@ -128,6 +128,10 @@ func _run() -> void:
 	await test_settings_version_body()
 	test_settings_scale()
 	test_settings_hide_restore()
+	test_error_topic_scope()
+	test_nation_switch_after_refusal()
+	test_settings_six_caps()
+	test_settings_esc_talk_first()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -2015,4 +2019,121 @@ func test_settings_hide_restore() -> void:
 	scene.open_talk(0)
 	scene.close_talk()
 	check(not scene.settings_box.visible, "settings: a closed drawer stays closed after the talk card closes")
+	_drop(scene)
+
+
+func _err(reason: String, topic: Variant = null, with_topic := false) -> String:
+	var m := {"v": 1, "type": "error", "seq": 1, "at": 1, "data": {"error": "no", "reason": reason}}
+	if with_topic:
+		m["topic"] = topic
+	return JSON.stringify(m)
+
+
+## City presence and nation updates both followed and filled, on one socket.
+func _both_feed() -> RefCounted:
+	var feed: RefCounted = _nation_feed()
+	var s: RefCounted = sockets[sockets.size() - 1]
+	s.push(_env("city.presence", 1, NW.test_presence_roster("kindle"), "city:forgehaven"))
+	s.push(_nation_env("nation:aurelle", 1, NW.test_nation_snapshot("aurelle")))
+	feed.step(0.016)
+	return feed
+
+
+func test_error_topic_scope() -> void:
+	for reason in ["unauthorized", "forbidden"]:
+		var feed: RefCounted = _both_feed()
+		var s: RefCounted = sockets[sockets.size() - 1]
+		check(not feed.presence.is_empty() and not feed.nation_data.is_empty() and feed.city_topic == "city:forgehaven", "%s: city roster and nation snapshot stored" % reason)
+		s.push(_err(reason, "city:stonehearth", true))
+		s.push(_err(reason, "nation:korund", true))
+		feed.step(0.016)
+		check(feed.presence_refused == "" and feed.nation_refused == "" and not feed.presence.is_empty() and not feed.nation_data.is_empty(), "%s: stale error topics for a left city or nation are ignored" % reason)
+		s.push(_err(reason, "city:forgehaven", true))
+		feed.step(0.016)
+		check(feed.presence_refused == reason and feed.presence.is_empty(), "%s: a city-topic error refuses city presence" % reason)
+		check(feed.nation_refused == "" and not feed.nation_data.is_empty() and feed.nation_subscribed and feed.state in ["open", "live"], "%s: a city-topic error leaves nation updates and the world feed intact" % reason)
+		feed = _both_feed()
+		s = sockets[sockets.size() - 1]
+		s.push(_err(reason, "nation:aurelle", true))
+		feed.step(0.016)
+		check(feed.nation_refused == reason and feed.nation_data.is_empty(), "%s: a nation-topic error refuses nation updates" % reason)
+		check(feed.presence_refused == "" and not feed.presence.is_empty() and feed.city_subscribed and feed.state in ["open", "live"], "%s: a nation-topic error leaves city presence and the world feed intact" % reason)
+		var again: RefCounted = s
+		s.ready_state = WebSocketPeer.STATE_CLOSED
+		feed.step(0.016)
+		for i in 400:
+			feed.step(0.1)
+		for i in 400:
+			again = sockets[sockets.size() - 1]
+			again.ready_state = WebSocketPeer.STATE_OPEN
+			feed.step(0.1)
+		var subs: Array = _sent(again).filter(func(m): return typeof(m) == TYPE_DICTIONARY and m.get("type") == "subscribe")
+		check(again != s and subs.any(func(m): return m.get("topics") == ["city:forgehaven"]) and not subs.any(func(m): return m.get("topics") == ["nation:aurelle"]), "%s: after reconnect the refused nation is not re-subscribed, the city is" % reason)
+		for topic in [null, "", 7, "world"]:
+			feed = _both_feed()
+			s = sockets[sockets.size() - 1]
+			s.push(_err(reason, topic, topic != null))
+			feed.step(0.016)
+			check(feed.presence_refused == reason and feed.nation_refused == reason and feed.presence.is_empty() and feed.nation_data.is_empty() and feed.state in ["open", "live"], "%s: error topic %s falls back to refusing both, world feed stays up" % [reason, str(topic)])
+
+
+func test_nation_switch_after_refusal() -> void:
+	var feed: RefCounted = _nation_feed()
+	var s: RefCounted = sockets[sockets.size() - 1]
+	s.push(_err("forbidden"))
+	feed.step(0.016)
+	check(feed.nation_refused == "forbidden", "nation refused before the switch")
+	feed.follow_nation("korund", "")
+	var sent: Array = _sent(s).filter(func(m): return typeof(m) == TYPE_DICTIONARY and m.get("type") == "subscribe" and m.get("topics") == ["nation:korund"])
+	check(feed.nation_refused == "" and feed.nation_topic == "nation:korund" and sent.size() == 1, "nation switch after a refusal clears the refusal and subscribes to the new nation")
+	s.push(_nation_env("nation:korund", 1, NW.test_nation_snapshot("korund")))
+	feed.step(0.016)
+	check(feed.nation_data.get("nation", {}).get("id") == "korund", "the new nation snapshot after a refusal is stored")
+
+
+func test_settings_six_caps() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	var all := {"worldSnapshot": true, "citySummary": true, "realtimeWorld": true, "realtimeCity": true, "realtimeNation": true, "realtimeErrorTopic": true}
+	var scene := _scene("aurelle")
+	scene.set_settings_status({"sha": "abc", "features": all}, "1")
+	check(_settings_caps(scene) == ["worldSnapshot", "citySummary", "realtimeWorld", "realtimeCity", "realtimeNation", "realtimeErrorTopic"], "settings: all 6 capability pills, realtimeErrorTopic included: %s" % str(_settings_caps(scene)))
+	var mixed: Dictionary = all.duplicate()
+	mixed["realtimeErrorTopic"] = "true"
+	scene.set_settings_status({"sha": "abc", "features": mixed}, "1")
+	check(not _settings_caps(scene).has("realtimeErrorTopic"), "settings: realtimeErrorTopic \"true\" (string) is not enabled")
+	_drop(scene)
+	for n in ["kindle", "aurelle", "korund"]:
+		for sc in [100, 125, 150]:
+			ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+			scene = _scene(n, RS.sample_for(n))
+			for item in fixture_headlines():
+				scene._on_headline(item)
+			scene._on_presence(NW.test_presence_roster(n))
+			scene._on_nation(NW.test_nation_snapshot(n))
+			scene.set_settings_status({"sha": "2cb2eb5c23e1118756c4d0bed4da2844b04f5749", "protocol": {"min": 1, "max": 1}, "features": all}, "1")
+			scene.toggle_settings()
+			scene._process(0.016)
+			scene._update_tags()
+			var dr := _rect(scene.settings_box)
+			var clear: bool = scene.settings_box.visible and _settings_caps(scene).size() == 6 and dr.end.x <= 1280 and dr.end.y <= 800
+			var shown := 0
+			for t in scene.tag_nodes:
+				if t.visible:
+					shown += 1
+					clear = clear and not dr.intersects(t.get_global_rect())
+			for other in [scene.place_panel, scene.ticker_box, scene.hint_label.get_parent(), scene.presence_box, scene.nation_box, scene.summary_box, scene.world_button, scene.settings_button]:
+				clear = clear and not dr.intersects(_rect(other))
+			check(shown > 0 and clear, "%s text size %d%%: settings with all 6 capability pills clear of %d name tags and every HUD panel" % [n, sc, shown])
+			_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+
+
+func test_settings_esc_talk_first() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene.toggle_settings()
+	check(scene.open_talk(0) and scene.settings_open and not scene.settings_box.visible, "settings open, then talk card open: the drawer is hidden but stays open")
+	scene._unhandled_input(_esc())
+	check(scene.talking < 0 and not scene.talk_card.visible and scene.settings_open and scene.settings_box.visible, "first Esc closes the talk card and the settings drawer reappears")
+	scene._unhandled_input(_esc())
+	check(not scene.settings_open and not scene.settings_box.visible and scene.is_inside_tree(), "second Esc closes the settings drawer and stays in the walk")
 	_drop(scene)
