@@ -92,6 +92,9 @@ var intel_tab := false
 ## #1729 Armies & Congregations tab (third tab).
 var army_tab := false
 var army_seen: Array = []
+## #1729 Territory & Jobs tab (fourth tab).
+var land_tab := false
+var land_seen: Array = []
 var overview_tabs: Array = []
 var intel_seen: Array = []
 ## Whether each panel should show, from its own state; the overlay hides them while it is open.
@@ -141,6 +144,7 @@ func _ready() -> void:
 		source.loaded.connect(func(): overview.load_live(self, source, WO.gate(true, false, source.version_protocol, source.version_features)))
 		source.loaded.connect(func(): overview.load_intel(self, source, WO.intel_gate_reason(true, false, source.version_protocol, source.version_features)))
 		source.loaded.connect(func(): overview.load_army(self, source, WO.army_gate_reason(true, false, source.version_protocol)))
+		source.loaded.connect(func(): overview.load_land(self, source, WO.land_gate_reason(true, false, source.version_protocol, source.version_features)))
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
@@ -349,6 +353,7 @@ func toggle_world_overview() -> void:
 		return
 	intel_tab = false
 	army_tab = false
+	land_tab = false
 	_fill_world_overview()
 	world_overlay.visible = true
 	world_overlay.reset_size()
@@ -369,6 +374,7 @@ func show_overview_tab(tab: int, keep_focus := false) -> void:
 		keep = focused.name
 	intel_tab = tab == 1
 	army_tab = tab == 2
+	land_tab = tab == 3
 	_fill_world_overview()
 	world_overlay.reset_size()
 	_place_world()
@@ -389,11 +395,11 @@ func _fill_world_overview() -> void:
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	world_rows.add_child(tabs)
-	var names := ["Overview", "World Intel", "Armies & Congregations"]
-	var current := 2 if army_tab else 1 if intel_tab else 0
-	for i in 3:
+	var names := ["Overview", "World Intel", "Armies & Congregations", "Territory & Jobs"]
+	var current := 3 if land_tab else 2 if army_tab else 1 if intel_tab else 0
+	for i in 4:
 		var active := i == current
-		var t := _switch_button(["TabOverview", "TabIntel", "TabArmy"][i], ("✓ " if active else "") + names[i], names[i] + " tab" + (", selected" if active else ""), hud_font_size)
+		var t := _switch_button(["TabOverview", "TabIntel", "TabArmy", "TabLand"][i], ("✓ " if active else "") + names[i], names[i] + " tab" + (", selected" if active else ""), hud_font_size)
 		if active:
 			var st: StyleBoxFlat = (t.get_theme_stylebox("normal") as StyleBoxFlat).duplicate()
 			st.bg_color = Color("#1d3642")
@@ -402,11 +408,27 @@ func _fill_world_overview() -> void:
 		for code in [KEY_LEFT, KEY_RIGHT]:
 			t.gui_input.connect(func(e: InputEvent):
 				if e is InputEventKey and e.pressed and e.keycode == code:
-					show_overview_tab(clampi(i + (1 if code == KEY_RIGHT else -1), 0, 2))
+					show_overview_tab(clampi(i + (1 if code == KEY_RIGHT else -1), 0, 3))
 					get_viewport().set_input_as_handled())
 		t.pressed.connect(show_overview_tab.bind(i))
 		tabs.add_child(t)
 		overview_tabs.append(t)
+	if land_tab:
+		_overview_label("Territory & Jobs", TICKER_META)
+		var lcols := GridContainer.new()
+		lcols.columns = 2
+		lcols.add_theme_constant_override("h_separation", 16)
+		world_rows.add_child(lcols)
+		for sec in overview.land_sections():
+			var c := VBoxContainer.new()
+			c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			lcols.add_child(c)
+			for j in sec[1].size() + 1:
+				var l := _ticker_label("Row", TICKER_META if j == 0 else HINT_FG, hud_font_size)
+				l.text = sec[0] if j == 0 else sec[1][j - 1]
+				c.add_child(l)
+		world_overlay.accessibility_name = "Territory and jobs"
+		return
 	if army_tab:
 		_overview_label("Armies & Congregations", TICKER_META)
 		var acols := GridContainer.new()
@@ -1636,3 +1658,8 @@ func _refresh_intel_tab() -> void:
 		army_seen = army_now
 		if _world_open() and army_tab:
 			show_overview_tab(2, true)
+	var land_now: Array = [overview.land_state.ownership, overview.land_state.jobs]
+	if land_now != land_seen:
+		land_seen = land_now
+		if _world_open() and land_tab:
+			show_overview_tab(3, true)
