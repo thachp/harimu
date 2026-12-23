@@ -23,6 +23,10 @@ const STATUS_SLUG: Readonly<Record<number, string>> = {
   500: 'internal_error',
   503: 'unavailable',
 };
+const NON_JSON_SLUG: Readonly<Record<number, string>> = { 405: 'method_not_allowed' };
+const NON_JSON_TEXT: Readonly<Record<number, string>> = { 400: 'Bad Request', 405: 'Method not allowed.', 500: 'Internal Server Error' };
+/** The six public read GET routes whose framework errors are normalized (#1727). */
+const PUBLIC_READ_PATHS: ReadonlySet<string> = new Set(['/api/world/snapshot', '/api/cities/summary', '/api/world/squares', '/api/world/resources', '/api/world/unrest', '/api/jobs/types']);
 
 /** [ASSUMPTION] §8.1's code table is not written yet. `chat` for /api/*-chat (the spec example is chat.rate_limited);
  *  otherwise the first /api segment, hyphens as underscores. reason is the existing token, else a status slug. */
@@ -65,7 +69,7 @@ function stamp(response: Response, requestId: string, retryAfterHeader: string |
   }
 }
 
-async function enrich(request: Request, response: Response, requestId: string): Promise<{ text: string | null; retryAfterHeader?: string }> {
+async function enrich(request: Request, response: Response, requestId: string): Promise<{ text: string | null; retryAfterHeader?: string; synthesized?: boolean }> {
   const type = (response.headers.get('Content-Type') ?? '').toLowerCase();
   const json = response.status >= 400 && type.includes('json');
   let body: Record<string, unknown> | null = null;
@@ -77,6 +81,16 @@ async function enrich(request: Request, response: Response, requestId: string): 
   }
   const retry = retryPlan(response.status, response.headers, body);
   const retryAfterHeader = retry?.setHeader ? String(retry.seconds) : undefined;
+  // #1727: a framework error with no JSON body (vinext's empty 405 for an unsupported method, its empty 500 for a thrown
+  // route handler, its plain-text 400) becomes the §8.1 JSON envelope, so every /api error body validates against error.json.
+  if (!body && response.status >= 400 && request.method !== 'HEAD' && PUBLIC_READ_PATHS.has(new URL(request.url).pathname)) {
+    const slug = STATUS_SLUG[response.status] ?? NON_JSON_SLUG[response.status] ?? ('http_' + response.status);
+    const made: Record<string, unknown> = { error: NON_JSON_TEXT[response.status] ?? 'Request failed.', reason: slug };
+    made.code = errorCode(new URL(request.url).pathname, response.status, made);
+    if (retry) made.retryAfter = retry.seconds;
+    made.requestId = requestId;
+    return { text: JSON.stringify(made), retryAfterHeader, synthesized: true };
+  }
   if (!body) return { text: null, retryAfterHeader };
   const next: Record<string, unknown> = { ...body };
   let changed = false;
@@ -94,6 +108,7 @@ export async function withHttpErrorEnvelope(request: Request, response: Response
   if (enriched.text === null) return stamp(response, requestId, enriched.retryAfterHeader);
   const headers = new Headers(response.headers);
   headers.delete('Content-Length');
+  if (enriched.synthesized) headers.set('Content-Type', 'application/json');
   headers.set(REQUEST_ID_HEADER, requestId);
   if (enriched.retryAfterHeader !== undefined) headers.set('Retry-After', enriched.retryAfterHeader);
   return new Response(enriched.text, { status: response.status, statusText: response.statusText, headers });
