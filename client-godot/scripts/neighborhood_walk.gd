@@ -96,7 +96,7 @@ var nation_box: PanelContainer
 var nation_label: Label
 var nation_active := false
 ## #1729 Settings & connection status drawer (O or the "Settings (O)" button), closed by default.
-const SETTINGS_CAPS := ["worldSnapshot", "citySummary", "realtimeWorld", "realtimeCity", "realtimeNation"]
+const SETTINGS_CAPS := ["worldSnapshot", "citySummary", "realtimeWorld", "realtimeCity", "realtimeNation", "realtimeErrorTopic"]
 var settings_button: Button
 var settings_box: PanelContainer
 var settings_label: Label
