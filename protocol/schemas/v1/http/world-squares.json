@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/world/squares body. fogged is present only when Korund fog dropped squares. climate, terrainBonusPct, fortificationBonusPct and defenseBonusPct are flag-gated. zones and rules omit sea_lanes while that flag is off.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width", "height", "zones", "rules", "source", "squares"],
+  "properties": {
+    "width": { "type": "integer", "minimum": 1 },
+    "height": { "type": "integer", "minimum": 1 },
+    "source": { "enum": ["table", "seed"] },
+    "fogged": { "const": true },
+    "zones": {
+      "type": "object", "additionalProperties": false,
+      "required": ["heartland", "frontier", "wildlands", "commons"],
+      "properties": {
+        "heartland": { "type": "string" }, "frontier": { "type": "string" }, "wildlands": { "type": "string" },
+        "commons": { "type": "string" }, "sea_lanes": { "type": "string" }
+      }
+    },
+    "rules": {
+      "type": "object", "additionalProperties": false,
+      "required": ["heartland", "frontier", "wildlands", "commons"],
+      "properties": {
+        "heartland": { "type": "string" }, "frontier": { "type": "string" }, "wildlands": { "type": "string" },
+        "commons": { "type": "string" }, "sea_lanes": { "type": "string" }
+      }
+    },
+    "squares": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["x", "y", "zone", "owner", "terrain", "resource", "feature"],
+      "properties": {
+        "x": { "type": "integer", "minimum": 0 }, "y": { "type": "integer", "minimum": 0 },
+        "zone": { "enum": ["heartland", "frontier", "wildlands", "commons", "sea_lanes"] },
+        "owner": { "type": ["string", "null"] }, "terrain": { "type": "string" },
+        "resource": { "type": ["string", "null"] }, "feature": { "type": ["string", "null"] },
+        "climate": { "type": "string" },
+        "terrainBonusPct": { "type": "integer", "minimum": 0 },
+        "fortificationBonusPct": { "type": "integer", "minimum": 0 },
+        "defenseBonusPct": { "type": "integer", "minimum": 0 }
+      }
+    } }
+  }
+}

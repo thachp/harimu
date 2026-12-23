@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/jobs/types body from jobTypeCatalog. Flag off is a 404 error envelope, not this object.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["jobTypes"],
+  "properties": {
+    "jobTypes": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "name", "family", "playable", "jobs"],
+      "properties": {
+        "id": { "type": "string" }, "name": { "type": "string" },
+        "family": { "enum": ["primary", "craft-industry", "commerce", "public-service"] },
+        "playable": { "type": "boolean" },
+        "jobs": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["id", "nation", "status"],
+          "properties": {
+            "id": { "type": "string" },
+            "nation": { "enum": ["kindle", "korund", "aurelle"] },
+            "status": { "enum": ["playable", "planned"] }
+          }
+        } }
+      }
+    } }
+  }
+}
