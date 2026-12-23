@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { accountExportEnabled } from '@/lib/account-export'; // #1538
 import { briefAssemblyBallotEnabled, briefNotificationsEnabled, readBriefPetitions } from '@/lib/morning-brief-notifications'; // #1681, #1694, #1683
 import { korundBriefRationsEnabled } from '@/lib/korund-brief-rations'; // #1713
@@ -390,6 +391,7 @@ async function handlePost(request: Request) {
   } catch {
     return privateJson({ error: 'Expected valid JSON.' }, { status: 400 });
   }
+  if (body.action === 'first-week-complete' || body.action === 'government-petition' || body.action === 'create-listing' || body.action === 'buy-listing' || body.action === 'cancel-listing' || body.action === 'market-trade' || body.action === 'household-meal' || body.action === 'nation-start-work' || body.action === 'nation-claim-work' || (typeof body.action === 'string' && (body.action.startsWith('aurelle-') || body.action.startsWith('korund-')))) { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   const now = new Date().toISOString();
   // #123: while travelling, location-bound actions wait for arrival (only when HARIMU_TRAVEL_ENABLED=true).
   // #490: nation-start-work is location-bound only while its flag is on, so flag off stays a plain 404 below.

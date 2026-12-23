@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -65,6 +66,7 @@ export async function POST(request: Request) {
   if (!eligible.eligible) return json({ error: eligible.reason, verification: eligible.verification }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 1024); } catch { return json({ error: 'Expected a bounded party-list ballot command.' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   if (body.action !== 'vote' || body.electionId !== assemblyElectionIdFor(scope, assemblyTiming(bindings()), Math.floor(Date.now() / 1000)) || !validPetitionId(body.requestId) || !isParty(body.partyId)) return json({ error: 'Pick exactly one party list and use a valid ballot receipt.' }, 400);
   const now = Math.floor(Date.now() / 1000), requestId = body.requestId, partyId = body.partyId, timing = assemblyTiming(bindings()), electionId = assemblyElectionIdFor(scope, timing, now);
   const receipt = () => db.prepare('SELECT election_id,clerk_user_id,ballot_written FROM assembly_voter_receipts WHERE request_id=?').bind(requestId).first<{ election_id: string; clerk_user_id: string; ballot_written: number }>();

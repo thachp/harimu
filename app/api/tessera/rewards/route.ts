@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
   if (!isSameOriginCommand(request)) return privateJson({ error: 'Same-origin request required.' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 512); } catch { return privateJson({ error: 'Send a claim command.', reason: 'bad_request' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   const command = parseClaimCommand(body);
   if (!command) return privateJson({ error: 'Send action "claim" with an entryId and a valid requestId.', reason: 'bad_request' }, 400);
   let result: Awaited<ReturnType<typeof claimReward>>;
