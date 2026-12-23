@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 871 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 915 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -279,6 +279,16 @@ Refs #1729, #1727. ARC ruling 7792379703. Bottom right, above the walk hint: cit
 
 Refs #1729, #1727. M or the top-right **World (M)** button opens a centred overlay: the 10 nations with their capitals as buttons, active wars (attacker vs defender, status) and treaties in force (kind, nations) from `GET /api/world/snapshot`. No wars shows "No active wars"; no wars and no treaties shows "No active wars or treaties". Picking a capital switches the walk through the capital switcher and closes the overlay. Esc closes the overlay first; M closes it too. Buttons use the 3px `#f6ead3` focus ring. The World button sits left of the talk card's column. While the overlay is open, the summary card, presence panel, talk card, ticker and name tags are hidden, and the place panel and hint are hidden only if the overlay would cover them; closing it (Esc, M, the button or picking a capital) restores them. Offline fixture: `fixtures/world-snapshot.json`. A live read happens only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.worldSnapshot === true`, after the version read.
 
+## Settings and connection status drawer
+
+Refs #1729, #1727. **O** or the top-right **Settings (O)** button (left of **World (M)**) opens a compact drawer under the buttons, right-aligned. It is closed by default. O again, the button, or Esc closes it; Esc then does not leave the walk (Esc closes World Overview, then the talk card, then Settings). O is not bound to WASD, E, M or Esc. O and the button do nothing while World Overview or the talk card is open.
+
+**Connection status** comes from the `GET /api/version` read the live loader already makes (`WorldSource.version_body`): `Online · live` when that read answered with a `sha`, otherwise `Offline · fixture`. It shows `Protocol: <n>` from the `Harimu-Protocol` response header (or the body's `protocol.max`) and `Server: <sha>` (first 8 characters), or `—` offline. Capability pills list the keys among `worldSnapshot`, `citySummary`, `realtimeWorld`, `realtimeCity` and `realtimeNation` whose value is the boolean `true`; `"true"` or `1` does not count. `None` shows when none are enabled. Test-only, debug builds: `--test-settings` fills the drawer with the preview's `/api/version` values.
+
+**Text size.** `100%`, `125%` and `150%` buttons; the active one is marked `✓` with a thicker border. Choosing one rescales every HUD font (place panel, ticker, talk card, name tags, presence, nation updates, summary, World Overview, hint, buttons and the drawer), re-wraps the panel text and re-runs the layout, and sets `harimu/accessibility/text_scale`.
+
+**Hide/restore (#1787).** `visible = settings_open and not overview_open and not talk_open`. Status updates that arrive while the drawer is hidden update its text and keep it hidden. Palette `#f6ead3` on `#0b1c24` (14.62:1); buttons use the 3px `#f6ead3` focus ring.
+
 ## Known gaps
 
 - Godot has no hemisphere light. The web's `HemisphereLight` is approximated by a flat ambient; walls read slightly flatter than on the web.
@@ -314,12 +324,12 @@ Measured Dec 23, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 109,624 B | 85,627 B |
-| Linux x86_64 | folder total / zip of folder | 73,629,040 B | 28,394,674 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 110,152 B | 86,305 B |
+| Linux x86_64 | folder total / zip of folder | 73,629,568 B | 28,395,330 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 109,624 B | 85,621 B |
+| Web | `index.pck` (game data) | 110,152 B | 86,299 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,959,005 B | 10,252,303 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,959,533 B | 10,252,958 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
