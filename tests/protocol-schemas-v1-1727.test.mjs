@@ -159,3 +159,42 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live builders ma
   assert.equal('topic' in liveError, false);
   assert.equal(liveError.data.reason, 'malformed');
 });
+
+test('ARC 7995394852 (a): error.json topic accepts any valid envelope topic, including an unknown one from /api/realtime, and still rejects invalid topics', async () => {
+  const r = await localRuntime({ backend: 'sqlite' });
+  try {
+    const mod = await r.importModule('lib/realtime-world.ts');
+    const envelope = await r.importModule('lib/protocol-envelope.ts');
+    const now = 1_800_000_000;
+    const live = async (env, raw) => {
+      const sent = [];
+      const session = mod.attachRealtimeWorld({ accept() {}, send(data) { sent.push(data); } }, { env, db: r.db, now });
+      await session.onMessage(raw);
+      return sent.at(-1);
+    };
+    const ON = { HARIMU_REALTIME_ERROR_TOPIC_ENABLED: 'true' };
+    // the live unknown_topic error frame, flag on: carries topic foo:bar and validates
+    for (const raw of [JSON.stringify({ v: 1, type: 'subscribe', topics: ['foo:bar'] }), JSON.stringify({ v: 1, type: 'resync', topic: 'foo:bar' }), JSON.stringify({ v: 1, type: 'unsubscribe', topics: ['foo:bar'] })]) {
+      const frame = JSON.parse(await live(ON, raw));
+      assert.deepEqual([frame.type, frame.topic, frame.data], ['error', 'foo:bar', { error: 'Unknown topic.', reason: 'bad_topic' }]);
+      ok(schemas.error, frame);
+      assert.equal(envelope.isProtocolTopic(frame.topic), true);
+      const off = JSON.parse(await live({}, raw));
+      assert.equal('topic' in off, false, 'flag off omits topic');
+      ok(schemas.error, off);
+    }
+    // the schema pattern is exactly the envelope builder's topic rule
+    assert.equal(schemas.error.properties.topic.pattern, '^[a-z][a-z0-9_-]*(:[A-Za-z0-9_.-]+)*$');
+    for (const topic of ['world', 'city:forgehaven', 'nation:kindle', 'foo:bar', 'chat:city', 'region:a:B.c-d_e', 'player:me']) {
+      assert.equal(envelope.isProtocolTopic(topic), true, topic);
+      ok(schemas.error, { v: 1, type: 'error', topic, seq: 2, at: now, data: { error: 'Unknown topic.', reason: 'bad_topic' } });
+    }
+    // both sides: invalid topics are still rejected by error.json (and by the envelope rule)
+    for (const topic of ['nation:', 'city:', 'World', 'foo bar', '', 'FOO:bar', 'foo:', ':foo', 'foo:b ar', 7, null]) {
+      assert.equal(envelope.isProtocolTopic(topic), false, JSON.stringify(topic));
+      assert.ok(problems(schemas.error, { v: 1, type: 'error', topic, seq: 2, at: now, data: { error: 'x' } }).length > 0, `error.json must reject ${JSON.stringify(topic)}`);
+    }
+    // an error frame without topic still passes
+    ok(schemas.error, { v: 1, type: 'error', seq: 2, at: now, data: { error: 'A topic is required.', reason: 'bad_topic' } });
+  } finally { await r.close(); }
+});

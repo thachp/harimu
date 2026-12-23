@@ -27,7 +27,7 @@ test('GRAY 138 registry: dense index 137, pack length 138, preview true, product
   assert.equal(BRIEF_ASSEMBLY_BALLOT_FLAG, FLAG);
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.equal(gray.indexOf(FLAG), 137, 'GRAY 138 is zero-based index 137');
-  assert.equal(gray.length, 142); // A2 GRAY 141 at index 140, then A5 GRAY 142 at index 141
+  assert.equal(gray.length, 143); // A5 GRAY 142 at index 141, then the error topic GRAY 143 at index 142
   assert.equal(gray.indexOf('HARIMU_REALTIME_WORLD_ENABLED'), 136, '#1760 keeps GRAY 137');
   assert.equal(gray.indexOf('HARIMU_HTTP_ERROR_ENVELOPE_ENABLED'), 135, '#1757 keeps GRAY 136');
   assert.equal(gray.indexOf('HARIMU_CITY_ID_SUMMARY_ENABLED'), 134, '#1753 keeps GRAY 135');
