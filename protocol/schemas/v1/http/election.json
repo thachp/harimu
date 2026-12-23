@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/election body from readElection plus electionEligibility and verification. Signed-out callers get a 401 error envelope, not this object. A waiting ballot has null opensAt and closesAt and a null result. certification is present only while HARIMU_KINDLE_CERTIFICATION_ENABLED is on and the closed count is confirmed; result.turnout is added on that same closed certified read. certification.transition is present only during the certified transition week. nextOpen is present only while HARIMU_KINDLE_PRESIDENTIAL_NEXT_OPEN_ENABLED is on and the ballot is waiting or closed. electionEligibility.tenure and activity are present only on the Tier-1 path while those flags apply. opensAt, closesAt, certifiesAt, transition.endsAt and nextOpen.at are Unix instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "id", "candidates", "status", "opensAt", "closesAt", "voted", "result", "privacyReady", "privacyReason", "electionEligibility", "verification"],
+  "properties": {
+    "nationId": { "const": "kindle" },
+    "id": { "type": "string" },
+    "candidates": { "type": "array", "minItems": 3, "maxItems": 3, "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "name", "platform"],
+      "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "platform": { "type": "string" } }
+    } },
+    "status": { "enum": ["waiting", "open", "closed"] },
+    "opensAt": { "type": ["integer", "null"] },
+    "closesAt": { "type": ["integer", "null"] },
+    "voted": { "type": "boolean" },
+    "privacyReady": { "type": "boolean" },
+    "privacyReason": { "type": "string" },
+    "result": { "type": ["object", "null"], "additionalProperties": false, "required": ["winner", "humanBallots", "simulatedPublicUnits", "weightScale", "rounds"], "properties": {
+      "winner": { "type": ["string", "null"] },
+      "humanBallots": { "type": "integer", "minimum": 0 },
+      "simulatedPublicUnits": { "type": "integer", "minimum": 0 },
+      "weightScale": { "const": 4 },
+      "rounds": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["human", "simulatedUnits", "weightedUnits", "eliminated"],
+        "properties": {
+          "human": { "type": "object" }, "simulatedUnits": { "type": "object" }, "weightedUnits": { "type": "object" },
+          "eliminated": { "type": ["string", "null"] }
+        }
+      } },
+      "districts": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["districtId", "name", "ballots"],
+        "properties": { "districtId": { "type": "string" }, "name": { "type": "string" }, "ballots": { "type": "integer", "minimum": 1 } }
+      } },
+      "turnout": { "type": "string" }
+    } },
+    "electionEligibility": { "type": "object", "additionalProperties": false, "required": ["eligible", "scope", "reason"], "properties": {
+      "eligible": { "type": "boolean" },
+      "scope": { "enum": ["preview-citizen", "tier1"] },
+      "reason": { "type": "string" },
+      "tenure": { "type": "object", "additionalProperties": false, "required": ["eligible", "daysRemaining"], "properties": { "eligible": { "type": "boolean" }, "daysRemaining": { "type": "integer", "minimum": 0 } } },
+      "activity": { "type": "object", "additionalProperties": false, "required": ["eligible"], "properties": { "eligible": { "type": "boolean" } } }
+    } },
+    "verification": { "type": "object", "additionalProperties": false, "required": ["tier", "countedActionsEligible", "status", "reason"], "properties": {
+      "tier": { "enum": [0, 1] }, "countedActionsEligible": { "type": "boolean" },
+      "status": { "enum": ["unavailable", "required", "eligible"] }, "reason": { "type": "string" }
+    } },
+    "certification": { "type": "object", "additionalProperties": false, "required": ["state", "line", "certifiesAt"], "properties": {
+      "state": { "enum": ["awaiting", "certified"] }, "line": { "type": "string" }, "certifiesAt": { "type": "integer" },
+      "transition": { "type": "object", "additionalProperties": false, "required": ["endsAt", "line"], "properties": { "endsAt": { "type": "integer" }, "line": { "type": "string" } } }
+    } },
+    "nextOpen": { "type": "object", "additionalProperties": false, "required": ["at", "line", "proposal"], "properties": {
+      "at": { "type": "integer" }, "line": { "type": "string" }, "proposal": { "const": true }
+    } }
+  }
+}
