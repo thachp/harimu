@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/square body from readSquare plus reportsEnabled. Signed-out is 401; unenrolled is 403. postedAt is a stored unix-second instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "cityId", "messages", "present", "reportsEnabled"],
+  "properties": {
+    "nationId": { "type": "string" },
+    "cityId": { "type": "string" },
+    "present": { "type": "integer", "minimum": 0 },
+    "reportsEnabled": { "type": "boolean" },
+    "messages": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "handle", "body", "postedAt", "mine"],
+      "properties": {
+        "id": { "type": "string" }, "handle": { "type": "string" }, "body": { "type": "string" },
+        "postedAt": { "type": "integer" }, "mine": { "type": "boolean" }
+      }
+    } }
+  }
+}
