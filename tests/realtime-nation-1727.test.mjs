@@ -179,7 +179,10 @@ test('nation, world and city subscriptions on one socket keep separate state and
   assert.deepEqual([ws.att.nations.kindle.subscribed, ws.att.nations.aurelle], [false, { topic: 'nation:aurelle', seq: 1 }]);
   const nations = structuredClone(ws.att.nations);
   await on.say(ws, { type: 'unsubscribe', topics: ['world'] });
+  const citySeq = ws.att.cities['kindle:forgehaven'].seq, beforeCity = ws.sent.length;
   await on.say(ws, { type: 'resync', topic: 'city:forgehaven' });
+  assert.deepEqual(ws.frames.slice(beforeCity).map(f => [f.type, f.topic, f.seq]), [['city.presence', 'city:forgehaven', citySeq + 1]], 'nation flag on: city resync still falls through to the city hook at ++seq');
+  assert.equal(ws.att.cities['kindle:forgehaven'].seq, citySeq + 1);
   await on.say(ws, { type: 'unsubscribe', topics: ['city:forgehaven'] });
   assert.deepEqual(ws.att.nations, nations, 'world and city actions leave the nation state alone');
   await on.say(ws, { type: 'subscribe', topics: ['world'] });
