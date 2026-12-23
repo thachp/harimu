@@ -15,7 +15,7 @@
 import { flagOn } from './flag-pack.mjs';
 import { presenceHeartbeatMs, presenceStaleMs } from './city-presence.ts';
 import type { GameDatabase } from './database-contract.ts';
-import { buildEnvelope, encodeEnvelope, errorEnvelope, type ProtocolEnvelope } from './protocol-envelope.ts';
+import { buildEnvelope, encodeEnvelope, errorEnvelope, isProtocolTopic, type ProtocolEnvelope } from './protocol-envelope.ts';
 import { PROTOCOL_MAX, PROTOCOL_MIN } from './protocol-header.ts';
 import { readWorldSnapshot } from './world-snapshot.ts';
 import { withOccurredAtUnix } from './world-numeric.ts'; // #1727 item (c)
@@ -26,6 +26,9 @@ export const WORLD_TOPIC = 'world';
 /** Worker → WorldRealtime only. GET /api/realtime never forwards a non-upgrade, so a client cannot post here. */
 export const HEADLINE_FANOUT_PATH = '/internal/world-headlines';
 export const realtimeWorldEnabled = (env: unknown) => flagOn(env, REALTIME_WORLD_FLAG);
+/** #1727: error frames scoped to a topic carry that topic (top-level, as protocol/schemas/v1/error.json allows) while GRAY 143 is on. */
+export const REALTIME_ERROR_TOPIC_FLAG = 'HARIMU_REALTIME_ERROR_TOPIC_ENABLED';
+export const realtimeErrorTopicEnabled = (env: unknown) => flagOn(env, REALTIME_ERROR_TOPIC_FLAG);
 
 type HeadlineRow = { kind: string; headline: string; detail: string; location: string | null; occurred_at: string };
 
@@ -59,7 +62,10 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
   const stamp = () => atOf(deps.now);
   const send = (message: ProtocolEnvelope) => socket.send(encodeEnvelope(message));
   const connSeq = () => ++counters.conn;
-  const fail = (error: string, reason = 'bad_topic') => send(errorEnvelope({ error, reason }, { seq: connSeq(), at: stamp() }));
+  const errorTopic = realtimeErrorTopicEnabled(deps.env);
+  const fail = (error: string, reason = 'bad_topic', topic?: unknown) => send(errorEnvelope({ error, reason },
+    { seq: connSeq(), at: stamp(), ...(errorTopic && isProtocolTopic(topic) ? { topic } : {}) })); // only a valid topic string; else omitted
+  const scoped = (topic: unknown) => (error: string, reason?: string) => fail(error, reason, topic); // the fail one requested topic's errors use
   // hello has no topic. Its seq is the connection counter, not the per-topic counter the snapshot uses.
   if (!resumed) {
     socket.accept?.();
@@ -82,7 +88,7 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
         if (topics.length === 0) { fail('A topic is required.'); return; }
         for (const topic of topics) {
           if (topic !== WORLD_TOPIC) { // unset otherControl (city flag off): the same synchronous Unknown topic error
-            if (!(deps.otherControl && await deps.otherControl(msg.type, topic, fail, stamp()))) fail('Unknown topic.');
+            if (!(deps.otherControl && await deps.otherControl(msg.type, topic, scoped(topic), stamp()))) fail('Unknown topic.', 'bad_topic', topic);
             continue;
           }
           if (msg.type === 'unsubscribe') { counters.subscribed = false; continue; } // no frame; the topic seq stays for a later resync
@@ -99,7 +105,7 @@ export function attachRealtimeWorld(socket: RealtimeSocket, deps: Deps, counters
       const topics = Array.isArray(msg.topics) ? msg.topics : (msg.topic !== undefined ? [msg.topic] : []);
       if (topics.length === 0) { fail('A topic is required.'); return; }
       for (const topic of topics) {
-        if (topic !== WORLD_TOPIC) { if (!await deps.otherTopic?.(topic, fail, stamp())) fail('Unknown topic.'); continue; }
+        if (topic !== WORLD_TOPIC) { if (!await deps.otherTopic?.(topic, scoped(topic), stamp())) fail('Unknown topic.', 'bad_topic', topic); continue; }
         const at = stamp();
         const db = deps.db ?? await deps.getDatabase!();
         delete counters.subscribed; // a subscribe counts as live again

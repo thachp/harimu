@@ -18,7 +18,7 @@
         "worldAges": { "type": "boolean" }, "faithFestivalHud": { "type": "boolean" }, "worldAtlasReads": { "type": "boolean" },
         "realtimePresence": { "type": "boolean" }, "world-read-pure": { "type": "boolean" },
         "realtimeWorld": { "type": "boolean" }, "citySummary": { "type": "boolean" }, "worldNumericFields": { "type": "boolean" },
-        "httpErrorEnvelope": { "type": "boolean" }, "realtimeCity": { "type": "boolean" }, "bearerOriginBypass": { "type": "boolean" }, "realtimeNation": { "type": "boolean" }
+        "httpErrorEnvelope": { "type": "boolean" }, "realtimeCity": { "type": "boolean" }, "bearerOriginBypass": { "type": "boolean" }, "realtimeNation": { "type": "boolean" }, "realtimeErrorTopic": { "type": "boolean" }
       }
     }
   }

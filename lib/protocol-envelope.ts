@@ -43,7 +43,7 @@ export const WORLD_TOPIC_TYPES: readonly string[] = Object.freeze(['world.snapsh
 const isMajor = (value: unknown) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 const isType = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$/.test(value);
 /** `world`, `player:me`, `city:<id>`, `region:<id>`, `nation:<id>` (A5), plus `chat:city` from the client subscribe example. */
-const isTopic = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_-]*(:[A-Za-z0-9_.-]+)*$/.test(value);
+export const isProtocolTopic = (value: unknown): value is string => typeof value === 'string' && /^[a-z][a-z0-9_-]*(:[A-Za-z0-9_.-]+)*$/.test(value);
 
 export function buildEnvelope<D>(type: string, data: D, options: { seq: number; at: number; topic?: string; v?: number }): ProtocolEnvelope<D> {
   // undefined data would be dropped by JSON.stringify, so the decoder would reject our own output; send {} instead.
@@ -66,7 +66,7 @@ export function envelopeProblem(value: unknown): string | null {
   if (!isRecord(value)) return 'not an object';
   if (!isMajor(value.v)) return 'v must be an integer from 1';
   if (!isType(value.type)) return 'type must be a dotted lower-case name';
-  if (value.topic !== undefined && !isTopic(value.topic)) return 'topic must be a topic name';
+  if (value.topic !== undefined && !isProtocolTopic(value.topic)) return 'topic must be a topic name';
   if (!isSeq(value.seq)) return 'seq must be an integer from 1';
   if (!isCount(value.at)) return 'at must be Unix seconds';
   if (!('data' in value) || value.data === undefined) return 'data is missing';

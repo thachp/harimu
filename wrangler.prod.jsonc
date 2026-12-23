@@ -349,7 +349,9 @@
       // #1727 A2 (spec §5.3 item 2): skip the same-origin checks (isSameOriginCommand, /api/presence/ws) only for a request with Authorization: Bearer <token> and no Harimu session cookie (__session). The cookie present: Origin check unchanged. Only the Origin check is skipped; auth still runs. GRAY 141 (HARIMU_GRAY_PACK_2, dense index 140). Preview-on, production-off.
       "HARIMU_BEARER_ORIGIN_BYPASS_ENABLED": "false",
       // #1727 A5 (spec §7.2): GET /api/realtime accepts subscribe, resync and unsubscribe for nation:<slug> and sends the public nation.snapshot (nation summary, its active wars and in-force treaties) (lib/realtime-nation.ts). Flag off: nation:<slug> stays the Unknown topic error, byte-identical with no extra read. GRAY 142 (HARIMU_GRAY_PACK_2, dense index 141). Preview-on, production-off.
-      "HARIMU_REALTIME_NATION_ENABLED": "false"
+      "HARIMU_REALTIME_NATION_ENABLED": "false",
+      // #1727: /api/realtime error frames for a subscribe, resync or unsubscribe that names a topic carry that topic (top-level) while this flag is on (lib/realtime-world.ts). Flag off: error frames omit topic, byte-identical. GRAY 143 (HARIMU_GRAY_PACK_2, dense index 142). Preview-on, production-off.
+      "HARIMU_REALTIME_ERROR_TOPIC_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "false",
