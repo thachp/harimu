@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/petitions body (#1782 Idempotency-Key fallback, GRAY 133). create needs title and demand; sign needs petitionId. requestId is optional in the body only when the Idempotency-Key header supplies it. Extra keys are ignored by the route, so the object stays open.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "title", "demand"],
+      "properties": {
+        "action": {"const": "create"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "title": {"type": "string"},
+        "demand": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "petitionId"],
+      "properties": {
+        "action": {"const": "sign"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "petitionId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    }
+  ]
+}

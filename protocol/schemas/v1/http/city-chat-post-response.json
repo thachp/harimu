@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/city-chat 200 body for post and delete: the caller's current-city conversation, the same view GET returns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "cityId", "messages", "reportsEnabled"],
+  "properties": {
+    "nationId": {"type": "string"},
+    "cityId": {"type": "string"},
+    "messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "handle", "body", "postedAt", "mine"],
+        "properties": {
+          "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+          "handle": {"type": "string"},
+          "body": {"type": "string"},
+          "postedAt": {"type": "integer", "minimum": 0},
+          "mine": {"type": "boolean"}
+        }
+      }
+    },
+    "reportsEnabled": {"type": "boolean"}
+  }
+}
