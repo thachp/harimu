@@ -16,6 +16,7 @@ const RS := preload("res://scripts/residents.gd")
 # from compiling, and Godot then exits 1 before scripts_load() can report exit 2 (QA3 nit 3 on #1759).
 var StubHttp: GDScript
 var CS: GDScript
+var WO: GDScript
 var WF: GDScript
 var HT: GDScript
 const RAW := "res://fixtures/raw/preview-api-world-2026-12-16T1651Z.json"
@@ -37,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 772
+const EXPECTED_CHECKS := 793
 
 
 var passed := 0
@@ -109,6 +110,9 @@ func _run() -> void:
 	test_summary_switch()
 	test_summary_layout()
 	test_summary_presence_switch()
+	await test_overview_data()
+	test_overview_scene()
+	test_overview_layout()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -138,6 +142,7 @@ func scripts_load() -> bool:
 	WF = load("res://scripts/world_feed.gd") if ResourceLoader.exists("res://scripts/world_feed.gd") else null
 	HT = load("res://scripts/headline_ticker.gd") if ResourceLoader.exists("res://scripts/headline_ticker.gd") else null
 	CS = load("res://scripts/city_summary.gd") if ResourceLoader.exists("res://scripts/city_summary.gd") else null
+	WO = load("res://scripts/world_overview.gd") if ResourceLoader.exists("res://scripts/world_overview.gd") else null
 	for key in SCRIPT_PATHS:
 		var path: String = SCRIPT_PATHS[key]
 		var script: Variant = load(path) if ResourceLoader.exists(path) else null
@@ -156,7 +161,7 @@ func scripts_load() -> bool:
 		if not known.has(c):
 			printerr("MISSING CLASS ", c)
 			ok = false
-	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS, "WF": WF, "HT": HT, "CS": CS, "SS": StubSocket}
+	var preloaded := {"WL": WL, "WS": WS, "PD": PD, "NW": NW, "SH": StubHttp, "RS": RS, "WF": WF, "HT": HT, "CS": CS, "WO": WO, "SS": StubSocket}
 	for key in preloaded:
 		var ps: Variant = preloaded[key]
 		if ps == null or not (ps is GDScript) or not ps.can_instantiate():
@@ -1544,3 +1549,82 @@ func test_summary_presence_switch() -> void:
 	s.push(JSON.stringify({"v": 1, "type": "city.presence", "topic": "city:forgehaven", "seq": 9, "at": 1, "data": {"count": 2, "members": []}}))
 	feed.step(0.016)
 	check(feed.presence.is_empty(), "a late city.presence for the old city is ignored")
+
+
+func _wo_key(scene: Node, code: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.physical_keycode = code
+	e.pressed = true
+	scene._unhandled_input(e)
+
+
+func test_overview_data() -> void:
+	var wo: RefCounted = WO.from_fixture()
+	var raw: Variant = JSON.parse_string(FileAccess.get_file_as_string("res://fixtures/raw/preview-api-world-snapshot-2026-12-16T2258Z.json"))
+	check(wo.data == raw and wo.data.nations.size() == 10, "overview fixture is the checked-in preview /api/world/snapshot capture, 10 nations")
+	var on := {"worldSnapshot": true}
+	check(WO.gate(false, false, "1", on) != "" and WO.gate(true, true, "1", on) != "" and WO.gate(true, false, "", on) != "", "world/live off, offline, or no Harimu-Protocol: 1: fixture")
+	check(WO.gate(true, false, "1", {"citySummary": true}) != "" and WO.gate(true, false, "1", {"worldSnapshot": "true"}) != "" and WO.gate(true, false, "1", on) == "", "worldSnapshot must be boolean true for the live read")
+	var parts: Dictionary = wo.lines()
+	check(parts.nations.size() == 10 and parts.nations[0].text == "Kindle Republic · Forgehaven", "nations listed with their capitals")
+	check(parts.wars.is_empty() and parts.treaties.size() == wo.data.treaties.size() and parts.treaties[0].begins_with("Non Aggression · "), "fixture: no wars, real treaties")
+	var stubbed: RefCounted = WO.from_fixture()
+	stubbed.data = stubbed.data.duplicate()
+	stubbed.data.wars = [{"attacker": "kindle", "defender": "korund", "status": "active", "declaredAt": 1797461914}]
+	check(stubbed.lines().wars == ["Kindle Republic vs Korund · active"], "stubbed war: attacker vs defender and status")
+	var live: RefCounted = WO.from_fixture()
+	var source: RefCounted = WS.from_fixture()
+	var stub := _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(["Harimu-Protocol: 1"]), "body": JSON.stringify(stubbed.data)})
+	live.transport = func(_h): return stub
+	await live.load_live(root, source, "")
+	check(live.reads == 1 and live.live_ok and live.data.wars.size() == 1 and stub.url.ends_with("/api/world/snapshot") and stub.headers.has("Harimu-Protocol: 1"), "live read: GET /api/world/snapshot with Harimu-Protocol: 1")
+	var closed: RefCounted = WO.from_fixture()
+	await closed.load_live(root, source, "overview fixture (world/live=false)")
+	check(closed.reads == 0, "gate closed: no snapshot request")
+
+
+func test_overview_scene() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	check(not scene.world_overlay.visible and scene.overview.reads == 0 and scene.world_button.focus_mode == Control.FOCUS_ALL, "default: overlay closed, no live read, World (M) button focusable")
+	_wo_key(scene, KEY_M)
+	check(scene.world_overlay.visible and scene.capital_buttons.size() == 10 and scene.capital_buttons[0].has_focus(), "M opens the overlay; focus moves to the first capital")
+	var texts: Array = scene.world_rows.get_children().filter(func(c): return c is Label).map(func(c): return c.text)
+	check(texts.has("No active wars") and texts.has("Treaties"), "fixture overlay: No active wars, then the treaties")
+	_wo_key(scene, KEY_ESCAPE)
+	check(not scene.world_overlay.visible and scene.world_button.has_focus(), "Esc closes the overlay and does not leave the walk")
+	scene.world_button.pressed.emit()
+	check(scene.world_overlay.visible, "the World (M) button opens the overlay")
+	scene.capital_buttons[3].pressed.emit()
+	check(scene.nation_id == "korund" and not scene.world_overlay.visible and ProjectSettings.get_setting("harimu/walk/nation") == "korund", "picking Korund · Stonehearth switches the walk and closes the overlay")
+	check(scene.summary.summary.nationId == "korund", "the summary card follows the picked capital")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", saved)
+
+
+func test_overview_layout() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for sc in [100, 125, 150]:
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+		var scene := _scene("aurelle", RS.sample_for("aurelle"))
+		for item in fixture_headlines():
+			scene._on_headline(item)
+		scene._on_presence(NW.test_presence_roster("aurelle"))
+		scene.talk_card.visible = true
+		scene._process(0.016)
+		scene._update_tags()
+		scene._place_world()
+		var br := _rect(scene.world_button)
+		var clear: bool = br.position.x >= 0 and br.end.x <= 1280
+		for t in scene.tag_nodes:
+			clear = clear and (not t.visible or not br.intersects(t.get_global_rect()))
+		for other in [scene.ticker_box, scene.hint_label.get_parent(), scene.talk_card, scene.place_panel, scene.presence_box, scene.summary_box]:
+			clear = clear and not br.intersects(_rect(other))
+		check(clear, "text scale %d: closed World (M) button clear of name tags, ticker, hint, talk card, place, presence and summary" % sc)
+		scene.toggle_world_overview()
+		scene._place_world()
+		var orr := _rect(scene.world_overlay)
+		check(orr.position.x >= 0 and orr.position.y >= 0 and orr.end.x <= 1280 and orr.end.y <= 800, "text scale %d: open overlay fits inside 1280x800 (%s)" % [sc, str(orr)])
+		_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)

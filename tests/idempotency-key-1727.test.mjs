@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -119,8 +119,11 @@ async function loadWorker(r) {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   const compile = file => ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const flagPackUrl = JSON.stringify(new URL('../lib/flag-pack.mjs', import.meta.url).href);
-  const urls = {};
-  for (const name of ['protocol-header', 'http-error-envelope']) { const dest = join(dir, `${name}.mjs`); urls[name] = pathToFileURL(dest).href; await writeFile(dest, compile(`lib/${name}.ts`).replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`)); }
+  // #1509: compiled copies go into the mkdtemp dir, via named variables derived from `dir` (as in tests/protocol-header-1744.test.mjs).
+  const protocolUrl = pathToFileURL(join(dir, 'protocol-header.mjs')).href, envelopeUrl = pathToFileURL(join(dir, 'http-error-envelope.mjs')).href;
+  const urls = { 'protocol-header': protocolUrl, 'http-error-envelope': envelopeUrl };
+  await writeFile(new URL(protocolUrl), compile('lib/protocol-header.ts').replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`));
+  await writeFile(new URL(envelopeUrl), compile('lib/http-error-envelope.ts').replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`));
   globalThis.__idem1727 = { env: null, route: (await r.importModule('app/api/petitions/route.ts')).POST };
   const stubs = {
     'vinext/server/app-router-entry': `export default { async fetch(request) { return globalThis.__idem1727.route(request); } };`,
@@ -141,11 +144,12 @@ async function loadWorker(r) {
     return `from ${JSON.stringify('data:text/javascript,' + encodeURIComponent('export default {};' + names.map(n => `export const ${n} = undefined;`).join('')))}`;
   });
   const file = join(dir, 'entry.mjs'); await writeFile(file, ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText);
-  return (await import(pathToFileURL(file).href)).default;
+  const worker = (await import(pathToFileURL(file).href)).default;
+  return Object.assign(worker, { dir });
 }
 
 test('#1727 worker dispatch: GRAY 133 on returns the §8.1 envelope for mismatch and malformed headers; flag off ignores the header', async t => {
-  const f = await family(t, 'petitions'); let g; const worker = await loadWorker(f.r);
+  const f = await family(t, 'petitions'); let g; const worker = await loadWorker(f.r); t.after(() => rm(worker.dir, { recursive: true, force: true }));
   const send = async (env, body, key) => {
     globalThis.__idem1727.env = env; for (const k of [FLAG, ENVELOPE]) { f.r.setFixtureEnv(k, env[k]); g?.r.setFixtureEnv(k, env[k]); }
     const headers = { Origin: 'https://fixture.invalid', 'Content-Type': 'application/json', ...(key === undefined ? {} : { 'Idempotency-Key': key }) };

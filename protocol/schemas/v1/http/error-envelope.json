@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "§8.1 HTTP error body. error is always present. code, requestId and retryAfter are added when HARIMU_HTTP_ERROR_ENVELOPE_ENABLED is on. min and max are on the live protocol 426, which the spec example does not list.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["error"],
+  "properties": {
+    "error": { "type": "string" },
+    "reason": { "type": "string" },
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" },
+    "retryAfter": { "type": "integer", "minimum": 0 },
+    "requestId": { "type": "string" },
+    "details": { "type": "object" },
+    "min": { "type": "integer", "minimum": 1 },
+    "max": { "type": "integer", "minimum": 1 }
+  }
+}
