@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 772 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 793 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -39,6 +39,8 @@ They are outside the `tests/*.test.mjs` glob on purpose: the spike adds nothing 
 | `scripts/world_feed.gd` | Realtime world feed (off by default): gate, `/api/realtime` WebSocket, seq rules, reconnect and the HTTPS `/api/world/snapshot` fallback |
 | `scripts/city_summary.gd` | City summary card data: gate, fixture, live `GET /api/cities/summary` read |
 | `fixtures/city-summaries.json` | The 10 capital summaries captured from preview `GET /api/cities/summary` (Dec 17, 2026 02:05 UTC) |
+| `scripts/world_overview.gd` | World Overview overlay data: gate, fixture, live `GET /api/world/snapshot` read |
+| `fixtures/world-snapshot.json` | Copy of `fixtures/raw/preview-api-world-snapshot-2026-12-16T2258Z.json`, packed for the overlay |
 | `scripts/headline_ticker.gd` | Headline ticker queue: order, repeats, reading time, hand wrap |
 | `scripts/place_data.gd` | Reads `data/*.json` |
 | `scripts/residents.gd` | Reads a server resident list (GET /api/city `coResidents`); reads the test-only AI sample for tests |
@@ -261,6 +263,10 @@ Test-only, debug builds: `--test-presence` shows the panel with the capital's AI
 
 Refs #1729, #1727. ARC ruling 7792379703. Bottom right, above the walk hint: city name, nation and role, the nation's population from the world snapshot, shown as "<nation name> population <n>", tier and districts. `GET /api/cities/summary` returns no population. Live read only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.citySummary === true`; otherwise, and on any failed read, the fixture. **Previous** and **Next** buttons switch capitals (Tab, Enter or Space; 3px `#f6ead3` focus ring). A switch rebuilds the world and residents, returns to spawn, sets `harimu/walk/nation`, reloads the summary and, if presence is active, clears the old roster and subscribes to the new `city:<slug>`; late `city.presence` for the old city is ignored. No city `unsubscribe` is sent, because dev (#1774) answers a city unsubscribe with `Unknown topic.`
 
+## World Overview overlay
+
+Refs #1729, #1727. M or the top-right **World (M)** button opens a centred overlay: the 10 nations with their capitals as buttons, active wars (attacker vs defender, status) and treaties in force (kind, nations) from `GET /api/world/snapshot`. No wars shows "No active wars"; no wars and no treaties shows "No active wars or treaties". Picking a capital switches the walk through the capital switcher and closes the overlay. Esc closes the overlay first; M closes it too. Buttons use the 3px `#f6ead3` focus ring. The World button sits left of the talk card's column. Offline fixture: `fixtures/world-snapshot.json`. A live read happens only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.worldSnapshot === true`, after the version read.
+
 ## Known gaps
 
 - Godot has no hemisphere light. The web's `HemisphereLight` is approximated by a flat ambient; walls read slightly flatter than on the web.
@@ -296,12 +302,12 @@ Measured Dec 16, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 91,640 B | 73,059 B |
-| Linux x86_64 | folder total / zip of folder | 73,611,056 B | 28,382,018 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 104,024 B | 80,031 B |
+| Linux x86_64 | folder total / zip of folder | 73,623,440 B | 28,389,084 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 91,640 B | 73,053 B |
+| Web | `index.pck` (game data) | 104,024 B | 80,025 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,941,020 B | 10,239,646 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,953,405 B | 10,246,712 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
