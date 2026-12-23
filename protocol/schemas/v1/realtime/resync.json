@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 client resync (#1774 world, #1780 city:<slug>, #1785 nation:<slug>): {v, type, topic}. The live parser reads topic only. Nation slugs are the catalog ids in lib/realtime-nation.ts. A missing v is accepted by the parser and is not this schema. A successful reply is world.snapshot, city.presence or nation.snapshot, not a type resync frame. The live producer on this tree does not emit type resync.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type", "topic"],
+  "properties": {
+    "v": { "const": 1 },
+    "type": { "const": "resync" },
+    "topic": { "type": "string", "pattern": "^(world|city:[a-z0-9-]{1,64}|nation:(kindle|korund|aurelle|fulmara|meridian|confluence|ilmar|hoarvale|veldwood|varkand))$" }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "§8.1 HTTP error body while HARIMU_HTTP_ERROR_ENVELOPE_ENABLED (GRAY 136) is on. error, code and requestId are always present. retryAfter is on 429 or 503 when Retry-After is delta-seconds. min and max are on the live protocol 426. applyHttpErrorEnvelope keeps route-specific keys such as test, label and woundedUntil, so additionalProperties is true. Flag-off bodies omit code and requestId; those stay on error-envelope.json.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["error", "code", "requestId"],
+  "properties": {
+    "error": { "type": "string" },
+    "reason": { "type": "string" },
+    "code": { "type": "string", "pattern": "^[a-z][a-z0-9_]*\\.[a-z][a-z0-9_]*$" },
+    "retryAfter": { "type": "integer", "minimum": 0 },
+    "requestId": { "type": "string" },
+    "details": { "type": "object" },
+    "min": { "type": "integer", "minimum": 1 },
+    "max": { "type": "integer", "minimum": 1 }
+  }
+}
