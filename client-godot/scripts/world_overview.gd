@@ -158,3 +158,92 @@ func intel_lines() -> Array:
 	else:
 		out.append(["Resources unavailable offline" if intel_gate == "offline" else "Resources unavailable", false])
 	return out
+
+
+## #1729 Armies & Congregations tab: GET /api/army/positions (HARIMU_ARMY_MAP_ENABLED), GET /api/army/battles
+## (HARIMU_ARMY_BATTLES_ENABLED) and GET /api/congregations (public panel; enabled=false while HARIMU_FAITH_ENABLED is off).
+## None of these flags is in /api/version features, so a flag-off 404 shows as unavailable. Each read is independent.
+const ARMY_PATHS := {"positions": "/api/army/positions", "battles": "/api/army/battles", "congregations": "/api/congregations"}
+const ARMY_KEYS := {"positions": "units", "battles": "battles", "congregations": "congregations"}
+var army := {"positions": {}, "battles": {}, "congregations": {}}
+var army_state := {"positions": "", "battles": "", "congregations": ""}
+var army_reads := 0
+var army_gate := "offline"
+
+
+static func army_gate_reason(live: bool, offline: bool, protocol: String) -> String:
+	if not live or offline:
+		return "offline"
+	return "" if protocol == WorldSource.PROTOCOL_VERSION else "unavailable"
+
+
+static func valid_army(kind: String, d: Variant) -> bool:
+	if typeof(d) != TYPE_DICTIONARY or typeof(d.get(ARMY_KEYS[kind])) != TYPE_ARRAY:
+		return false
+	return kind != "congregations" or typeof(d.get("enabled")) == TYPE_BOOL
+
+
+func load_army(host: Node, source: WorldSource, gate_reason: String) -> void:
+	army_gate = gate_reason
+	if gate_reason != "":
+		return
+	for kind in ARMY_PATHS:
+		_read_army(host, source, kind)
+
+
+func _read_army(host: Node, source: WorldSource, kind: String) -> void:
+	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
+	request.timeout = source.timeout
+	host.add_child(request)
+	army_reads += 1
+	if request.request(source.base_url + ARMY_PATHS[kind], PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+		request.queue_free()
+		army_state[kind] = "unavailable"
+		return
+	var answer: Array = await request.request_completed
+	request.queue_free()
+	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
+	if valid_army(kind, parsed):
+		army[kind] = parsed
+		army_state[kind] = "live"
+	else:
+		army_state[kind] = "unavailable"
+
+
+func _fallback(kind: String, what: String) -> Array:
+	return [] if army_state[kind] == "live" else ["%s unavailable offline" % what if army_gate == "offline" else "%s unavailable" % what]
+
+
+## Armies & Congregations sections: one [heading, lines] per column. Lists longer than 6 show 5 lines and "+N more".
+func army_sections() -> Array:
+	var pos: Array = _fallback("positions", "Army positions")
+	var units: Array = army.positions.get("units", []) if army_state.positions == "live" else []
+	for u in units:
+		if typeof(u) == TYPE_DICTIONARY:
+			var toward := str(u.get("towardNationId")) if u.get("towardNationId") != null else ""
+			pos.append("%s · %s%s" % [str(u.get("name", "")), str(u.get("status", "")), " toward " + _nation_name(toward) if toward != "" else ""])
+	if army_state.positions == "live" and units.is_empty():
+		pos.append("No army units")
+	var bat: Array = _fallback("battles", "Battles")
+	var battles: Array = army.battles.get("battles", []) if army_state.battles == "live" else []
+	for b in battles:
+		if typeof(b) == TYPE_DICTIONARY:
+			bat.append("%s vs %s · %s" % [_nation_name(str(b.get("attackerNationId", ""))), _nation_name(str(b.get("defenderNationId", ""))), str(b.get("status", "")).replace("_", " ")])
+	if army_state.battles == "live" and battles.is_empty():
+		bat.append("No active battles")
+	var con: Array = _fallback("congregations", "Congregations")
+	var list: Array = army.congregations.get("congregations", []) if army_state.congregations == "live" else []
+	for c in list:
+		if typeof(c) == TYPE_DICTIONARY:
+			var off: Variant = c.get("officiant")
+			var who := str(off.get("name")) if typeof(off) == TYPE_DICTIONARY and off.get("name") != null else ""
+			con.append("%s · %s · %d members%s" % [str(c.get("faithName", "")), str(c.get("cityName", "")), int(c.get("members", 0)), " · officiant " + who if who != "" else ""])
+	if army_state.congregations == "live" and not army.congregations.get("enabled", false):
+		con = ["Congregations are off"]
+	elif army_state.congregations == "live" and list.is_empty():
+		con.append("No congregations")
+	var out: Array = []
+	for sec in [["Army positions", pos], ["Battles", bat], ["Congregations", con]]:
+		var lines: Array = sec[1]
+		out.append([sec[0], lines.slice(0, 5) + ["+%d more" % (lines.size() - 5)] if lines.size() > 6 else lines])
+	return out
