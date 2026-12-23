@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 793
+const EXPECTED_CHECKS := 806
 
 
 var passed := 0
@@ -113,6 +113,8 @@ func _run() -> void:
 	await test_overview_data()
 	test_overview_scene()
 	test_overview_layout()
+	await test_overview_failed_read()
+	test_overview_here_marker()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -1626,5 +1628,58 @@ func test_overview_layout() -> void:
 		scene._place_world()
 		var orr := _rect(scene.world_overlay)
 		check(orr.position.x >= 0 and orr.position.y >= 0 and orr.end.x <= 1280 and orr.end.y <= 800, "text scale %d: open overlay fits inside 1280x800 (%s)" % [sc, str(orr)])
+		scene._process(0.016)
+		scene._update_tags()
+		var panels: Array = [scene.ticker_box, scene.hint_label.get_parent(), scene.talk_card, scene.place_panel, scene.presence_box, scene.summary_box, scene.tag_layer]
+		var overlap := false
+		var shown_tags := 0
+		for c in panels:
+			overlap = overlap or (c.visible and orr.intersects(_rect(c)))
+		for t in scene.tag_nodes:
+			shown_tags += 1 if t.visible and t.is_visible_in_tree() else 0
+			overlap = overlap or (t.is_visible_in_tree() and orr.intersects(t.get_global_rect()))
+		check(not overlap and not scene.summary_box.visible and not scene.tag_layer.visible, "text scale %d: open overlay does not intersect any visible HUD panel or name tag (%d tags visible)" % [sc, shown_tags])
+		scene.toggle_world_overview()
+		scene._process(0.016)
+		scene._update_tags()
+		var restored: bool = scene.summary_box.visible and scene.ticker_box.visible and scene.talk_card.visible and scene.presence_box.visible and scene.place_panel.visible and scene.tag_layer.visible
+		check(restored and scene.tag_nodes.any(func(t): return t.is_visible_in_tree()), "text scale %d: closing the overlay restores the summary card, ticker, talk card, presence panel and name tags" % sc)
 		_drop(scene)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
+
+
+func test_overview_failed_read() -> void:
+	var fixture: Dictionary = WO.from_fixture().data
+	var source: RefCounted = WS.from_fixture()
+	var cases := [
+		["404", {"result": HTTPRequest.RESULT_SUCCESS, "code": 404, "headers": PackedStringArray(), "body": "{\"error\":\"Not found.\"}"}],
+		["transport error", {"result": HTTPRequest.RESULT_CANT_CONNECT, "code": 0, "headers": PackedStringArray(), "body": JSON.stringify(fixture)}],
+		["bad JSON", {"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(), "body": "not json"}],
+		["no nations", {"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(), "body": "{\"gameDay\": 1, \"treaties\": []}"}],
+	]
+	for c in cases:
+		var wo: RefCounted = WO.from_fixture()
+		var stub := _summary_stub(c[1])
+		wo.transport = func(_h): return stub
+		await wo.load_live(root, source, "")
+		var parts: Dictionary = wo.lines()
+		check(wo.reads == 1 and not wo.live_ok and wo.data == fixture and parts.nations.size() == 10 and parts.treaties.size() == fixture.treaties.size(), "failed live read (%s): the fixture stays, with its nations and treaties" % c[0])
+
+
+func test_overview_here_marker() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	var scene := _scene("aurelle")
+	scene.toggle_world_overview()
+	var marked: Array = scene.capital_buttons.filter(func(b): return b.text.ends_with(" (here)"))
+	check(marked.size() == 1 and marked[0].name == "Capital_aurelle", "the (here) marker is on the active nation's button (Aurelle)")
+	scene._pick_capital("korund")
+	scene.toggle_world_overview()
+	marked = scene.capital_buttons.filter(func(b): return b.text.ends_with(" (here)"))
+	check(scene.nation_id == "korund" and marked.size() == 1 and marked[0].name == "Capital_korund", "after picking Korund, (here) moves to Korund and leaves Aurelle")
+	scene.toggle_world_overview()
+	scene.switch_capital(1)
+	scene.toggle_world_overview()
+	marked = scene.capital_buttons.filter(func(b): return b.text.ends_with(" (here)"))
+	check(scene.nation_id != "korund" and marked.size() == 1 and marked[0].name == "Capital_" + scene.nation_id, "after Next capital, (here) is on the new nation only")
+	_drop(scene)
+	ProjectSettings.set_setting("harimu/walk/nation", saved)

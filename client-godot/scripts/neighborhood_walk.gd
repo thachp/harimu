@@ -87,6 +87,8 @@ var world_button: Button
 var world_overlay: PanelContainer
 var world_rows: VBoxContainer
 var capital_buttons: Array = []
+## HUD panels hidden while the modal overlay is open, with the visibility to restore.
+var world_hidden := {}
 
 
 func _ready() -> void:
@@ -167,7 +169,7 @@ func _on_summary(data: Dictionary) -> void:
 	var width := ticker_text_width()
 	summary_label.text = "\n".join(lines.map(func(l): return _wrap_label(summary_label, l, width)))
 	summary_box.accessibility_name = "City summary: " + ", ".join(lines)
-	summary_box.visible = not lines.is_empty()
+	summary_box.visible = not lines.is_empty() and not world_hidden.has(summary_box)
 	summary_box.reset_size()
 	_place_summary()
 
@@ -304,7 +306,7 @@ func _overview_label(text: String, color := HINT_FG) -> Label:
 
 func toggle_world_overview() -> void:
 	if world_overlay.visible:
-		world_overlay.visible = false
+		_close_world_overview()
 		world_button.grab_focus()
 		return
 	for c in world_rows.get_children():
@@ -338,12 +340,37 @@ func toggle_world_overview() -> void:
 	world_overlay.visible = true
 	world_overlay.reset_size()
 	_place_world()
+	_hide_under_world()
 	if not capital_buttons.is_empty():
 		capital_buttons[0].grab_focus()
 
 
-func _pick_capital(id: String) -> void:
+## Hide the competing HUD panels and name tags while the modal overlay is open.
+func _hide_under_world() -> void:
+	world_hidden = {}
+	var panels: Array = [summary_box, presence_box, talk_card, ticker_box, tag_layer, place_panel, hint_label.get_parent()]
+	var orr := _world_rect(world_overlay)
+	for c in panels:
+		var keep: bool = c in [place_panel, hint_label.get_parent()] and not orr.intersects(_world_rect(c))
+		if c != null and c.visible and not keep:
+			world_hidden[c] = true
+			c.visible = false
+
+
+func _world_rect(c: Control) -> Rect2:
+	return Rect2(c.position if c.get_parent() is CanvasLayer else c.global_position, Vector2(maxf(c.size.x, c.get_combined_minimum_size().x), maxf(c.size.y, c.get_combined_minimum_size().y)))
+
+
+func _close_world_overview() -> void:
 	world_overlay.visible = false
+	for c in world_hidden:
+		if is_instance_valid(c):
+			c.visible = true
+	world_hidden = {}
+
+
+func _pick_capital(id: String) -> void:
+	_close_world_overview()
 	go_to_nation(id)
 	world_button.grab_focus()
 
@@ -425,7 +452,7 @@ func _build_presence(layer: Node, font_size: int) -> void:
 func _on_presence(data: Dictionary) -> void:
 	if presence_box == null:
 		return
-	presence_box.visible = not data.is_empty() and int(data.get("count", 0)) >= 0 and typeof(data.get("members")) == TYPE_ARRAY
+	presence_box.visible = not data.is_empty() and int(data.get("count", 0)) >= 0 and typeof(data.get("members")) == TYPE_ARRAY and not world_hidden.has(presence_box)
 	if not presence_box.visible:
 		return
 	var lines := presence_lines(data)
@@ -1183,7 +1210,7 @@ func _update_ticker(delta: float) -> void:
 		_show_ticker_item()
 	if ticker_box == null:
 		return
-	ticker_box.visible = not ticker.current.is_empty()
+	ticker_box.visible = not ticker.current.is_empty() and not world_hidden.has(ticker_box)
 	if ticker_box.visible:
 		# Fade in only (opacity over 0.2 s), no movement. The project has no reduced-motion setting, so motion stays this subtle.
 		ticker_box.modulate.a = clampf(ticker.shown_for / TICKER_FADE, 0.0, 1.0) if not opts.has("shot") else 1.0

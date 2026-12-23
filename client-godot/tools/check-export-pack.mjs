@@ -29,11 +29,13 @@ export function listPack(buffer) {
 const EXCLUDED = [/^tests\//, /^tools\//, /^fixtures\/residents-ai-sample\.json$/, /^fixtures\/raw\//];
 const REQUIRED = [
   'fixtures/world-visitor.json',
+  'fixtures/world-snapshot.json',
+  'fixtures/city-summaries.json',
   'data/capital_profiles.json',
   'data/nation_crests.json',
   'data/place_kits.json',
   /^scenes\/neighborhood_walk\.tscn(\.remap)?$/,
-  ...['neighborhood_walk', 'walk_logic', 'world_source', 'place_data', 'residents', 'world_feed', 'headline_ticker'].map(s => new RegExp(`^scripts/${s}\\.(gd|gdc|gd\\.remap)$`)),
+  ...['neighborhood_walk', 'walk_logic', 'world_source', 'place_data', 'residents', 'world_feed', 'headline_ticker', 'city_summary', 'world_overview'].map(s => new RegExp(`^scripts/${s}\\.(gd|gdc|gd\\.remap)$`)),
 ];
 
 export function checkPack(files) {
