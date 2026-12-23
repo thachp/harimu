@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/news body from readNationalNews plus reportsEnabled. Signed-out is 401; unenrolled is 403. templatesOnly, personaMuted and planStat are flag-gated. fetchedAt and occurredAt are millisecond instants with no minimum. Player articles may add paperName, authorName, paragraphs and tag.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "title", "style", "fetchedAt", "statistics", "items", "reportsEnabled"],
+  "properties": {
+    "nationId": { "type": "string" },
+    "title": { "type": "string" },
+    "style": { "enum": ["press", "state", "court"] },
+    "fetchedAt": { "type": "integer" },
+    "statistics": { "type": "object", "additionalProperties": false, "required": ["citizens", "completedShifts", "food"], "properties": {
+      "citizens": { "type": "integer", "minimum": 0 }, "completedShifts": { "type": "integer", "minimum": 0 }, "food": { "type": "integer", "minimum": 0 }
+    } },
+    "items": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "text", "occurredAt", "source"],
+      "properties": {
+        "id": { "type": "string" }, "title": { "type": "string" }, "text": { "type": "string" },
+        "occurredAt": { "type": "integer" },
+        "source": { "enum": ["system", "deterministic", "model", "player"] },
+        "kind": { "enum": ["record", "template", "decree", "article", "player-article"] },
+        "paperName": { "type": "string" }, "authorName": { "type": "string" },
+        "paragraphs": { "type": "array", "items": { "type": "string" } }, "tag": { "type": "string" }
+      }
+    } },
+    "reportsEnabled": { "type": "boolean" },
+    "templatesOnly": { "type": "boolean" },
+    "personaMuted": { "type": "boolean" },
+    "planStat": { "type": "object", "additionalProperties": false, "required": ["resource", "output", "target", "percent", "line"], "properties": {
+      "resource": { "const": "food" }, "output": { "type": "integer", "minimum": 0 }, "target": { "type": "integer", "minimum": 1 },
+      "percent": { "type": "number" }, "line": { "type": "string" }
+    } }
+  }
+}

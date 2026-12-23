@@ -1,0 +1,52 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/city body. Signed-out is 401; unenrolled is 403. Flag-off keeps nationId, homeCityId, currentCityId, presence and coResidents. Other keys are flag-gated notes, capture history, reportsEnabled, spa, festival hosts and foundationTruce. capturedAt, returnedAt, *NextAt and foundationTruce.endsAt are stored instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "homeCityId", "currentCityId", "presence", "coResidents"],
+  "properties": {
+    "nationId": { "type": "string" },
+    "homeCityId": { "type": "string" },
+    "currentCityId": { "type": "string" },
+    "presence": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["cityId", "present"],
+      "properties": { "cityId": { "type": "string" }, "present": { "type": "integer", "minimum": 0 } }
+    } },
+    "coResidents": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["key", "name", "nationId", "kind", "status", "you"],
+      "properties": {
+        "key": { "type": "string" }, "name": { "type": "string" }, "nationId": { "type": "string" },
+        "kind": { "enum": ["human", "ai"] }, "status": { "enum": ["working", "idle"] }, "you": { "type": "boolean" },
+        "id": { "type": "string" }
+      }
+    } },
+    "reportsEnabled": { "const": true },
+    "spaWcNote": { "type": "string" },
+    "tierName": { "enum": ["Village", "Town", "City", "Metropolis"] },
+    "districtSlots": { "type": "integer", "minimum": 0 },
+    "unlocks": { "type": "array", "items": { "type": "string" } },
+    "festivalNote": { "type": "string" },
+    "specialtyRole": { "type": "string" },
+    "specialtyNote": { "type": "string" },
+    "captureNote": { "type": "string" },
+    "civicUnitNote": { "type": "string" },
+    "importsNote": { "type": "string" },
+    "populationNote": { "type": "string" },
+    "governorNote": { "type": "string" },
+    "governorAi": { "type": "boolean" },
+    "seaLanesNote": { "type": "string" },
+    "hearthNightNote": { "type": "string" },
+    "hearthNightNextAt": { "type": "integer" },
+    "grandRegattaNote": { "type": "string" },
+    "grandRegattaNextAt": { "type": "integer" },
+    "festivalHostNote": { "type": "string" },
+    "festivalHostNextAt": { "type": "integer" },
+    "captureHistory": { "type": "object", "additionalProperties": false, "required": ["heldBy", "capturedFrom", "capturedAt"], "properties": {
+      "heldBy": { "type": "string" }, "capturedFrom": { "type": "string" }, "capturedAt": { "type": "integer" },
+      "treatyReturn": { "type": "object", "additionalProperties": false, "required": ["returnedTo", "returnedAt"], "properties": { "returnedTo": { "type": "string" }, "returnedAt": { "type": "integer" } } }
+    } },
+    "foundationTruce": { "type": "object", "additionalProperties": false, "required": ["label", "notice", "endsAt", "proposal"], "properties": {
+      "label": { "type": "string" }, "notice": { "type": "string" }, "endsAt": { "type": "integer" }, "proposal": { "type": "boolean" }
+    } }
+  }
+}

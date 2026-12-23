@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/citizen body. Core fields only: aurellePlan, korundPlan, election, collectivePetitions, flags, simulation, verification, economy, market, playerMarket, government and shifts stay open because those nests grow with flags. profile is null only when the signed-in account has no citizens row. Flag-gated keys are optional.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["aurellePlan", "election", "collectivePetitions", "korundPlan", "firstWeek", "flags", "simulation", "verification", "economy", "market", "playerMarket", "government", "shifts", "profile", "plan", "decision"],
+  "properties": {
+    "aurellePlan": { "type": "object" },
+    "election": { "type": ["object", "null"] },
+    "collectivePetitions": { "type": ["object", "null"] },
+    "korundPlan": { "type": "object" },
+    "firstWeek": { "type": ["object", "null"], "additionalProperties": false, "required": ["completed"], "properties": { "completed": { "type": "array", "items": { "type": "string" } } } },
+    "flags": { "type": "object" },
+    "simulation": { "type": "object" },
+    "verification": { "type": "object" },
+    "economy": { "type": "object" },
+    "market": { "type": "object" },
+    "playerMarket": { "type": "object" },
+    "government": { "type": ["object", "null"] },
+    "shifts": { "type": "array" },
+    "profile": { "type": ["object", "null"], "additionalProperties": false, "required": ["nationId", "displayName", "capacity", "influence", "standing", "waterSecurity", "wardStability", "citizenship"], "properties": {
+      "nationId": { "type": ["string", "null"] }, "displayName": { "type": ["string", "null"] },
+      "capacity": { "type": "integer" }, "influence": { "type": "integer" }, "standing": { "type": "string" },
+      "waterSecurity": { "type": "integer", "minimum": 0, "maximum": 100 }, "wardStability": { "type": "integer", "minimum": 0, "maximum": 100 },
+      "citizenship": { "type": "object", "additionalProperties": false, "required": ["enrolledAt", "graceEndsAt", "changesRemaining", "politicalActionTaken", "canChange", "lockedReason"], "properties": {
+        "enrolledAt": { "type": "string" }, "graceEndsAt": { "type": ["string", "null"] }, "changesRemaining": { "type": "integer", "minimum": 0 },
+        "politicalActionTaken": { "type": "boolean" }, "canChange": { "type": "boolean" }, "lockedReason": { "type": ["string", "null"] }
+      } }
+    } },
+    "plan": { "type": ["object", "null"], "additionalProperties": false, "required": ["horizon", "note", "savedAt", "completedIds"], "properties": {
+      "horizon": { "type": "string" }, "note": { "type": "string" }, "savedAt": { "type": "string" }, "completedIds": { "type": "array", "items": { "type": "string" } }
+    } },
+    "decision": { "type": ["object", "null"], "additionalProperties": false, "required": ["counted", "decisionId", "optionId", "infrastructureId", "householdMemberId", "effects", "outcome", "committedAt"], "properties": {
+      "counted": { "type": "boolean" }, "decisionId": { "type": "string" }, "optionId": { "type": "string" },
+      "infrastructureId": { "type": "string" }, "householdMemberId": { "type": "string" },
+      "effects": { "type": "object", "additionalProperties": false, "required": ["capacity", "influence", "water", "stability"], "properties": {
+        "capacity": { "type": "integer" }, "influence": { "type": "integer" }, "water": { "type": "integer" }, "stability": { "type": "integer" }
+      } },
+      "outcome": { "type": "string" }, "committedAt": { "type": "string" }
+    } },
+    "openNations": { "type": "array", "items": { "type": "string" } },
+    "cycleStartAt": { "type": "integer" },
+    "shiftDay": { "type": "object", "additionalProperties": false, "required": ["started", "cap", "resetsAt"], "properties": { "started": { "type": "integer", "minimum": 0 }, "cap": { "type": "integer", "minimum": 1 }, "resetsAt": { "type": "string" } } },
+    "briefPetitions": { "type": "array" },
+    "assembly": { "type": "object" },
+    "nationWorkPlan": { "type": "object" },
+    "confluencePriceBoard": { "type": "object" },
+    "civicRank": { "type": "object" },
+    "kindleLocal": { "const": true },
+    "rankBrag": { "type": "string" },
+    "aurelleRank": { "type": "object" },
+    "householdHonors": { "type": "array" },
+    "nationalService": { "type": "object", "additionalProperties": false, "required": ["active", "endsAt"], "properties": { "active": { "type": "boolean" }, "endsAt": { "type": "integer" } } },
+    "evacuation": { "type": "object", "additionalProperties": false, "required": ["lines"], "properties": { "lines": { "type": "array" } } }
+  }
+}
