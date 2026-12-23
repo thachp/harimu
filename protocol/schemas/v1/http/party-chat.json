@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/party-chat body from readPartyChat. Flag off is a 404 error envelope, not this object. Signed-out callers get a 401 error envelope. A non-member is 403. An unknown partyId is 404. messages is empty until a current member posts. postedAt is a Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["partyId", "messages"],
+  "properties": {
+    "partyId": { "type": "string" },
+    "messages": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"],
+      "properties": {
+        "id": { "type": "string" }, "handle": { "type": "string" }, "body": { "type": "string" },
+        "postedAt": { "type": "integer" }, "mine": { "type": "boolean" }
+      }
+    } }
+  }
+}
