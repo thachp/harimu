@@ -9,8 +9,7 @@ const read = file => JSON.parse(readFileSync(new URL(`../${file}`, import.meta.u
 const errorOn = read('protocol/schemas/v1/http/error.json');
 const errorOff = read('protocol/schemas/v1/http/error-envelope.json');
 const resync = read('protocol/schemas/v1/realtime/resync.json');
-const unsubscribe = read('protocol/schemas/v1/realtime/unsubscribe.json');
-const rootUnsub = read('protocol/schemas/v1/unsubscribe.json');
+const unsubscribe = read('protocol/schemas/v1/unsubscribe.json');
 const worldSnap = read('protocol/schemas/v1/world.snapshot.json');
 const cityPresence = read('protocol/schemas/v1/city.presence.json');
 const rtError = read('protocol/schemas/v1/error.json');
@@ -81,12 +80,12 @@ test('error.json, resync.json and unsubscribe.json pin required lists and types'
   assert.ok(problems(resync, { type: 'resync', topic: 'world' }).includes('$.v required'));
   assert.ok(problems(resync, { v: 1, type: 'resync', topic: 'world', extra: 1 }).includes('$.extra unexpected'));
   assert.deepEqual(unsubscribe.required, ['v', 'type', 'topics']);
-  assert.deepEqual(unsubscribe.required, rootUnsub.required);
   assert.equal(unsubscribe.properties.type.const, 'unsubscribe');
   assert.equal(unsubscribe.properties.topics.minItems, 1);
   assert.equal(unsubscribe.properties.topics.items.pattern, resync.properties.topic.pattern);
   assert.deepEqual(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:kindle'] }), []);
   assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:KINDLE'] }).length > 0);
+  assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:atlantis'] }).length > 0);
   assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topic: 'world' }).length > 0);
   assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['world'], extra: 1 }).includes('$.extra unexpected'));
 });
