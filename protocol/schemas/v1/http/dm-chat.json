@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/dm-chat?peer= body from readDmChat plus reportsEnabled and blockedByMe. Flag off is a 404 error envelope, not this object. Signed-out callers get a 401 error envelope. A missing or self peer is a 400 error envelope. messages is empty until either citizen posts in the thread. postedAt is a Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["peerId", "messages", "reportsEnabled", "blockedByMe"],
+  "properties": {
+    "peerId": { "type": "string" },
+    "reportsEnabled": { "type": "boolean" },
+    "blockedByMe": { "type": "boolean" },
+    "messages": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"],
+      "properties": {
+        "id": { "type": "string" }, "handle": { "type": "string" }, "body": { "type": "string" },
+        "postedAt": { "type": "integer" }, "mine": { "type": "boolean" }
+      }
+    } }
+  }
+}
