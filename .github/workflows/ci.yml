@@ -71,17 +71,23 @@ jobs:
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     # #915: real multi-connection Postgres for the concurrency tests (tests/war-limits-postgres.test.mjs, #575).
-    # Throwaway runner-local service with a fixed test password; no secrets. Other Postgres tests keep using PGlite.
-    services:
-      postgres:
-        image: public.ecr.aws/docker/library/postgres:17
-        env:
-          POSTGRES_PASSWORD: pw
-        ports:
-          - 127.0.0.1:5432:5432
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    # Throwaway runner-local server with a fixed test password; no secrets. Other Postgres tests keep using PGlite.
+    # #915 CI reliability: the runner image's own PostgreSQL (ubuntu-latest ships it, service disabled by default), not a
+    # container image. Docker Hub pulls hit 429 (#1761) and anonymous public.ecr.aws pulls hit "Data limit exceeded"
+    # (ad56260e, Postgres tests 4/6), both before any test ran. No registry pull here.
     steps:
+      - name: Start runner-local PostgreSQL on 127.0.0.1:5432
+        run: |
+          set -euo pipefail
+          if ! command -v pg_lsclusters >/dev/null || [ -z "$(pg_lsclusters -h)" ]; then
+            sudo apt-get update && sudo apt-get install -y postgresql
+          fi
+          read -r pg_version pg_cluster _ < <(pg_lsclusters -h)
+          sudo pg_ctlcluster --skip-systemctl-redirect "$pg_version" "$pg_cluster" start || true
+          for _ in $(seq 1 30); do pg_isready -h 127.0.0.1 -p 5432 -q && break; sleep 1; done
+          pg_isready -h 127.0.0.1 -p 5432
+          sudo -u postgres psql -v ON_ERROR_STOP=1 -c "ALTER USER postgres WITH PASSWORD 'pw';"
+          psql 'postgres://postgres:pw@127.0.0.1:5432/postgres' -v ON_ERROR_STOP=1 -c 'SELECT version();'
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
