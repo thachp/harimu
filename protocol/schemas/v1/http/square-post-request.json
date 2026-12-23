@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/square body. post: id is the message id and request key (#1786 Idempotency-Key fallback fills an absent id, GRAY 133); text is 1-280 plain-text characters; expectedNationId is required. delete names an existing own message by id and requires expectedNationId. presence sets active and may name expectedNationId, expectedCityId or cityId. Extra keys are ignored by the route.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "text", "expectedNationId"],
+      "properties": {
+        "action": {"const": "post"},
+        "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "text": {"type": "string"},
+        "expectedNationId": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "id", "expectedNationId"],
+      "properties": {
+        "action": {"const": "delete"},
+        "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "expectedNationId": {"type": "string"}
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "active"],
+      "properties": {
+        "action": {"const": "presence"},
+        "active": {"type": "boolean"},
+        "expectedNationId": {"type": "string"},
+        "expectedCityId": {"type": "string"},
+        "cityId": {"type": "string"}
+      }
+    }
+  ]
+}
