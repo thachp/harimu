@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 954
+const EXPECTED_CHECKS := 987
 
 
 var passed := 0
@@ -132,6 +132,10 @@ func _run() -> void:
 	test_nation_switch_after_refusal()
 	test_settings_six_caps()
 	test_settings_esc_talk_first()
+	await test_intel_gate_and_reads()
+	test_intel_tabs()
+	test_intel_layout()
+	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -2137,3 +2141,116 @@ func test_settings_esc_talk_first() -> void:
 	scene._unhandled_input(_esc())
 	check(not scene.settings_open and not scene.settings_box.visible and scene.is_inside_tree(), "second Esc closes the settings drawer and stays in the walk")
 	_drop(scene)
+
+
+const WI_UNREST := '{"width":30,"height":24,"nations":[{"nationId":"kindle","unrest":65,"band":"Riot"},{"nationId":"aurelle","unrest":38,"band":"Tense"}],"cells":[],"unpublished":["korund"]}'
+const WI_RESOURCES := '{"width":30,"height":24,"cells":[],"totals":[{"resource":"stone","squares":61},{"resource":"fuel","squares":50}]}'
+
+
+func _intel_texts(scene: Node) -> Array:
+	var out: Array = []
+	for n in scene.world_rows.find_children("*", "Label", true, false):
+		out.append((n as Label).text)
+	return out
+
+
+func _key_on(c: Control, code: Key) -> void:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	c.gui_input.emit(e)
+
+
+func test_intel_gate_and_reads() -> void:
+	var on := {"mapOverlays": true}
+	check(WO.intel_gate_reason(false, false, "1", on) == "offline" and WO.intel_gate_reason(true, true, "1", on) == "offline", "intel gate: world/live off or offline/shot/bench is offline")
+	check(WO.intel_gate_reason(true, false, "", on) == "unavailable" and WO.intel_gate_reason(true, false, "1", {"mapOverlays": "true"}) == "unavailable" and WO.intel_gate_reason(true, false, "1", {}) == "unavailable", "intel gate: no Harimu-Protocol: 1, or mapOverlays not boolean true, is unavailable")
+	check(WO.intel_gate_reason(true, false, "1", on) == "", "intel gate: all conditions met opens the reads")
+	var source: RefCounted = WS.from_fixture()
+	var wo: RefCounted = WO.from_fixture()
+	var ok := {"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(["Harimu-Protocol: 1"])}
+	var su := _summary_stub(ok.merged({"body": WI_UNREST}))
+	var sr := _summary_stub(ok.merged({"body": WI_RESOURCES}))
+	wo.transport = func(_h): return su if su.calls == 0 else sr
+	await wo.load_intel(root, source, "")
+	su._answer()
+	sr._answer()
+	check(wo.intel_reads == 2 and wo.intel_state == {"unrest": "live", "resources": "live"} and su.url.ends_with("/api/world/unrest") and sr.url.ends_with("/api/world/resources") and su.headers.has("Harimu-Protocol: 1"), "intel reads: GET /api/world/unrest and /api/world/resources with Harimu-Protocol: 1")
+	check(wo.intel_lines() == [["Unrest by nation", true], ["Kindle Republic · Riot · unrest 65", false], ["Aurelle · Tense · unrest 38", false], ["Korund · not published", false], ["Resources · squares", true], ["Stone · 61", false], ["Fuel · 50", false]], "intel lines: preview unrest and resource totals, nation names from the snapshot: %s" % str(wo.intel_lines()))
+	for c in [["404", {"result": HTTPRequest.RESULT_SUCCESS, "code": 404, "headers": PackedStringArray(), "body": "{\"error\":\"Not found.\"}"}], ["bad JSON", ok.merged({"body": "not json"})], ["404 with a valid body", {"result": HTTPRequest.RESULT_SUCCESS, "code": 404, "headers": PackedStringArray(), "body": WI_UNREST}], ["wrong shape", ok.merged({"body": "{\"cells\": []}"})]]:
+		wo = WO.from_fixture()
+		su = _summary_stub(c[1])
+		sr = _summary_stub(ok.merged({"body": WI_RESOURCES}))
+		wo.transport = func(_h): return su if su.calls == 0 else sr
+		await wo.load_intel(root, source, "")
+		su._answer()
+		sr._answer()
+		check(wo.intel_state.unrest == "unavailable" and wo.intel_state.resources == "live" and wo.intel_lines().has(["Unrest unavailable", false]) and wo.intel_lines().has(["Stone · 61", false]), "unrest %s: unrest unavailable, resources still live" % c[0])
+	wo = WO.from_fixture()
+	su = _summary_stub(ok.merged({"body": WI_UNREST}))
+	sr = _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 500, "headers": PackedStringArray(), "body": ""})
+	wo.transport = func(_h): return su if su.calls == 0 else sr
+	await wo.load_intel(root, source, "")
+	su._answer()
+	sr._answer()
+	check(wo.intel_state.unrest == "live" and wo.intel_state.resources == "unavailable" and wo.intel_lines().has(["Kindle Republic · Riot · unrest 65", false]) and wo.intel_lines().has(["Resources unavailable", false]), "resources 500: resources unavailable, unrest still live")
+	wo = WO.from_fixture()
+	await wo.load_intel(root, source, "offline")
+	check(wo.intel_reads == 0 and wo.intel_lines() == [["Unrest by nation", true], ["Unrest unavailable offline", false], ["Resources · squares", true], ["Resources unavailable offline", false]], "offline: no intel reads, truthful offline text")
+	wo = WO.from_fixture()
+	await wo.load_intel(root, source, "unavailable")
+	check(wo.intel_reads == 0 and wo.intel_lines().has(["Unrest unavailable", false]), "gate closed while live: no reads, unavailable text")
+
+
+func test_intel_tabs() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene.toggle_world_overview()
+	check(scene.overview_tabs.size() == 2 and scene.overview_tabs[0].text == "✓ Overview" and scene.overview_tabs[1].text == "World Intel" and not scene.intel_tab, "overview opens on the Overview tab, marked active")
+	check(scene.overview_tabs[0].focus_mode == Control.FOCUS_ALL and scene.overview_tabs[1].focus_mode == Control.FOCUS_ALL, "tabs are keyboard focusable")
+	scene.overview_tabs[1].pressed.emit()
+	check(scene.intel_tab and scene.overview_tabs[1].text == "✓ World Intel" and scene.capital_buttons.is_empty() and _intel_texts(scene).has("Unrest unavailable offline"), "World Intel tab: shows intel, offline fallback text")
+	check(scene.world_overlay.visible and scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[1], "switching tabs keeps the overlay open and focuses the active tab")
+	_key_on(scene.overview_tabs[1], KEY_LEFT)
+	check(not scene.intel_tab and scene.overview_tabs[0].text == "✓ Overview" and not scene.capital_buttons.is_empty(), "Left arrow returns to the Overview tab")
+	_key_on(scene.overview_tabs[0], KEY_RIGHT)
+	check(scene.intel_tab, "Right arrow opens the World Intel tab")
+	scene.overview.intel = {"unrest": JSON.parse_string(WI_UNREST), "resources": JSON.parse_string(WI_RESOURCES)}
+	scene.overview.intel_gate = ""
+	scene.overview.intel_state = {"unrest": "live", "resources": "unavailable"}
+	scene._refresh_intel_tab()
+	var texts := _intel_texts(scene)
+	check(scene.intel_tab and texts.has("Kindle Republic · Riot · unrest 65") and texts.has("Resources unavailable") and scene.world_overlay.visible, "intel reads settling while the tab is open redraw it: %s" % str(texts))
+	check(not scene.summary_box.visible and not scene.tag_layer.visible, "World Intel tab keeps the HUD hidden under the overlay")
+	scene._unhandled_input(_esc())
+	check(not scene.world_overlay.visible and scene.tag_layer.visible, "Esc closes the overlay from the World Intel tab and restores the HUD")
+	scene.toggle_world_overview()
+	check(not scene.intel_tab and scene.overview_tabs[0].text == "✓ Overview", "reopening the overlay starts on the Overview tab")
+	_drop(scene)
+
+
+func test_intel_layout() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for n in ["kindle", "aurelle", "korund"]:
+		for sc in [100, 125, 150]:
+			ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+			var scene := _scene(n, RS.sample_for(n))
+			scene.overview.intel = {"unrest": JSON.parse_string(WI_UNREST), "resources": JSON.parse_string(WI_RESOURCES)}
+			scene.overview.intel_state = {"unrest": "live", "resources": "live"}
+			scene.toggle_world_overview()
+			scene.show_intel_tab(true)
+			scene._process(0.016)
+			var r := _rect(scene.world_overlay)
+			var inside: bool = r.position.x >= 0 and r.position.y >= 0 and r.end.x <= 1280 and r.end.y <= 800
+			var clear: bool = inside and not r.intersects(_rect(scene.world_button)) and not r.intersects(_rect(scene.settings_button))
+			check(clear and _intel_texts(scene).has("Stone · 61"), "%s text size %d%%: World Intel tab inside the viewport, clear of World (M) and Settings (O): %s" % [n, sc, str(r)])
+			_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+
+
+func test_bad_topic_ignored() -> void:
+	for topic in ["city:forgehaven", "nation:aurelle"]:
+		var feed: RefCounted = _both_feed()
+		var s: RefCounted = sockets[sockets.size() - 1]
+		s.push(JSON.stringify({"v": 1, "type": "error", "topic": topic, "seq": 9, "at": 1, "data": {"error": "Unknown topic.", "reason": "bad_topic"}}))
+		feed.step(0.016)
+		check(feed.presence_refused == "" and feed.nation_refused == "" and not feed.presence.is_empty() and not feed.nation_data.is_empty() and feed.city_subscribed and feed.nation_subscribed, "bad_topic error for %s is ignored: city and nation stay subscribed" % topic)

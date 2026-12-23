@@ -87,6 +87,10 @@ var world_button: Button
 var world_overlay: PanelContainer
 var world_rows: VBoxContainer
 var capital_buttons: Array = []
+## #1729 World Intel tab inside the World Overview overlay.
+var intel_tab := false
+var overview_tabs: Array = []
+var intel_seen: Array = []
 ## Whether each panel should show, from its own state; the overlay hides them while it is open.
 var presence_active := false
 var summary_active := false
@@ -132,6 +136,7 @@ func _ready() -> void:
 	_show_summary()
 	if live:
 		source.loaded.connect(func(): overview.load_live(self, source, WO.gate(true, false, source.version_protocol, source.version_features)))
+		source.loaded.connect(func(): overview.load_intel(self, source, WO.intel_gate_reason(true, false, source.version_protocol, source.version_features)))
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
@@ -338,10 +343,68 @@ func toggle_world_overview() -> void:
 		_close_world_overview()
 		world_button.grab_focus()
 		return
+	intel_tab = false
+	_fill_world_overview()
+	world_overlay.visible = true
+	world_overlay.reset_size()
+	_place_world()
+	_hide_under_world()
+	if not capital_buttons.is_empty():
+		capital_buttons[0].grab_focus()
+
+
+func show_intel_tab(intel: bool) -> void:
+	intel_tab = intel
+	_fill_world_overview()
+	world_overlay.reset_size()
+	_place_world()
+	_hide_under_world()
+	overview_tabs[1 if intel else 0].grab_focus()
+
+
+func _fill_world_overview() -> void:
 	for c in world_rows.get_children():
 		world_rows.remove_child(c)
 		c.free()
 	capital_buttons = []
+	overview_tabs = []
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", 6)
+	world_rows.add_child(tabs)
+	for i in 2:
+		var active := (i == 1) == intel_tab
+		var t := _switch_button("Tab" + ("Intel" if i == 1 else "Overview"), ("✓ " if active else "") + ("World Intel" if i == 1 else "Overview"), ("World Intel tab" if i == 1 else "Overview tab") + (", selected" if active else ""), hud_font_size)
+		if active:
+			var st: StyleBoxFlat = (t.get_theme_stylebox("normal") as StyleBoxFlat).duplicate()
+			st.bg_color = Color("#1d3642")
+			st.set_border_width_all(3)
+			t.add_theme_stylebox_override("normal", st)
+		for code in [KEY_LEFT, KEY_RIGHT]:
+			t.gui_input.connect(func(e: InputEvent):
+				if e is InputEventKey and e.pressed and e.keycode == code:
+					show_intel_tab(code == KEY_RIGHT)
+					get_viewport().set_input_as_handled())
+		t.pressed.connect(show_intel_tab.bind(i == 1))
+		tabs.add_child(t)
+		overview_tabs.append(t)
+	if intel_tab:
+		_overview_label("World Intel", TICKER_META)
+		var cols := GridContainer.new()
+		cols.columns = 2
+		cols.add_theme_constant_override("h_separation", 16)
+		world_rows.add_child(cols)
+		var col: VBoxContainer = null
+		for line in overview.intel_lines():
+			if line[1] or col == null:
+				col = VBoxContainer.new()
+				col.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+				cols.add_child(col)
+			var l := _ticker_label("Row", TICKER_META if line[1] else HINT_FG, hud_font_size)
+			l.text = line[0]
+			col.add_child(l)
+		world_overlay.accessibility_name = "World intel"
+		return
+	world_overlay.accessibility_name = "World overview"
 	var parts: Dictionary = overview.lines()
 	_overview_label("World overview · day %d" % int(overview.data.get("gameDay", 0)), TICKER_META)
 	_overview_label("Nations and capitals")
@@ -366,12 +429,6 @@ func toggle_world_overview() -> void:
 		_overview_label("Treaties")
 		for t in parts.treaties:
 			_overview_label(t)
-	world_overlay.visible = true
-	world_overlay.reset_size()
-	_place_world()
-	_hide_under_world()
-	if not capital_buttons.is_empty():
-		capital_buttons[0].grab_focus()
 
 
 ## Hide the competing HUD panels and name tags while the modal overlay is open.
@@ -1039,6 +1096,7 @@ func _process(delta: float) -> void:
 	_place_nation()
 	_place_summary()
 	_place_world()
+	_refresh_intel_tab()
 	_place_settings()
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
@@ -1526,3 +1584,11 @@ func _scale_fonts(node: Node) -> void:
 	for c in node.get_children():
 		_scale_fonts(c)
 
+
+## Intel reads finish after load: redraw the open World Intel tab when either read settles.
+func _refresh_intel_tab() -> void:
+	var now: Array = [overview.intel_state.unrest, overview.intel_state.resources]
+	if now != intel_seen:
+		intel_seen = now
+		if _world_open() and intel_tab:
+			show_intel_tab(true)

@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/army/positions body from readArmyPositions. Flag off is a 404 error envelope, not this object. supply is present only while HARIMU_ARMY_SUPPLY_ENABLED is on. supply.rangeSquares is present only while quartermaster is also on. staging is present only for a marching or staged unit while HARIMU_BATTLE_TERRAIN_ENABLED is on.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["width", "height", "units"],
+  "properties": {
+    "width": { "type": "integer", "minimum": 1 },
+    "height": { "type": "integer", "minimum": 1 },
+    "units": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["unitId", "nationId", "name", "x", "y", "status", "towardNationId"],
+      "properties": {
+        "unitId": { "type": "string" }, "nationId": { "type": "string" }, "name": { "type": "string" },
+        "x": { "type": "integer", "minimum": 0 }, "y": { "type": "integer", "minimum": 0 },
+        "status": { "enum": ["home", "marching", "staged"] },
+        "towardNationId": { "type": ["string", "null"] },
+        "supply": {
+          "type": "object", "additionalProperties": false, "required": ["cut", "cutDays", "strengthLossPct"],
+          "properties": {
+            "cut": { "type": "boolean" }, "cutDays": { "type": "integer", "minimum": 0 },
+            "strengthLossPct": { "type": "integer", "minimum": 0 }, "rangeSquares": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "staging": {
+          "type": "object", "additionalProperties": false,
+          "required": ["x", "y", "terrain", "terrainBonusPct", "fortificationBonusPct", "defenseBonusPct"],
+          "properties": {
+            "x": { "type": "integer", "minimum": 0 }, "y": { "type": "integer", "minimum": 0 },
+            "terrain": { "type": ["string", "null"] },
+            "terrainBonusPct": { "type": "integer", "minimum": 0 },
+            "fortificationBonusPct": { "type": "integer", "minimum": 0 },
+            "defenseBonusPct": { "type": "integer", "minimum": 0 }
+          }
+        }
+      }
+    } }
+  }
+}
