@@ -59,7 +59,7 @@ test('flags: GRAY 140 stays at index 139 and city resync is behind that flag', (
   assert.ok(branch.indexOf('++counters.topic') > 0);
   assert.equal(branch.indexOf('topic = 0'), -1, 'world resync still does not reset seq');
   assert.ok(branch.indexOf('deps.otherControl') > 0);
-  assert.ok(branch.indexOf("fail('Unknown topic.')") > branch.indexOf('deps.otherControl'));
+  assert.ok(branch.indexOf("fail('Unknown topic.', 'bad_topic', topic)") > branch.indexOf('deps.otherControl'));
   const door = read('lib/world-realtime-do.ts');
   const topicHook = door.indexOf('const otherTopic = realtimeCityEnabled(this.env) && readCityLocation ?');
   const controlHook = door.indexOf('const otherControl = realtimeCityEnabled(this.env) && readCityLocation ?');

@@ -34,6 +34,8 @@ export const PROTOCOL_CAPABILITIES: Readonly<Record<string, string>> = {
   bearerOriginBypass: 'HARIMU_BEARER_ORIGIN_BYPASS_ENABLED',
   // #1727 A5: realtimeNation GRAY 142.
   realtimeNation: 'HARIMU_REALTIME_NATION_ENABLED',
+  // #1727: realtimeErrorTopic GRAY 143.
+  realtimeErrorTopic: 'HARIMU_REALTIME_ERROR_TOPIC_ENABLED',
 };
 export function protocolFeatures(env: unknown): Record<string, boolean> {
   const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));

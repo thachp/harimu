@@ -63,7 +63,7 @@ const unknownError = f => [f.type, f.data.error, f.data.reason, 'topic' in f];
 
 test('flags: GRAY 142 at dense index 141, appended after GRAY 141', () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_BEARER_ORIGIN_BYPASS_ENABLED') + 1, gray.length], [141, 141, 142]);
+  assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_BEARER_ORIGIN_BYPASS_ENABLED') + 1, gray.length], [141, 141, 143]);
   assert.equal(nation.realtimeNationEnabled({}), false);
   assert.equal(nation.realtimeNationEnabled({ HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true' }) }), true);
 });

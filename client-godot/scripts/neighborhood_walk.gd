@@ -95,6 +95,17 @@ var world_edge_hidden: Array = []
 var nation_box: PanelContainer
 var nation_label: Label
 var nation_active := false
+## #1729 Settings & connection status drawer (O or the "Settings (O)" button), closed by default.
+const SETTINGS_CAPS := ["worldSnapshot", "citySummary", "realtimeWorld", "realtimeCity", "realtimeNation"]
+var settings_button: Button
+var settings_box: PanelContainer
+var settings_label: Label
+var settings_caps: HFlowContainer
+var scale_buttons: Array = []
+var settings_open := false
+var version_status := {"online": false, "protocol": "", "sha": "", "features": null}
+var last_presence: Dictionary = {}
+var last_nation: Dictionary = {}
 
 
 func _ready() -> void:
@@ -136,6 +147,9 @@ func _ready() -> void:
 		_on_presence(test_presence_roster(nation_id))
 	if test_nation_enabled(opts):
 		_on_nation(test_nation_snapshot(nation_id))
+	if live:
+		source.loaded.connect(_refresh_settings_status)
+	_refresh_settings_status()
 	if live:
 		source.loaded.connect(_refresh_place)
 		source.loaded.connect(_start_feed)
@@ -362,7 +376,7 @@ func toggle_world_overview() -> void:
 
 ## Hide the competing HUD panels and name tags while the modal overlay is open.
 func _hide_under_world() -> void:
-	for c in [summary_box, presence_box, nation_box, talk_card, ticker_box, tag_layer]:
+	for c in [summary_box, presence_box, nation_box, talk_card, ticker_box, tag_layer, settings_box]:
 		c.visible = false
 	world_edge_hidden = []
 	var orr := _world_rect(world_overlay)
@@ -389,6 +403,7 @@ func _close_world_overview() -> void:
 	talk_card.visible = talking >= 0
 	ticker_box.visible = not ticker.current.is_empty()
 	tag_layer.visible = true
+	_sync_settings()
 	for c in world_edge_hidden:
 		c.visible = true
 	world_edge_hidden = []
@@ -422,6 +437,7 @@ func _on_nation(data: Dictionary) -> void:
 	if nation_box == null:
 		return
 	nation_active = typeof(data.get("nation")) == TYPE_DICTIONARY
+	last_nation = data
 	if nation_active:
 		var nation: Dictionary = data.nation
 		var lines: Array = ["%s · day %d" % [str(nation.get("name", nation_id)), int(data.get("gameDay", 0))]]
@@ -530,6 +546,7 @@ func _build_presence(layer: Node, font_size: int) -> void:
 func _on_presence(data: Dictionary) -> void:
 	if presence_box == null:
 		return
+	last_presence = data
 	presence_active = not data.is_empty() and int(data.get("count", 0)) >= 0 and typeof(data.get("members")) == TYPE_ARRAY
 	presence_box.visible = presence_active and not _world_open()
 	if not presence_active:
@@ -785,6 +802,7 @@ func _build_hud() -> void:
 	ticker_box.get_parent().add_child(nation_box)
 	_build_summary(ticker_box.get_parent(), font_size)
 	_build_world_overview(ticker_box.get_parent(), font_size)
+	_build_settings(ticker_box.get_parent(), font_size)
 	_on_summary(summary.summary)
 	_update_prompt()
 
@@ -952,10 +970,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_world_overview()
 		get_viewport().set_input_as_handled()
 		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_O and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		toggle_settings()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("walk_back_out"):
-		# Esc closes the World Overview first, then the talk card; otherwise it leaves the walk.
+		# Esc closes the World Overview first, then the talk card, then the Settings drawer; otherwise it leaves the walk.
 		if world_overlay != null and world_overlay.visible:
 			toggle_world_overview()
+			get_viewport().set_input_as_handled()
+			return
+		if talking < 0 and settings_open:
+			toggle_settings()
 			get_viewport().set_input_as_handled()
 			return
 		if talking >= 0:
@@ -1013,6 +1039,7 @@ func _process(delta: float) -> void:
 	_place_nation()
 	_place_summary()
 	_place_world()
+	_place_settings()
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):
@@ -1188,6 +1215,7 @@ func open_talk(i: int) -> bool:
 	talk_line.text = WalkLogic.resident_card_line(person)
 	talk_badge.visible = person.get("kind") == "ai"
 	talk_card.visible = true
+	_sync_settings()
 	talk_close.grab_focus()
 	return true
 
@@ -1198,6 +1226,7 @@ func close_talk() -> void:
 	talking = -1
 	talk_card.visible = false
 	talk_close.release_focus()
+	_sync_settings()
 
 
 ## The viewer's own resident, as the web's `self` (people.findIndex(person => person.you)); -1 if none.
@@ -1307,3 +1336,193 @@ func _update_ticker(delta: float) -> void:
 		# The place panel's laid-out height, or its minimum before the first layout pass.
 		var place_h := maxf(place_panel.size.y, place_panel.get_combined_minimum_size().y)
 		ticker_box.position = Vector2(12, place_panel.position.y + place_h + 8.0)
+
+## Settings drawer: status text from GET /api/version. Online only when that read answered (a body with sha).
+func _refresh_settings_status() -> void:
+	var body: Dictionary = source.version_body
+	var online := typeof(body.get("sha")) == TYPE_STRING
+	var proto: Variant = body.get("protocol")
+	var protocol := source.version_protocol
+	if protocol == "" and typeof(proto) == TYPE_DICTIONARY and typeof(proto.get("max")) in [TYPE_INT, TYPE_FLOAT]:
+		protocol = str(int(proto.max))
+	version_status = {"online": online, "protocol": protocol, "sha": str(body.get("sha", "")), "features": source.version_features}
+	_render_settings()
+
+
+## Test-only, debug builds: --test-settings fills the drawer with the preview's /api/version shape (sha, protocol, features).
+func set_settings_status(body: Dictionary, protocol: String) -> void:
+	source.version_body = body
+	source.version_protocol = protocol
+	source.version_features = body.get("features")
+	_refresh_settings_status()
+
+
+static func test_settings_enabled(opts: Dictionary, debug := OS.is_debug_build()) -> bool:
+	return debug and opts.has("test-settings")
+
+
+func _render_settings() -> void:
+	if settings_label == null:
+		return
+	var online: bool = version_status.online
+	var sha := str(version_status.sha)
+	var lines: Array = ["Settings", "Online · live" if online else "Offline · fixture",
+		"Protocol: %s" % (version_status.protocol if online and version_status.protocol != "" else "—"),
+		"Server: %s" % (sha.left(8) if online and sha != "" and sha != "unknown" else "—"), "Capabilities:"]
+	settings_label.text = "\n".join(lines)
+	var on: Array = SETTINGS_CAPS.filter(func(k): return WorldSource.has_feature(version_status.features, k)) if online else []
+	for c in settings_caps.get_children():
+		settings_caps.remove_child(c)
+		c.free()
+	for k in (on if not on.is_empty() else ["None"]):
+		var pill := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = HINT_FG if k != "None" else HINT_BG
+		st.border_color = HINT_FG
+		st.set_border_width_all(1)
+		st.set_corner_radius_all(999)
+		st.content_margin_left = 6
+		st.content_margin_right = 6
+		pill.add_theme_stylebox_override("panel", st)
+		var l := _ticker_label("Cap_" + k, HINT_BG if k != "None" else HINT_FG, hud_font_size)
+		l.text = k
+		pill.add_child(l)
+		settings_caps.add_child(pill)
+	_sync_settings()
+	settings_box.accessibility_name = "Settings: " + ", ".join(lines.slice(1)) + ", " + (", ".join(on) if not on.is_empty() else "none")
+	settings_box.reset_size()
+
+
+func _build_settings(layer: Node, font_size: int) -> void:
+	settings_button = _switch_button("SettingsButton", "Settings (O)", "Settings and connection status (O)", font_size)
+	settings_button.pressed.connect(toggle_settings)
+	layer.add_child(settings_button)
+	settings_box = ticker_box.duplicate() as PanelContainer
+	settings_box.name = "SettingsDrawer"
+	for child in settings_box.get_children():
+		settings_box.remove_child(child)
+		child.free()
+	settings_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tight: StyleBoxFlat = (settings_box.get_theme_stylebox("panel") as StyleBoxFlat).duplicate()
+	tight.content_margin_left = 8
+	tight.content_margin_right = 8
+	tight.content_margin_top = 4
+	tight.content_margin_bottom = 4
+	settings_box.add_theme_stylebox_override("panel", tight)
+	settings_box.custom_minimum_size.x = 0
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 2)
+	settings_box.add_child(column)
+	settings_label = _ticker_label("SettingsText", HINT_FG, font_size)
+	column.add_child(settings_label)
+	settings_caps = HFlowContainer.new()
+	settings_caps.add_theme_constant_override("h_separation", 4)
+	column.add_child(settings_caps)
+	var scale_title := _ticker_label("SettingsScale", HINT_FG, font_size)
+	scale_title.text = "Text size"
+	column.add_child(scale_title)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	column.add_child(row)
+	for sc in TEXT_SCALES:
+		var b := _switch_button("Scale%d" % sc, "%d%%" % sc, "Text size %d%%" % sc, font_size)
+		b.pressed.connect(set_text_scale.bind(sc))
+		row.add_child(b)
+		scale_buttons.append(b)
+	settings_box.visible = false
+	layer.add_child(settings_box)
+	_render_settings()
+	_mark_scale()
+	if test_settings_enabled(opts):
+		set_settings_status({"sha": "2cb2eb5c23e1118756c4d0bed4da2844b04f5749", "protocol": {"min": 1, "max": 1},
+			"features": {"worldSnapshot": true, "citySummary": true, "realtimeWorld": true, "realtimeCity": true}}, "1")
+
+
+func _talk_open() -> bool:
+	return talk_card != null and talk_card.visible
+
+
+## #1787 discipline: the drawer keeps its open state; it shows only while nothing modal covers it.
+func _sync_settings() -> void:
+	if settings_box != null:
+		settings_box.visible = settings_open and not _world_open() and not _talk_open()
+		_place_settings()
+
+
+func toggle_settings() -> void:
+	if _world_open() or _talk_open():
+		return
+	settings_open = not settings_open
+	_sync_settings()
+	if settings_open:
+		scale_buttons[TEXT_SCALES.find(text_scale)].grab_focus()
+	else:
+		settings_button.grab_focus()
+
+
+func _mark_scale() -> void:
+	for i in scale_buttons.size():
+		var b: Button = scale_buttons[i]
+		var active: bool = TEXT_SCALES[i] == text_scale
+		b.text = ("✓ %d%%" % TEXT_SCALES[i]) if active else "%d%%" % TEXT_SCALES[i]
+		b.accessibility_name = "Text size %d%%%s" % [TEXT_SCALES[i], ", selected" if active else ""]
+		var st: StyleBoxFlat = (b.get_theme_stylebox("normal") as StyleBoxFlat).duplicate()
+		st.bg_color = Color("#1d3642") if active else HINT_BG
+		st.set_border_width_all(3 if active else 1)
+		b.add_theme_stylebox_override("normal", st)
+		b.add_theme_stylebox_override("hover", st)
+
+
+## Top right, left of World (M); the drawer sits under the buttons, right-aligned.
+func _place_settings() -> void:
+	if settings_button == null:
+		return
+	var bs := settings_button.get_combined_minimum_size()
+	settings_button.size = bs
+	settings_button.position = Vector2(world_button.position.x - 8.0 - bs.x, 12.0)
+	if settings_box.visible:
+		var ss := settings_box.get_combined_minimum_size()
+		settings_box.size = ss
+		var view := get_viewport().get_visible_rect().size
+		settings_box.position = Vector2(view.x - 12.0 - ss.x, 12.0 + maxf(bs.y, world_button.size.y) + 8.0)
+
+
+## Live text scale: fonts, wraps and layout of every HUD panel, the drawer included.
+func set_text_scale(scale: int) -> void:
+	if not TEXT_SCALES.has(scale):
+		return
+	text_scale = scale
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", scale)
+	hud_font_size = roundi(BASE_FONT * scale / 100.0)
+	for layer in get_children():
+		if layer is CanvasLayer:
+			_scale_fonts(layer)
+	ticker_box.custom_minimum_size.x = ticker_text_width() + 24.0
+	_show_ticker_item()
+	_on_presence(last_presence)
+	_on_nation(last_nation)
+	_on_summary(summary.summary)
+	if _world_open():
+		toggle_world_overview()
+		toggle_world_overview()
+	_render_settings()
+	_mark_scale()
+	settings_box.custom_minimum_size.x = 0
+	for box in [place_panel, ticker_box, presence_box, nation_box, summary_box, settings_box, world_button, settings_button]:
+		(box as Control).reset_size()
+	_update_tags()
+	_sync_settings()
+	_place_nation()
+	_place_presence()
+	_place_summary()
+	_place_world()
+	_place_settings()
+
+
+func _scale_fonts(node: Node) -> void:
+	if node is Label or node is Button:
+		var size := roundi(11.0 * text_scale / 100.0) if node.name == "TalkAIBadgeText" else roundi(hud_font_size * (1.25 if node.name == "TalkName" else 1.15 if node.name == "TickerTitle" else 1.0))
+		node.add_theme_font_size_override("font_size", size)
+	for c in node.get_children():
+		_scale_fonts(c)
+
