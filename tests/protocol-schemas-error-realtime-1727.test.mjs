@@ -73,7 +73,10 @@ test('error.json, resync.json and unsubscribe.json pin required lists and types'
   assert.deepEqual(problems(errorOff, { error: 'Not found.', reason: 'not_found' }), []);
   assert.deepEqual(resync.required, ['v', 'type', 'topic']);
   assert.equal(resync.properties.type.const, 'resync');
-  assert.equal(resync.properties.topic.pattern, '^(world|city:[a-z0-9-]{1,64})$');
+  assert.equal(resync.properties.topic.pattern, '^(world|city:[a-z0-9-]{1,64}|nation:(kindle|korund|aurelle|fulmara|meridian|confluence|ilmar|hoarvale|veldwood|varkand))$');
+  assert.deepEqual(problems(resync, { v: 1, type: 'resync', topic: 'nation:kindle' }), []);
+  assert.ok(problems(resync, { v: 1, type: 'resync', topic: 'nation:KINDLE' }).length > 0);
+  assert.ok(problems(resync, { v: 1, type: 'resync', topic: 'nation:atlantis' }).length > 0);
   assert.ok(problems(resync, { v: 1, type: 'resync', topics: ['world'] }).length > 0);
   assert.ok(problems(resync, { type: 'resync', topic: 'world' }).includes('$.v required'));
   assert.ok(problems(resync, { v: 1, type: 'resync', topic: 'world', extra: 1 }).includes('$.extra unexpected'));
@@ -81,7 +84,9 @@ test('error.json, resync.json and unsubscribe.json pin required lists and types'
   assert.deepEqual(unsubscribe.required, rootUnsub.required);
   assert.equal(unsubscribe.properties.type.const, 'unsubscribe');
   assert.equal(unsubscribe.properties.topics.minItems, 1);
-  assert.equal(unsubscribe.properties.topics.items.pattern, '^(world|city:[a-z0-9-]{1,64})$');
+  assert.equal(unsubscribe.properties.topics.items.pattern, resync.properties.topic.pattern);
+  assert.deepEqual(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:kindle'] }), []);
+  assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['nation:KINDLE'] }).length > 0);
   assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topic: 'world' }).length > 0);
   assert.ok(problems(unsubscribe, { v: 1, type: 'unsubscribe', topics: ['world'], extra: 1 }).includes('$.extra unexpected'));
 });
@@ -217,4 +222,25 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live GRAY 136 er
   await core.webSocketMessage(ws, JSON.stringify({ v: 1, type: 'resync' }));
   ok(rtError, ws.frames.at(-1));
   assert.deepEqual(ws.frames.at(-1).data, { error: 'A topic is required.', reason: 'bad_topic' });
+
+  const nationSockets = [];
+  const nationState = { acceptWebSocket: sock => nationSockets.push(sock), getWebSockets: () => nationSockets, setWebSocketAutoResponse() {}, getWebSocketAutoResponseTimestamp: () => null, storage: { getAlarm: async () => 1, setAlarm: async () => {} } };
+  const nationCore = new door.WorldRealtimeCore(nationState, { HARIMU_REALTIME_NATION_ENABLED: 'true' }, { getDatabase: async () => r.db, nowMs: () => 1_800_000_000_000 });
+  await nationCore.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket' } }));
+  const nationWs = nationSockets.at(-1);
+  const nationResync = { v: 1, type: 'resync', topic: 'nation:kindle' };
+  ok(resync, nationResync);
+  await nationCore.webSocketMessage(nationWs, JSON.stringify(nationResync));
+  assert.deepEqual([nationWs.frames.at(-1).type, nationWs.frames.at(-1).topic, nationWs.frames.at(-1).seq], ['nation.snapshot', 'nation:kindle', 1]);
+  assert.deepEqual(Object.keys(nationWs.frames.at(-1).data).sort(), ['asOf', 'gameDay', 'nation', 'treaties', 'wars']);
+  const nationHeld = nationWs.sent.length;
+  const nationUnsub = { v: 1, type: 'unsubscribe', topics: ['nation:kindle'] };
+  ok(unsubscribe, nationUnsub);
+  await nationCore.webSocketMessage(nationWs, JSON.stringify(nationUnsub));
+  assert.equal(nationWs.sent.length, nationHeld, 'nation unsubscribe sends no frame');
+  await nationCore.webSocketMessage(nationWs, JSON.stringify(nationResync));
+  assert.deepEqual([nationWs.frames.at(-1).type, nationWs.frames.at(-1).seq], ['nation.snapshot', 2]);
+  await nationCore.webSocketMessage(nationWs, JSON.stringify({ v: 1, type: 'resync', topic: 'nation:KINDLE' }));
+  ok(rtError, nationWs.frames.at(-1));
+  assert.deepEqual(nationWs.frames.at(-1).data, { error: 'Unknown topic.', reason: 'bad_topic' });
 });
