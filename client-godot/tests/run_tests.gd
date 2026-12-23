@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 827
+const EXPECTED_CHECKS := 871
 
 
 var passed := 0
@@ -118,6 +118,11 @@ func _run() -> void:
 	test_overview_updates_while_open()
 	test_overview_presence_changes()
 	test_overview_ticker_expiry()
+	test_nation_gate_and_stream()
+	test_nation_refused()
+	test_nation_scene()
+	test_nation_overview()
+	test_nation_layout()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -1758,3 +1763,136 @@ func test_overview_ticker_expiry() -> void:
 	scene.toggle_world_overview()
 	check(not scene.ticker_box.visible, "on close the expired ticker stays hidden immediately (no empty box)")
 	_drop(scene)
+
+
+func _nation_env(topic: String, seq: int, data: Dictionary) -> String:
+	return JSON.stringify({"v": 1, "type": "nation.snapshot", "topic": topic, "seq": seq, "at": 1797461914, "data": data})
+
+
+func _nation_feed(nation := "aurelle") -> RefCounted:
+	var feed: RefCounted = _presence_feed()
+	feed.follow_nation(nation, WF.nation_gate(true, false, "1", {"realtimeNation": true}, true))
+	return feed
+
+
+func test_nation_gate_and_stream() -> void:
+	var on := {"realtimeNation": true}
+	check(WF.nation_gate(false, false, "1", on, true) != "" and WF.nation_gate(true, true, "1", on, true) != "" and WF.nation_gate(true, false, "", on, true) != "", "nation gate: world/live off, offline, or no Harimu-Protocol: 1 keeps it off")
+	check(WF.nation_gate(true, false, "1", on, false) == "nation off (signed out)", "nation gate: signed out keeps it off")
+	check(WF.nation_gate(true, false, "1", {"realtimeCity": true}, true) != "" and WF.nation_gate(true, false, "1", {"realtimeNation": "true"}, true) != "" and WF.nation_gate(true, false, "1", {"realtimeNation": 1}, true) != "", "nation gate: realtimeNation omitted or not a boolean true keeps it off")
+	check(WF.nation_gate(true, false, "1", on, true) == "", "nation gate: all conditions met opens it")
+	var feed: RefCounted = _nation_feed()
+	var s: RefCounted = sockets[sockets.size() - 1]
+	var sent := _sent(s)
+	check(sent.any(func(m): return m.get("type") == "subscribe" and m.get("topics") == ["nation:aurelle"]), "subscribes to nation:aurelle on the world socket")
+	var snap: Dictionary = NW.test_nation_snapshot("aurelle")
+	check(snap.nation.id == "aurelle" and snap.treaties.size() == 2 and snap.wars.is_empty(), "test snapshot: Aurelle's real entry, 2 treaties, no wars")
+	s.push(_nation_env("nation:aurelle", 1, snap))
+	feed.step(0.016)
+	check(feed.nation_data.get("nation", {}).get("id") == "aurelle" and feed.nation_seq == 1, "nation.snapshot seq 1 stored")
+	var newer: Dictionary = snap.duplicate(true)
+	newer.gameDay = 774
+	s.push(_nation_env("nation:aurelle", 1, newer))
+	s.push(_nation_env("nation:aurelle", 3, newer))
+	s.push(_nation_env("nation:aurelle", 2, snap))
+	feed.step(0.016)
+	check(feed.nation_seq == 3 and int(feed.nation_data.gameDay) == 774 and feed.duplicates >= 2, "duplicate and out-of-order seq dropped; newest kept")
+	s.push(_nation_env("nation:aurelle", 4, {"nation": "bad"}))
+	feed.step(0.016)
+	check(feed.nation_seq == 3, "malformed nation.snapshot skipped")
+	var before: int = s.sent.size()
+	feed.follow_nation("korund", "")
+	sent = _sent(s).slice(before)
+	check(sent.size() == 2 and sent[0].type == "unsubscribe" and sent[0].topics == ["nation:aurelle"] and sent[1].type == "subscribe" and sent[1].topics == ["nation:korund"], "nation switch: unsubscribe nation:aurelle, then subscribe nation:korund")
+	check(feed.nation_topic == "nation:korund" and feed.nation_data.is_empty(), "nation switch clears the old nation state")
+	s.push(_nation_env("nation:aurelle", 9, snap))
+	feed.step(0.016)
+	check(feed.nation_data.is_empty(), "a late nation.snapshot for the old nation is ignored")
+	feed.follow_nation("atlantis", "")
+	check(feed.nation_topic == "", "an unknown nation slug is never subscribed")
+
+
+func test_nation_refused() -> void:
+	for reason in ["unauthorized", "forbidden"]:
+		var feed: RefCounted = _nation_feed()
+		var s: RefCounted = sockets[sockets.size() - 1]
+		s.push(JSON.stringify({"v": 1, "type": "error", "seq": 1, "at": 1, "data": {"error": "no", "reason": reason}}))
+		feed.step(0.016)
+		check(feed.nation_refused == reason and feed.nation_data.is_empty() and feed.state in ["open", "live"], "%s: nation refused quietly, world feed stays up" % reason)
+		var before: int = s.sent.size()
+		s.ready_state = WebSocketPeer.STATE_CLOSED
+		feed.step(0.016)
+		for i in 400:
+			feed.step(0.1)
+		var again: RefCounted = s
+		for i in 400:
+			again = sockets[sockets.size() - 1]
+			again.ready_state = WebSocketPeer.STATE_OPEN
+			feed.step(0.1)
+		var resent: Array = _sent(again).filter(func(m): return typeof(m) == TYPE_DICTIONARY and m.get("type") == "subscribe" and m.get("topics") == ["nation:aurelle"])
+		check(again != s and resent.is_empty(), "%s: no nation re-subscribe after reconnect" % reason)
+
+
+func test_nation_scene() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	check(not scene.nation_box.visible and not scene.nation_active and scene.feed.nation_topic == "", "default scene: nation panel hidden, no nation subscription")
+	scene._on_nation(NW.test_nation_snapshot("aurelle"))
+	check(scene.nation_box.visible and scene.nation_label.text.begins_with("Aurelle · day 773\nWars: 0 · Treaties: 2"), "nation panel shows the nation, day, wars and treaties: %s" % scene.nation_label.text.replace("\n", " | "))
+	scene._on_nation({})
+	check(not scene.nation_box.visible and not scene.nation_active, "cleared nation state hides the panel")
+	_drop(scene)
+
+
+func test_nation_overview() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene.toggle_world_overview()
+	scene._on_nation(NW.test_nation_snapshot("aurelle"))
+	check(scene.nation_active and not scene.nation_box.visible, "nation update arriving while the overview is open stays hidden")
+	scene.toggle_world_overview()
+	check(scene.nation_box.visible, "closing the overview shows the nation update that arrived")
+	scene.toggle_world_overview()
+	check(not scene.nation_box.visible, "opening the overview hides a visible nation panel")
+	scene._on_nation({})
+	scene.toggle_world_overview()
+	check(not scene.nation_box.visible, "nation cleared while the overview is open stays hidden after close")
+	scene._on_nation(NW.test_nation_snapshot("aurelle"))
+	scene.toggle_world_overview()
+	var korund: Dictionary = NW.test_nation_snapshot("korund")
+	scene._on_nation(korund)
+	check(not scene.nation_box.visible, "a newer nation update while open stays hidden")
+	scene.toggle_world_overview()
+	check(scene.nation_box.visible and scene.nation_label.text.begins_with("Korund · day 773"), "closing shows the newest nation update")
+	_drop(scene)
+
+
+func test_nation_layout() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	var saved_nation: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	for n in ["kindle", "aurelle", "korund"]:
+		for sc in [100, 125, 150]:
+			ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+			var scene := _scene(n, RS.sample_for(n))
+			for item in fixture_headlines():
+				scene._on_headline(item)
+			scene._on_presence(NW.test_presence_roster(n))
+			scene._on_nation(NW.test_nation_snapshot(n))
+			scene.open_talk(0)
+			scene._process(0.016)
+			scene._update_tags()
+			scene._place_nation()
+			var nr := _rect(scene.nation_box)
+			var clear: bool = scene.nation_box.visible and nr.position.x >= 0 and nr.position.y >= 0 and nr.end.y <= 800
+			var shown := 0
+			for t in scene.tag_nodes:
+				if t.visible:
+					shown += 1
+					clear = clear and not nr.intersects(t.get_global_rect())
+			for other in [scene.ticker_box, scene.hint_label.get_parent(), scene.talk_card, scene.place_panel, scene.presence_box, scene.summary_box, scene.world_button]:
+				clear = clear and not nr.intersects(_rect(other))
+			check(shown > 0 and clear, "%s text scale %d: nation panel clear of %d name tags, ticker, hint, talk card, place, presence, summary and World button" % [n, sc, shown])
+			scene.switch_capital(1)
+			scene._process(0.016)
+			check(not scene.nation_box.visible, "%s text scale %d: switching capital clears the nation panel" % [n, sc])
+			_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+	ProjectSettings.set_setting("harimu/walk/nation", saved_nation)
