@@ -1,0 +1,82 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 nation.snapshot on topic nation:<slug> (#1785, GRAY 142 HARIMU_REALTIME_NATION_ENABLED), sent for subscribe and resync; unsubscribe sends no frame. data is {asOf, gameDay, nation, wars, treaties}: nation is that nation's world-snapshot entry (null if the snapshot has none), wars and treaties are the snapshot's that involve it. capitalCityId is present only while HARIMU_CITY_ID_SUMMARY_ENABLED is on. Consumers must not reject unknown fields (spec §6).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["v", "type", "topic", "seq", "at", "data"],
+  "properties": {
+    "v": {"const": 1},
+    "type": {"const": "nation.snapshot"},
+    "topic": {"type": "string", "pattern": "^nation:(kindle|korund|aurelle|fulmara|meridian|confluence|ilmar|hoarvale|veldwood|varkand)$"},
+    "seq": {"type": "integer", "minimum": 1},
+    "at": {"type": "integer", "minimum": 0},
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["asOf", "gameDay", "nation", "wars", "treaties"],
+      "properties": {
+        "asOf": {"type": "integer", "minimum": 0},
+        "gameDay": {"type": "integer", "minimum": 1},
+        "nation": {
+          "anyOf": [{
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "name", "capital", "color", "motto", "populationBand", "leader"],
+            "properties": {
+              "id": {"type": "string"},
+              "name": {"type": "string"},
+              "capital": {"type": "string"},
+              "color": {"type": "string"},
+              "motto": {"type": "string"},
+              "populationBand": {"enum": ["thriving", "growing", "needs-citizens", "coming-soon"]},
+              "leader": {
+                "type": ["object", "null"],
+                "additionalProperties": false,
+                "required": ["name", "title"],
+                "properties": {
+                  "name": {"type": "string"},
+                  "title": {"type": "string"}
+                }
+              },
+              "stability": {"type": ["number", "null"]},
+              "fogged": {"const": true},
+              "capitalCityId": {"type": ["string", "null"], "pattern": "^[a-z0-9-]{1,64}$"}
+            }
+          }, {"type": "null"}]
+        },
+        "wars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["attacker", "defender", "status", "declaredAt"],
+            "properties": {
+              "attacker": {"type": "string"},
+              "defender": {"type": "string"},
+              "status": {"enum": ["mobilizing", "active"]},
+              "declaredAt": {"type": "integer"}
+            }
+          }
+        },
+        "treaties": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind", "nations", "endsAt"],
+            "properties": {
+              "kind": {"enum": ["non-aggression", "trade"]},
+              "nations": {
+                "type": "array",
+                "minItems": 2,
+                "maxItems": 2,
+                "items": {"type": "string"}
+              },
+              "endsAt": {"type": ["integer", "null"]}
+            }
+          }
+        }
+      }
+    }
+  }
+}
