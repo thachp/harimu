@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 871
+const EXPECTED_CHECKS := 915
 
 
 var passed := 0
@@ -123,6 +123,11 @@ func _run() -> void:
 	test_nation_scene()
 	test_nation_overview()
 	test_nation_layout()
+	test_settings_toggle()
+	test_settings_status()
+	await test_settings_version_body()
+	test_settings_scale()
+	test_settings_hide_restore()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -1896,3 +1901,118 @@ func test_nation_layout() -> void:
 			_drop(scene)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
 	ProjectSettings.set_setting("harimu/walk/nation", saved_nation)
+
+
+func _settings_caps(scene: Node) -> Array:
+	var out: Array = []
+	for p in scene.settings_caps.get_children():
+		out.append((p.get_child(0) as Label).text)
+	return out
+
+
+func test_settings_toggle() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	check(not scene.settings_open and not scene.settings_box.visible and scene.settings_button.text == "Settings (O)", "settings: closed by default, Settings (O) button present")
+	check(not InputMap.action_get_events("walk_forward").any(func(e): return e is InputEventKey and KEY_O in [e.physical_keycode, e.keycode]) and not InputMap.action_get_events("walk_back_out").any(func(e): return e is InputEventKey and KEY_O in [e.physical_keycode, e.keycode]), "settings: O is not bound to walk or Esc actions")
+	_wo_key(scene, KEY_O)
+	check(scene.settings_open and scene.settings_box.visible, "settings: O opens the drawer")
+	check(scene.get_viewport().gui_get_focus_owner() == scene.scale_buttons[0], "settings: opening moves focus to the active text size button")
+	_wo_key(scene, KEY_O)
+	check(not scene.settings_open and not scene.settings_box.visible, "settings: O closes the drawer")
+	scene.settings_button.pressed.emit()
+	check(scene.settings_box.visible, "settings: the button opens the drawer")
+	scene._unhandled_input(_esc())
+	check(not scene.settings_open and not scene.settings_box.visible and is_instance_valid(scene) and scene.is_inside_tree(), "settings: Esc closes the drawer and stays in the walk")
+	scene._unhandled_input(_esc())
+	_drop(scene)
+
+
+func test_settings_status() -> void:
+	var scene := _scene("aurelle")
+	check(scene.settings_label.text == "Settings\nOffline · fixture\nProtocol: —\nServer: —\nCapabilities:" and _settings_caps(scene) == ["None"], "settings status: offline default shows fixture badge, — and None: %s" % scene.settings_label.text.replace("\n", " | "))
+	var live := {"sha": "2cb2eb5c23e1118756c4d0bed4da2844b04f5749", "protocol": {"min": 1, "max": 1},
+		"features": {"worldSnapshot": true, "citySummary": true, "realtimeWorld": "true", "realtimeCity": 1, "realtimeNation": true}}
+	scene.set_settings_status(live, "1")
+	check(scene.settings_label.text == "Settings\nOnline · live\nProtocol: 1\nServer: 2cb2eb5c\nCapabilities:", "settings status: live /api/version shows online, protocol and 8-char sha: %s" % scene.settings_label.text.replace("\n", " | "))
+	check(_settings_caps(scene) == ["worldSnapshot", "citySummary", "realtimeNation"], "settings status: only strict boolean true capabilities are enabled pills (\"true\", 1 rejected): %s" % str(_settings_caps(scene)))
+	scene.set_settings_status({"sha": "unknown", "features": {"realtimeWorld": false}}, "")
+	check(scene.settings_label.text.contains("Server: —") and scene.settings_label.text.contains("Protocol: —") and _settings_caps(scene) == ["None"], "settings status: unknown sha and no enabled capability show — and None")
+	scene.set_settings_status({}, "")
+	check(scene.settings_label.text.contains("Offline · fixture"), "settings status: a failed version read stays offline")
+	_drop(scene)
+
+
+func test_settings_version_body() -> void:
+	var ok: WS = await live_case(reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), FileAccess.get_file_as_string(RAW)))
+	check(str(ok.version_body.get("sha", "")) != "", "WorldSource keeps the GET /api/version body (sha) for the settings drawer: %s" % str(ok.version_body.get("sha", "")))
+	realtime_stubs.append(stub)
+	var bad: WS = await live_case(reply(HTTPRequest.RESULT_CANT_CONNECT, 0, PackedStringArray(), ""), reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), FileAccess.get_file_as_string(RAW)))
+	check(bad.version_body.is_empty(), "a failed version read leaves no version body (settings stays offline)")
+	realtime_stubs.append(stub)
+
+
+func test_settings_scale() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	var saved_nation: Variant = ProjectSettings.get_setting("harimu/walk/nation", "aurelle")
+	for n in ["kindle", "aurelle", "korund"]:
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", 100)
+		var scene := _scene(n, RS.sample_for(n))
+		for item in fixture_headlines():
+			scene._on_headline(item)
+		scene._on_presence(NW.test_presence_roster(n))
+		scene._on_nation(NW.test_nation_snapshot(n))
+		scene.toggle_settings()
+		var base: int = scene.place_label.get_theme_font_size("font_size")
+		for sc in [125, 150, 100]:
+			scene.scale_buttons[[100, 125, 150].find(sc)].pressed.emit()
+			scene._process(0.016)
+			scene._update_tags()
+			var want := roundi(13.0 * sc / 100.0)
+			var fonts: bool = scene.text_scale == sc and int(ProjectSettings.get_setting("harimu/accessibility/text_scale", 0)) == sc
+			for l in [scene.place_label, scene.hint_label, scene.ticker_title, scene.presence_names, scene.nation_label, scene.summary_label, scene.settings_label, scene.talk_name, scene.world_button, scene.settings_button, scene.scale_buttons[0], scene.tag_nodes[0].get_child(0)]:
+				fonts = fonts and l.get_theme_font_size("font_size") == roundi(want * (1.25 if l == scene.talk_name else 1.15 if l == scene.ticker_title else 1.0))
+			check(fonts and scene.scale_buttons[[100, 125, 150].find(sc)].text.begins_with("✓"), "%s: live text size %d%% updates every HUD font and marks the active button" % [n, sc])
+			var dr := _rect(scene.settings_box)
+			var br := _rect(scene.settings_button)
+			var clear: bool = scene.settings_box.visible and dr.position.x >= 0 and dr.end.x <= 1280 and br.position.x >= 0
+			var shown := 0
+			for t in scene.tag_nodes:
+				if t.visible:
+					shown += 1
+					clear = clear and not dr.intersects(t.get_global_rect()) and not br.intersects(t.get_global_rect())
+			for other in [scene.place_panel, scene.ticker_box, scene.hint_label.get_parent(), scene.presence_box, scene.nation_box, scene.summary_box, scene.world_button]:
+				clear = clear and not dr.intersects(_rect(other)) and not br.intersects(_rect(other))
+			clear = clear and not dr.intersects(br)
+			check(shown > 0 and clear, "%s text size %d%%: open settings drawer and button clear of %d name tags, place, ticker, hint, presence, nation, summary and World button" % [n, sc, shown])
+		check(base == 13, "%s: starts at 100%%" % n)
+		_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+	ProjectSettings.set_setting("harimu/walk/nation", saved_nation)
+
+
+func test_settings_hide_restore() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene.toggle_world_overview()
+	_wo_key(scene, KEY_O)
+	check(not scene.settings_open, "settings: O does nothing while World Overview is open")
+	scene.toggle_world_overview()
+	scene.toggle_settings()
+	scene.toggle_world_overview()
+	check(scene.settings_open and not scene.settings_box.visible, "settings: opening World Overview hides the open drawer")
+	scene.set_settings_status({"sha": "2cb2eb5c23e1118756c4d0bed4da2844b04f5749", "protocol": {"min": 1, "max": 1}, "features": {"realtimeCity": true}}, "1")
+	check(not scene.settings_box.visible and scene.settings_label.text.contains("Online · live"), "settings: status arriving while the overview is open updates the text and stays hidden")
+	scene.toggle_world_overview()
+	check(scene.settings_box.visible and _settings_caps(scene) == ["realtimeCity"], "settings: closing the overview restores the drawer with the latest status")
+	scene.open_talk(0)
+	check(scene.settings_open and not scene.settings_box.visible, "settings: opening the talk card hides the open drawer")
+	scene.set_settings_status({}, "")
+	check(not scene.settings_box.visible and scene.settings_label.text.contains("Offline · fixture"), "settings: status arriving while the talk card is open updates the text and stays hidden")
+	_wo_key(scene, KEY_O)
+	check(scene.settings_open, "settings: O does nothing while the talk card is open")
+	scene.close_talk()
+	check(scene.settings_box.visible, "settings: closing the talk card restores the drawer")
+	scene.toggle_settings()
+	scene.open_talk(0)
+	scene.close_talk()
+	check(not scene.settings_box.visible, "settings: a closed drawer stays closed after the talk card closes")
+	_drop(scene)

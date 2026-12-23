@@ -47,6 +47,8 @@ var _settled := false
 ## From the GET /api/version response: its Harimu-Protocol header ("" if none) and its features value (null if none or bad JSON).
 var version_protocol := ""
 var version_features: Variant = null
+## The GET /api/version JSON body ({} if none or bad JSON): sha, builtAt, and protocol/features while the header flag is on.
+var version_body: Dictionary = {}
 var base_url := DEFAULT_BASE_URL
 var timeout := DEFAULT_TIMEOUT
 var _request: Node
@@ -155,6 +157,7 @@ func _on_version(result: int, code: int, headers: PackedStringArray, body: Packe
 		version_protocol = response_protocol(headers)
 		var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
 		version_features = parsed.get("features") if typeof(parsed) == TYPE_DICTIONARY else null
+		version_body = parsed if typeof(parsed) == TYPE_DICTIONARY else {}
 	var refusal := version_refusal(result, code, headers, body)
 	if refusal != "" or host == null:
 		_fallback(refusal if refusal != "" else "no host for the world read")
