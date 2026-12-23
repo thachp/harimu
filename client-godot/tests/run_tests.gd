@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 987
+const EXPECTED_CHECKS := 1063
 
 
 var passed := 0
@@ -135,6 +135,9 @@ func _run() -> void:
 	await test_intel_gate_and_reads()
 	test_intel_tabs()
 	test_intel_layout()
+	await test_army_reads()
+	test_army_tabs()
+	test_army_layout()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -2205,7 +2208,7 @@ func test_intel_gate_and_reads() -> void:
 func test_intel_tabs() -> void:
 	var scene := _scene("aurelle", RS.sample_for("aurelle"))
 	scene.toggle_world_overview()
-	check(scene.overview_tabs.size() == 2 and scene.overview_tabs[0].text == "✓ Overview" and scene.overview_tabs[1].text == "World Intel" and not scene.intel_tab, "overview opens on the Overview tab, marked active")
+	check(scene.overview_tabs.size() == 3 and scene.overview_tabs[0].text == "✓ Overview" and scene.overview_tabs[1].text == "World Intel" and not scene.intel_tab, "overview opens on the Overview tab, marked active")
 	check(scene.overview_tabs[0].focus_mode == Control.FOCUS_ALL and scene.overview_tabs[1].focus_mode == Control.FOCUS_ALL, "tabs are keyboard focusable")
 	scene.overview_tabs[1].pressed.emit()
 	check(scene.intel_tab and scene.overview_tabs[1].text == "✓ World Intel" and scene.capital_buttons.is_empty() and _intel_texts(scene).has("Unrest unavailable offline"), "World Intel tab: shows intel, offline fallback text")
@@ -2254,3 +2257,154 @@ func test_bad_topic_ignored() -> void:
 		s.push(JSON.stringify({"v": 1, "type": "error", "topic": topic, "seq": 9, "at": 1, "data": {"error": "Unknown topic.", "reason": "bad_topic"}}))
 		feed.step(0.016)
 		check(feed.presence_refused == "" and feed.nation_refused == "" and not feed.presence.is_empty() and not feed.nation_data.is_empty() and feed.city_subscribed and feed.nation_subscribed, "bad_topic error for %s is ignored: city and nation stay subscribed" % topic)
+
+
+const AC_POS := '{"width":30,"height":24,"units":[{"unitId":"kindle-home-guard","nationId":"kindle","name":"Kindle Home Guard","x":5,"y":4,"status":"home","towardNationId":null,"supply":{"cut":false,"cutDays":0,"strengthLossPct":0,"rangeSquares":5}},{"unitId":"korund-home-guard","nationId":"korund","name":"Korund Home Brigade","x":18,"y":4,"status":"home","towardNationId":null,"supply":{"cut":false,"cutDays":0,"strengthLossPct":0,"rangeSquares":5}},{"unitId":"aurelle-home-guard","nationId":"aurelle","name":"Aurelle Home Company","x":12,"y":14,"status":"home","towardNationId":null,"supply":{"cut":false,"cutDays":0,"strengthLossPct":0,"rangeSquares":5}}]}'
+const AC_BAT := '{"battles":[]}'
+const AC_CON := '{"enabled":true,"congregations":[{"id":"kinward-rite:forgehaven","faithId":"kinward-rite","faithName":"Kinward Rite","nationId":"kindle","cityId":"forgehaven","cityName":"Forgehaven","joinable":true,"members":1,"officiant":{"name":null,"sinceGameDay":248906}},{"id":"fair-wind-vow:forgehaven","faithId":"fair-wind-vow","faithName":"Fair-Wind Vow","nationId":"kindle","cityId":"forgehaven","cityName":"Forgehaven","joinable":true,"members":0,"officiant":null},{"id":"open-hand:forgehaven","faithId":"open-hand","faithName":"The Open Hand","nationId":"kindle","cityId":"forgehaven","cityName":"Forgehaven","joinable":true,"members":0,"officiant":null},{"id":"kinward-rite:stonehearth","faithId":"kinward-rite","faithName":"Kinward Rite","nationId":"korund","cityId":"stonehearth","cityName":"Stonehearth","joinable":false,"members":0,"officiant":null},{"id":"fair-wind-vow:stonehearth","faithId":"fair-wind-vow","faithName":"Fair-Wind Vow","nationId":"korund","cityId":"stonehearth","cityName":"Stonehearth","joinable":false,"members":0,"officiant":null},{"id":"open-hand:stonehearth","faithId":"open-hand","faithName":"The Open Hand","nationId":"korund","cityId":"stonehearth","cityName":"Stonehearth","joinable":false,"members":0,"officiant":null},{"id":"kinward-rite:highspire","faithId":"kinward-rite","faithName":"Kinward Rite","nationId":"aurelle","cityId":"highspire","cityName":"Highspire","joinable":true,"members":0,"officiant":null},{"id":"fair-wind-vow:highspire","faithId":"fair-wind-vow","faithName":"Fair-Wind Vow","nationId":"aurelle","cityId":"highspire","cityName":"Highspire","joinable":true,"members":0,"officiant":null},{"id":"open-hand:highspire","faithId":"open-hand","faithName":"The Open Hand","nationId":"aurelle","cityId":"highspire","cityName":"Highspire","joinable":true,"members":0,"officiant":null}],"you":null,"officiantChallengeGameDays":7,"explanation":"Congregations and clergy office give social standing only. They never change wages, production, prices or combat.","donations":null}'
+const AC_KINDS := ["positions", "battles", "congregations"]
+
+
+func _army_load(bodies: Array, codes: Array = [200, 200, 200]) -> RefCounted:
+	var wo: RefCounted = WO.from_fixture()
+	var stubs: Array = []
+	for i in 3:
+		stubs.append(_summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": codes[i], "headers": PackedStringArray(["Harimu-Protocol: 1"]), "body": bodies[i]}))
+	var n := [0]
+	wo.transport = func(_h):
+		n[0] += 1
+		return stubs[mini(n[0] - 1, 2)]
+	await wo.load_army(root, WS.from_fixture(), "")
+	for st in stubs:
+		if st.calls > 0:
+			st._answer()
+	wo.set_meta("stubs", stubs)
+	return wo
+
+
+func _flat(wo: RefCounted) -> Array:
+	var out: Array = []
+	for sec in wo.army_sections():
+		out.append_array(sec[1])
+	return out
+
+
+func test_army_reads() -> void:
+	check(WO.army_gate_reason(false, false, "1") == "offline" and WO.army_gate_reason(true, true, "1") == "offline" and WO.army_gate_reason(true, false, "") == "unavailable" and WO.army_gate_reason(true, false, "1") == "", "army gate: live + not offline/shot/bench + Harimu-Protocol: 1")
+	var wo := await _army_load([AC_POS, AC_BAT, AC_CON])
+	var stubs: Array = wo.get_meta("stubs")
+	check(wo.army_reads == 3 and stubs[0].url.ends_with("/api/army/positions") and stubs[1].url.ends_with("/api/army/battles") and stubs[2].url.ends_with("/api/congregations") and stubs[0].headers.has("Harimu-Protocol: 1") and stubs[2].headers.has("Harimu-Protocol: 1"), "army reads: the 3 GETs with Harimu-Protocol: 1")
+	check(_flat(wo) == ["Kindle Home Guard · home", "Korund Home Brigade · home", "Aurelle Home Company · home", "No active battles", "Kinward Rite · Forgehaven · 1 members", "Fair-Wind Vow · Forgehaven · 0 members", "The Open Hand · Forgehaven · 0 members", "Kinward Rite · Stonehearth · 0 members", "Fair-Wind Vow · Stonehearth · 0 members", "+4 more"], "army lines from preview data, long congregation list capped with +N more: %s" % str(_flat(wo)))
+	var bad := [["404 flag off", 404, AC_POS], ["404 with an empty list", 404, '{"units":[],"battles":[],"congregations":[],"enabled":true}'], ["500", 500, ""], ["bad JSON", 200, "not json"], ["wrong shape", 200, '{"enabled":"yes"}'], ["congregations enabled not boolean", 200, '{"enabled":"yes","congregations":[]}'], ["array body", 200, "[]"]]
+	for dir in 2:
+		for b in bad:
+			var bodies := [AC_POS, AC_BAT, AC_CON]
+			var codes := [200, 200, 200]
+			var k: int = 0 if dir == 0 else 2
+			var other: int = 2 - k
+			bodies[k] = b[2]
+			codes[k] = b[1]
+			wo = await _army_load(bodies, codes)
+			var f := _flat(wo)
+			var fail_text: String = ["Army positions unavailable", "Congregations unavailable"][dir]
+			var ok_text: String = "Kinward Rite · Forgehaven · 1 members" if dir == 0 else "Kindle Home Guard · home"
+			check(wo.army_state[AC_KINDS[k]] == "unavailable" and wo.army_state[AC_KINDS[other]] == "live" and wo.army_state.battles == "live" and f.has(fail_text) and f.has(ok_text) and f.has("No active battles"), "%s %s: it is unavailable, the others stay live: %s" % [AC_KINDS[k], b[0], str(f)])
+	wo = WO.from_fixture()
+	await wo.load_army(root, WS.from_fixture(), "offline")
+	check(wo.army_reads == 0 and _flat(wo) == ["Army positions unavailable offline", "Battles unavailable offline", "Congregations unavailable offline"], "offline: no army reads, truthful offline text")
+	wo = WO.from_fixture()
+	await wo.load_army(root, WS.from_fixture(), "unavailable")
+	check(wo.army_reads == 0 and _flat(wo).has("Battles unavailable"), "gate closed while live: no reads, unavailable text")
+	wo = await _army_load([AC_POS.replace('"status":"home","towardNationId":null', '"status":"marching","towardNationId":"korund"'), '{"battles":[{"attackerNationId":"kindle","defenderNationId":"korund","status":"ongoing"}]}', AC_CON.replace('"enabled":true', '"enabled":false')])
+	var f2 := _flat(wo)
+	check(f2.has("Kindle Home Guard · marching toward Korund") and f2.has("Kindle Republic vs Korund · ongoing") and f2.has("Congregations are off"), "marching units name their target, battles show both nations, faith off: %s" % str(f2))
+	wo = await _army_load(['{"units":[]}', AC_BAT, '{"enabled":true,"congregations":[]}'])
+	check(_flat(wo) == ["No army units", "No active battles", "No congregations"], "empty lists: truthful empty text")
+
+
+func test_army_tabs() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene.toggle_world_overview()
+	check(scene.overview_tabs.size() == 3 and scene.overview_tabs[2].text == "Armies & Congregations" and scene.overview_tabs[0].text == "✓ Overview", "third tab Armies & Congregations, Overview active on open")
+	scene.overview_tabs[2].pressed.emit()
+	check(scene.army_tab and scene.overview_tabs[2].text == "✓ Armies & Congregations" and scene.capital_buttons.is_empty() and _intel_texts(scene).has("Army positions unavailable offline"), "Armies & Congregations tab: offline fallback text")
+	check(scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[2], "switching to the third tab focuses it")
+	_key_on(scene.overview_tabs[2], KEY_RIGHT)
+	check(scene.army_tab, "Right arrow on the last tab stays there")
+	_key_on(scene.overview_tabs[2], KEY_LEFT)
+	check(scene.intel_tab and not scene.army_tab, "Left arrow from the third tab opens World Intel")
+	_key_on(scene.overview_tabs[1], KEY_RIGHT)
+	check(scene.army_tab, "Right arrow from World Intel opens Armies & Congregations")
+	scene.overview_tabs[0].grab_focus()
+	scene.overview.army = {"positions": JSON.parse_string(AC_POS), "battles": JSON.parse_string(AC_BAT), "congregations": JSON.parse_string(AC_CON)}
+	scene.overview.army_gate = ""
+	scene.overview.army_state = {"positions": "live", "battles": "live", "congregations": "live"}
+	scene._refresh_intel_tab()
+	check(scene.army_tab and _intel_texts(scene).has("Kindle Home Guard · home") and scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[0], "army reads settling redraw the tab without taking focus from the Overview tab")
+	scene.overview.intel = {"unrest": {}, "resources": JSON.parse_string(WI_RESOURCES)}
+	scene.show_intel_tab(true)
+	scene.overview_tabs[2].grab_focus()
+	scene.overview.intel_state = {"unrest": "unavailable", "resources": "live"}
+	scene._refresh_intel_tab()
+	check(scene.intel_tab and scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[2], "intel reads settling redraw World Intel without taking focus from the third tab")
+	scene.show_overview_tab(2)
+	scene._unhandled_input(_esc())
+	check(not scene.world_overlay.visible and scene.tag_layer.visible, "Esc closes the overlay from the tabs and restores the HUD")
+	scene.toggle_world_overview()
+	check(not scene.intel_tab and not scene.army_tab and scene.overview_tabs[0].text == "✓ Overview", "reopening the overlay starts on the Overview tab")
+	_drop(scene)
+
+
+func _sort_all(n: Node) -> void:
+	var cs := n.find_children("*", "Container", true, false)
+	cs.reverse()
+	for c in cs:
+		c.notification(Container.NOTIFICATION_SORT_CHILDREN)
+
+
+func _columns_apart(scene: Node) -> bool:
+	var cols: Array = []
+	for g in scene.world_rows.find_children("*", "GridContainer", true, false):
+		if (g as GridContainer).columns > 1:
+			cols = g.get_children()
+	if cols.size() < 2:
+		return false
+	for i in cols.size():
+		for j in range(i + 1, cols.size()):
+			if (cols[i] as Control).get_global_rect().intersects((cols[j] as Control).get_global_rect()):
+				return false
+	return true
+
+
+func test_army_layout() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for n in ["kindle", "aurelle", "korund"]:
+		for sc in [100, 125, 150]:
+			ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+			var scene := _scene(n, RS.sample_for(n))
+			scene.overview.army = {"positions": JSON.parse_string(AC_POS), "battles": JSON.parse_string(AC_BAT), "congregations": JSON.parse_string(AC_CON)}
+			scene.overview.army_state = {"positions": "live", "battles": "live", "congregations": "live"}
+			scene.overview.intel = {"unrest": JSON.parse_string(WI_UNREST), "resources": JSON.parse_string(WI_RESOURCES)}
+			scene.overview.intel_state = {"unrest": "live", "resources": "live"}
+			scene.toggle_world_overview()
+			scene._process(0.016)
+			_sort_all(scene.world_overlay)
+			var bar := true
+			for i in 2:
+				bar = bar and not (scene.overview_tabs[i] as Control).get_global_rect().intersects((scene.overview_tabs[i + 1] as Control).get_global_rect())
+			var panel := _rect(scene.world_overlay)
+			bar = bar and panel.encloses((scene.overview_tabs[2] as Control).get_global_rect()) and panel.end.x <= 1280
+			check(bar, "%s text size %d%%: the 3 tabs sit side by side inside the overlay" % [n, sc])
+			check(_columns_apart(scene), "%s text size %d%%: Overview columns do not overlap" % [n, sc])
+			scene.show_intel_tab(true)
+			scene._process(0.016)
+			_sort_all(scene.world_overlay)
+			check(_columns_apart(scene), "%s text size %d%%: World Intel columns exist and do not overlap" % [n, sc])
+			scene.show_overview_tab(2)
+			scene._process(0.016)
+			_sort_all(scene.world_overlay)
+			var r: Rect2 = scene.world_overlay.get_global_rect()
+			check(r.position.x >= 0 and r.position.y >= 0 and r.end.x <= 1280 and r.end.y <= 800 and _intel_texts(scene).has("+4 more"), "%s text size %d%%: Armies & Congregations tab inside the viewport: %s" % [n, sc, str(r)])
+			check(_columns_apart(scene), "%s text size %d%%: Armies & Congregations columns exist and do not overlap" % [n, sc])
+			_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)

@@ -89,6 +89,9 @@ var world_rows: VBoxContainer
 var capital_buttons: Array = []
 ## #1729 World Intel tab inside the World Overview overlay.
 var intel_tab := false
+## #1729 Armies & Congregations tab (third tab).
+var army_tab := false
+var army_seen: Array = []
 var overview_tabs: Array = []
 var intel_seen: Array = []
 ## Whether each panel should show, from its own state; the overlay hides them while it is open.
@@ -137,6 +140,7 @@ func _ready() -> void:
 	if live:
 		source.loaded.connect(func(): overview.load_live(self, source, WO.gate(true, false, source.version_protocol, source.version_features)))
 		source.loaded.connect(func(): overview.load_intel(self, source, WO.intel_gate_reason(true, false, source.version_protocol, source.version_features)))
+		source.loaded.connect(func(): overview.load_army(self, source, WO.army_gate_reason(true, false, source.version_protocol)))
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
@@ -344,6 +348,7 @@ func toggle_world_overview() -> void:
 		world_button.grab_focus()
 		return
 	intel_tab = false
+	army_tab = false
 	_fill_world_overview()
 	world_overlay.visible = true
 	world_overlay.reset_size()
@@ -354,26 +359,41 @@ func toggle_world_overview() -> void:
 
 
 func show_intel_tab(intel: bool) -> void:
-	intel_tab = intel
+	show_overview_tab(1 if intel else 0)
+
+
+func show_overview_tab(tab: int, keep_focus := false) -> void:
+	var focused: Control = get_viewport().gui_get_focus_owner()
+	var keep := ""
+	if keep_focus and focused != null and world_overlay.is_ancestor_of(focused):
+		keep = focused.name
+	intel_tab = tab == 1
+	army_tab = tab == 2
 	_fill_world_overview()
 	world_overlay.reset_size()
 	_place_world()
 	_hide_under_world()
-	overview_tabs[1 if intel else 0].grab_focus()
+	var again: Node = world_overlay.find_child(keep, true, false) if keep != "" else null
+	if again is Control:
+		(again as Control).grab_focus()
+	elif not keep_focus:
+		overview_tabs[tab].grab_focus()
 
 
 func _fill_world_overview() -> void:
 	for c in world_rows.get_children():
 		world_rows.remove_child(c)
-		c.free()
+		c.queue_free()
 	capital_buttons = []
 	overview_tabs = []
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", 6)
 	world_rows.add_child(tabs)
-	for i in 2:
-		var active := (i == 1) == intel_tab
-		var t := _switch_button("Tab" + ("Intel" if i == 1 else "Overview"), ("✓ " if active else "") + ("World Intel" if i == 1 else "Overview"), ("World Intel tab" if i == 1 else "Overview tab") + (", selected" if active else ""), hud_font_size)
+	var names := ["Overview", "World Intel", "Armies & Congregations"]
+	var current := 2 if army_tab else 1 if intel_tab else 0
+	for i in 3:
+		var active := i == current
+		var t := _switch_button(["TabOverview", "TabIntel", "TabArmy"][i], ("✓ " if active else "") + names[i], names[i] + " tab" + (", selected" if active else ""), hud_font_size)
 		if active:
 			var st: StyleBoxFlat = (t.get_theme_stylebox("normal") as StyleBoxFlat).duplicate()
 			st.bg_color = Color("#1d3642")
@@ -382,11 +402,30 @@ func _fill_world_overview() -> void:
 		for code in [KEY_LEFT, KEY_RIGHT]:
 			t.gui_input.connect(func(e: InputEvent):
 				if e is InputEventKey and e.pressed and e.keycode == code:
-					show_intel_tab(code == KEY_RIGHT)
+					show_overview_tab(clampi(i + (1 if code == KEY_RIGHT else -1), 0, 2))
 					get_viewport().set_input_as_handled())
-		t.pressed.connect(show_intel_tab.bind(i == 1))
+		t.pressed.connect(show_overview_tab.bind(i))
 		tabs.add_child(t)
 		overview_tabs.append(t)
+	if army_tab:
+		_overview_label("Armies & Congregations", TICKER_META)
+		var acols := GridContainer.new()
+		acols.columns = 3
+		acols.add_theme_constant_override("h_separation", 16)
+		world_rows.add_child(acols)
+		for sec in overview.army_sections():
+			var c := VBoxContainer.new()
+			c.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			acols.add_child(c)
+			var h := _ticker_label("Row", TICKER_META, hud_font_size)
+			h.text = sec[0]
+			c.add_child(h)
+			for line in sec[1]:
+				var l := _ticker_label("Row", HINT_FG, hud_font_size)
+				l.text = line
+				c.add_child(l)
+		world_overlay.accessibility_name = "Armies and congregations"
+		return
 	if intel_tab:
 		_overview_label("World Intel", TICKER_META)
 		var cols := GridContainer.new()
@@ -1431,7 +1470,7 @@ func _render_settings() -> void:
 	var on: Array = SETTINGS_CAPS.filter(func(k): return WorldSource.has_feature(version_status.features, k)) if online else []
 	for c in settings_caps.get_children():
 		settings_caps.remove_child(c)
-		c.free()
+		c.queue_free()
 	for k in (on if not on.is_empty() else ["None"]):
 		var pill := PanelContainer.new()
 		var st := StyleBoxFlat.new()
@@ -1591,4 +1630,9 @@ func _refresh_intel_tab() -> void:
 	if now != intel_seen:
 		intel_seen = now
 		if _world_open() and intel_tab:
-			show_intel_tab(true)
+			show_overview_tab(1, true)
+	var army_now: Array = [overview.army_state.positions, overview.army_state.battles, overview.army_state.congregations]
+	if army_now != army_seen:
+		army_seen = army_now
+		if _world_open() and army_tab:
+			show_overview_tab(2, true)
