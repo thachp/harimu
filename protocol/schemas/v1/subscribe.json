@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "v1 client subscribe (§7.2): {v, type, topics}. No seq, at, or data. The world parser also accepts a missing v and a singular topic; that looser form is not this schema.",
+  "description": "v1 client subscribe (§7.2): {v, type, topics}. No seq, at, or data. The world parser also accepts a missing v and a singular topic; that looser form is not this schema. nation:<slug> is the catalog id from lib/realtime-nation.ts (#1785), matching resync and unsubscribe.",
   "type": "object",
   "additionalProperties": false,
   "required": ["v", "type", "topics"],
@@ -10,7 +10,7 @@
     "topics": {
       "type": "array",
       "minItems": 1,
-      "items": { "type": "string", "pattern": "^(world|player:me|chat:city|city:[a-z0-9-]{1,64}|region:[a-z0-9_-]+(?::[A-Za-z0-9_.-]+)*|nation:[a-z0-9_-]+)$" }
+      "items": { "type": "string", "pattern": "^(world|player:me|chat:city|city:[a-z0-9-]{1,64}|region:[a-z0-9_-]+(?::[A-Za-z0-9_.-]+)*|nation:(kindle|korund|aurelle|fulmara|meridian|confluence|ilmar|hoarvale|veldwood|varkand))$" }
     }
   }
 }
