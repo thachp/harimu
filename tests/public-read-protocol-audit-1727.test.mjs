@@ -114,6 +114,11 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: public reads car
           assert.equal(body.code, code, `${tag}: code`);
           assert.equal(body.requestId, res.headers['x-request-id'], `${tag}: body requestId equals X-Request-Id`);
           assert.equal(typeof body.error, 'string', `${tag}: error text kept`);
+        } else if (res.text && res.status >= 400) {
+          // #1727 public-read error contracts: vinext's empty 405/500 on these routes now get the §8.1 JSON envelope while GRAY 136 is on.
+          const body = JSON.parse(res.text);
+          assert.equal(typeof body.code, 'string', `${tag}: framework error gets code`);
+          assert.equal(body.requestId, res.headers['x-request-id'], `${tag}: body requestId equals X-Request-Id`);
         } else if (res.text) {
           const body = JSON.parse(res.text);
           assert.equal('code' in body || 'requestId' in body, false, `${tag}: success body gets no envelope fields`);

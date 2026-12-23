@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/army/battles body from presentBattle. Flag off is a 404 error envelope, not this object. stances is omitted for a signed-out or uninvolved viewer while the battle is ongoing. terrain and terrainBonusPct are present only on a derived battle while HARIMU_BATTLE_TERRAIN_ENABLED is on. startedAt is a Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["battles"],
+  "properties": {
+    "battles": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attackerNationId", "defenderNationId", "startedAt", "key", "attackerUnit", "defenderUnit", "warId", "stored", "rounds", "attackerStrength", "defenderStrength", "status", "retreated"],
+      "properties": {
+        "attackerNationId": { "type": "string" }, "defenderNationId": { "type": "string" },
+        "startedAt": { "type": "integer" }, "key": { "type": "string" },
+        "attackerUnit": { "type": "string" }, "defenderUnit": { "type": "string" }, "warId": { "type": "string" },
+        "stored": { "type": "boolean" }, "rounds": { "type": "integer", "minimum": 0 },
+        "attackerStrength": { "type": "integer", "minimum": 0 }, "defenderStrength": { "type": "integer", "minimum": 0 },
+        "status": { "enum": ["ongoing", "attacker_won", "defender_won"] },
+        "retreated": { "enum": ["attacker", "defender", null] },
+        "terrain": { "type": ["string", "null"] }, "terrainBonusPct": { "type": "integer", "minimum": 0 },
+        "stances": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "attacker": { "type": "object", "additionalProperties": false, "required": ["hold", "advance", "fall_back"], "properties": { "hold": { "type": "integer", "minimum": 0 }, "advance": { "type": "integer", "minimum": 0 }, "fall_back": { "type": "integer", "minimum": 0 } } },
+            "defender": { "type": "object", "additionalProperties": false, "required": ["hold", "advance", "fall_back"], "properties": { "hold": { "type": "integer", "minimum": 0 }, "advance": { "type": "integer", "minimum": 0 }, "fall_back": { "type": "integer", "minimum": 0 } } }
+          }
+        }
+      }
+    } }
+  }
+}

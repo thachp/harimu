@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/congregations body from readCongregations. Signed-out callers get the public panel with you null. donations is present only while HARIMU_CONGREGATION_DONATIONS_ENABLED is on, and is null unless the signed-in viewer is a Kindle member. donatedAt and sinceGameDay have no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "congregations", "you", "officiantChallengeGameDays", "explanation"],
+  "properties": {
+    "enabled": { "type": "boolean" },
+    "officiantChallengeGameDays": { "type": "integer", "minimum": 1 },
+    "explanation": { "type": "string" },
+    "congregations": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "faithId", "faithName", "nationId", "cityId", "cityName", "joinable", "members", "officiant"],
+      "properties": {
+        "id": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" },
+        "nationId": { "type": "string" }, "cityId": { "type": "string" }, "cityName": { "type": "string" },
+        "joinable": { "type": "boolean" }, "members": { "type": "integer", "minimum": 0 },
+        "officiant": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "sinceGameDay"], "properties": { "name": { "type": "string" }, "sinceGameDay": { "type": "integer" } } }
+      }
+    } },
+    "you": { "type": ["object", "null"], "additionalProperties": false, "required": ["congregationId", "officiantOptIn", "isOfficiant", "officiatedToday", "changeBlockedReason"], "properties": {
+      "congregationId": { "type": ["string", "null"] }, "officiantOptIn": { "type": "boolean" }, "isOfficiant": { "type": "boolean" },
+      "officiatedToday": { "type": "boolean" }, "changeBlockedReason": { "type": ["string", "null"] }
+    } },
+    "donations": { "type": ["object", "null"], "additionalProperties": false, "required": ["congregationId", "fundMinor", "yours"], "properties": {
+      "congregationId": { "type": "string" }, "fundMinor": { "type": "integer", "minimum": 0 },
+      "yours": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["congregationId", "amountMinor", "donatedAt"],
+        "properties": { "congregationId": { "type": "string" }, "amountMinor": { "type": "integer", "minimum": 1 }, "donatedAt": { "type": "integer" } }
+      } }
+    } }
+  }
+}
