@@ -72,3 +72,89 @@ func lines() -> Dictionary:
 			var pair: Array = t.nations.map(func(id): return str(names.get(str(id), str(id))))
 			treaties.append("%s · %s" % [str(t.get("kind", "")).capitalize(), " and ".join(pair)])
 	return {"nations": nations, "wars": wars, "treaties": treaties}
+
+
+## #1729 World Intel tab: GET /api/world/unrest and GET /api/world/resources (HARIMU_MAP_OVERLAYS_ENABLED, features.mapOverlays).
+## Public reads, no query params. Each is read independently; a failed read leaves that part unavailable.
+const INTEL_PATHS := {"unrest": "/api/world/unrest", "resources": "/api/world/resources"}
+## Each: {} until read, then the body; state "" (not read), "live", or "unavailable".
+var intel := {"unrest": {}, "resources": {}}
+var intel_state := {"unrest": "", "resources": ""}
+var intel_reads := 0
+var intel_gate := "offline"
+
+
+static func intel_gate_reason(live: bool, offline: bool, protocol: String, features: Variant) -> String:
+	if not live or offline:
+		return "offline"
+	if protocol != WorldSource.PROTOCOL_VERSION or not WorldSource.has_feature(features, "mapOverlays"):
+		return "unavailable"
+	return ""
+
+
+static func valid_intel(kind: String, d: Variant) -> bool:
+	if typeof(d) != TYPE_DICTIONARY or typeof(d.get("cells")) != TYPE_ARRAY:
+		return false
+	if kind == "unrest":
+		return typeof(d.get("nations")) == TYPE_ARRAY and typeof(d.get("unpublished")) == TYPE_ARRAY
+	return typeof(d.get("totals")) == TYPE_ARRAY
+
+
+func load_intel(host: Node, source: WorldSource, gate_reason: String) -> void:
+	intel_gate = gate_reason
+	if gate_reason != "":
+		return
+	for kind in INTEL_PATHS:
+		_read_intel(host, source, kind)
+
+
+func _read_intel(host: Node, source: WorldSource, kind: String) -> void:
+	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
+	request.timeout = source.timeout
+	host.add_child(request)
+	intel_reads += 1
+	if request.request(source.base_url + INTEL_PATHS[kind], PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+		request.queue_free()
+		intel_state[kind] = "unavailable"
+		return
+	var answer: Array = await request.request_completed
+	request.queue_free()
+	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
+	if valid_intel(kind, parsed):
+		intel[kind] = parsed
+		intel_state[kind] = "live"
+	else:
+		intel_state[kind] = "unavailable"
+
+
+func _nation_name(id: String) -> String:
+	for n in data.get("nations", []):
+		if typeof(n) == TYPE_DICTIONARY and str(n.get("id", "")) == id:
+			return str(n.get("name", id))
+	return id
+
+
+## World Intel lines: [text, is_heading]. Truthful fallback text when not live.
+func intel_lines() -> Array:
+	var out: Array = [["Unrest by nation", true]]
+	if intel_state.unrest == "live":
+		var u: Dictionary = intel.unrest
+		for n in u.nations:
+			if typeof(n) == TYPE_DICTIONARY:
+				out.append(["%s · %s · unrest %d" % [_nation_name(str(n.get("nationId", ""))), str(n.get("band", "")), int(n.get("unrest", 0))], false])
+		for id in u.unpublished:
+			out.append(["%s · not published" % _nation_name(str(id)), false])
+		if u.nations.is_empty() and u.unpublished.is_empty():
+			out.append(["No unrest reported", false])
+	else:
+		out.append(["Unrest unavailable offline" if intel_gate == "offline" else "Unrest unavailable", false])
+	out.append(["Resources · squares", true])
+	if intel_state.resources == "live":
+		var totals: Array = intel.resources.totals.filter(func(t): return typeof(t) == TYPE_DICTIONARY)
+		for t in totals:
+			out.append(["%s · %d" % [str(t.get("resource", "")).capitalize(), int(t.get("squares", 0))], false])
+		if totals.is_empty():
+			out.append(["No resources reported", false])
+	else:
+		out.append(["Resources unavailable offline" if intel_gate == "offline" else "Resources unavailable", false])
+	return out
