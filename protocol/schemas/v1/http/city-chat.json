@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/city-chat body from readCityChat plus reportsEnabled. Flag off is a 404 error envelope, not this object. Signed-out callers get a 401 error envelope. messages is empty until a citizen posts in the current city. postedAt is a Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "cityId", "messages", "reportsEnabled"],
+  "properties": {
+    "nationId": { "type": "string" },
+    "cityId": { "type": "string" },
+    "reportsEnabled": { "type": "boolean" },
+    "messages": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"],
+      "properties": {
+        "id": { "type": "string" }, "handle": { "type": "string" }, "body": { "type": "string" },
+        "postedAt": { "type": "integer" }, "mine": { "type": "boolean" }
+      }
+    } }
+  }
+}

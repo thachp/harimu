@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/petitions 200 body for create and sign, including replays: {ok: true} plus the collective petitions view and the caller's verification. GET also adds cabinetResponses, which POST does not.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "nationId", "asOf", "weeklyHumans", "petitions", "verification"],
+  "properties": {
+    "ok": {"const": true},
+    "nationId": {"const": "kindle"},
+    "asOf": {"type": "integer", "minimum": 0},
+    "weeklyHumans": {"type": "integer", "minimum": 0},
+    "petitions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "demand", "createdAt", "expiresAt", "weeklyHumans", "threshold", "signatures", "signed", "mine", "status", "reachedAt", "response"],
+        "properties": {
+          "id": {"type": "string"},
+          "title": {"type": "string"},
+          "demand": {"type": "string"},
+          "createdAt": {"type": "integer", "minimum": 0},
+          "expiresAt": {"type": "integer", "minimum": 0},
+          "weeklyHumans": {"type": "integer", "minimum": 0},
+          "threshold": {"type": "integer", "minimum": 0},
+          "signatures": {"type": "integer", "minimum": 0},
+          "signed": {"type": "boolean"},
+          "mine": {"type": "boolean"},
+          "status": {"enum": ["collecting", "expired", "awaiting-response", "responded"]},
+          "reachedAt": {"type": ["integer", "null"], "minimum": 0},
+          "response": {
+            "anyOf": [
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["text", "at"],
+                "properties": {"text": {"type": "string"}, "at": {"type": "integer", "minimum": 0}}
+              },
+              {"type": "null"}
+            ]
+          }
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tier", "countedActionsEligible", "status", "reason"],
+      "properties": {
+        "tier": {"enum": [0, 1]},
+        "countedActionsEligible": {"type": "boolean"},
+        "status": {"enum": ["unavailable", "required", "eligible"]},
+        "reason": {"type": "string"}
+      }
+    }
+  }
+}

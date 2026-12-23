@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/addresses reaction body (#1782 Idempotency-Key fallback, GRAY 133). requestId is optional in the body only when the Idempotency-Key header supplies it. Extra keys are ignored by the route.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["action", "addressId", "expectedNationId", "reaction"],
+  "properties": {
+    "action": {"const": "react"},
+    "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+    "addressId": {"type": "string", "maxLength": 80},
+    "expectedNationId": {"type": "string"},
+    "reaction": {"enum": ["agree", "disagree"]}
+  }
+}

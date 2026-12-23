@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/petitions body from readCollectivePetitions plus verification and cabinetResponses. Signed-out callers get a 401 error envelope, not this object. petitions is empty until a Kindle citizen files one. reachedAt is null until the signature threshold latches. response is null until a Cabinet verdict is recorded. asOf, createdAt, expiresAt, reachedAt and response.at are Unix instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "asOf", "weeklyHumans", "petitions", "verification", "cabinetResponses"],
+  "properties": {
+    "nationId": { "const": "kindle" },
+    "asOf": { "type": "integer" },
+    "weeklyHumans": { "type": "integer", "minimum": 0 },
+    "cabinetResponses": { "type": "boolean" },
+    "verification": { "type": "object", "additionalProperties": false, "required": ["tier", "countedActionsEligible", "status", "reason"], "properties": {
+      "tier": { "enum": [0, 1] }, "countedActionsEligible": { "type": "boolean" },
+      "status": { "enum": ["unavailable", "required", "eligible"] }, "reason": { "type": "string" }
+    } },
+    "petitions": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "title", "demand", "createdAt", "expiresAt", "weeklyHumans", "threshold", "signatures", "signed", "mine", "status", "reachedAt", "response"],
+      "properties": {
+        "id": { "type": "string" }, "title": { "type": "string" }, "demand": { "type": "string" },
+        "createdAt": { "type": "integer" }, "expiresAt": { "type": "integer" },
+        "weeklyHumans": { "type": "integer", "minimum": 1 }, "threshold": { "type": "integer", "minimum": 1 },
+        "signatures": { "type": "integer", "minimum": 0 }, "signed": { "type": "boolean" }, "mine": { "type": "boolean" },
+        "status": { "enum": ["collecting", "expired", "awaiting-response", "responded"] },
+        "reachedAt": { "type": ["integer", "null"] },
+        "response": { "type": ["object", "null"], "additionalProperties": false, "required": ["text", "at"], "properties": { "text": { "type": "string" }, "at": { "type": "integer" } } }
+      }
+    } }
+  }
+}

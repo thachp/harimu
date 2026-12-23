@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/addresses body from readAddressArchive plus reportsEnabled. Signed-out callers get a 401 error envelope, not this object. A nation without an authored archive is a 404 error envelope. addresses is empty only when a beforeWeek page has no older rows; the current week publishes on read. nextBeforeWeek is null on the last page. ownReaction is null until the signed-in citizen reacts. scheduledAt, publishedAt and nextAddressAt are Unix instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "currentWeek", "nextAddressAt", "addresses", "nextBeforeWeek", "reportsEnabled"],
+  "properties": {
+    "nationId": { "type": "string" },
+    "currentWeek": { "type": "integer", "minimum": 0 },
+    "nextAddressAt": { "type": "integer" },
+    "nextBeforeWeek": { "type": ["integer", "null"] },
+    "reportsEnabled": { "type": "boolean" },
+    "addresses": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "week", "scheduledAt", "publishedAt", "leaderName", "office", "title", "transcript", "provenance", "agree", "disagree", "ownReaction"],
+      "properties": {
+        "id": { "type": "string" }, "week": { "type": "integer", "minimum": 0 },
+        "scheduledAt": { "type": "integer" }, "publishedAt": { "type": "integer" },
+        "leaderName": { "type": "string" }, "office": { "type": "string" }, "title": { "type": "string" }, "transcript": { "type": "string" },
+        "provenance": { "const": "authored-poc" },
+        "agree": { "type": "integer", "minimum": 0 }, "disagree": { "type": "integer", "minimum": 0 },
+        "ownReaction": { "enum": ["agree", "disagree", null] }
+      }
+    } }
+  }
+}
