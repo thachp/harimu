@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { getDatabase } from '@/lib/db';
 import { readCommandObject } from '@/lib/command-request';
@@ -19,6 +20,7 @@ export async function POST(request: Request) {
   if (denied) return privateJson({ error: denied.error, reason: denied.reason }, denied.status);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 2048); } catch { return privateJson({ error: 'Send a war command.', reason: 'bad_request' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   const result = await handleWarCommand(await getDatabase(), { enabled: true, limits: bindings.HARIMU_WAR_DECLARATION_LIMITS_ENABLED === 'true', assembly: bindings.HARIMU_WAR_ASSEMBLY_ENABLED === 'true', lossCap: bindings.HARIMU_WAR_LOSS_CAP_ENABLED === 'true', // #912
  endings: bindings.HARIMU_WAR_ENDINGS_ENABLED === 'true', peaceRevert: peaceRevertEnabled(env), env, secret: bindings.HARIMU_WAR_ADMIN_SECRET, authorization, body, now: Math.floor(Date.now() / 1000) });
   return result.ok ? privateJson(result) : privateJson({ error: result.error, reason: result.reason }, result.status);

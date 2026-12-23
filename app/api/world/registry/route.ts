@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { travelBlock } from '@/lib/travel';
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
@@ -40,6 +41,7 @@ export async function POST(request: Request) {
   if (!isSameOriginCommand(request)) return privateJson({ error: 'Same-origin request required.' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 1024); } catch { return privateJson({ error: 'Send a buy-square or buy-tessera command.', reason: 'bad_request' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   // #384 L1: the travel read runs only when the command's own flag is on; flag off, the lib refuses before any DB statement.
   const posterAction = body.action === 'place-poster' || body.action === 'remove-poster';
   if (!posterAction && (body.action === 'buy-tessera' ? exchangeEnabled() : enabled())) { // #123: location-bound while travelling (QA1 on #264); no-op unless HARIMU_TRAVEL_ENABLED=true. Poster commands are not travel-bound.

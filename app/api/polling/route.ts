@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -36,6 +37,7 @@ export async function POST(request: Request) {
   if (!c.eligibility.eligible) return json({ error: c.eligibility.reason, reason: 'not_eligible' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 512); } catch { return json({ error: 'Send a poll answer.', reason: 'bad_request' }, 400); }
+  if (body.action === 'answer') { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133; decline has no requestId
   const command: PollCommand | null = body.action === 'decline' ? { action: 'decline' }
     : body.action === 'answer' && typeof body.candidateId === 'string' && typeof body.requestId === 'string' && /^[A-Za-z0-9-]{8,64}$/.test(body.requestId) ? { action: 'answer', candidateId: body.candidateId, requestId: body.requestId } : null;
   if (!command) return json({ error: 'Send action answer (candidateId, requestId) or decline.', reason: 'bad_request' }, 400);

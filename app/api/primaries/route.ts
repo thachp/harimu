@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -46,6 +47,7 @@ export async function POST(request: Request) {
   if (!kindle) return json({ error: 'Party primaries are for Kindle citizens only.' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 1024); } catch { return json({ error: 'Expected a bounded party command.' }, 400); }
+  if (body.action === 'vote') { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133; join/leave have no requestId
   const scope = primaryScope(bindings()), openAt = primaryOpenAt(bindings()), now = Math.floor(Date.now() / 1000);
   const eligible = await eligibility(scope, userId);
   const reply = async (extra: Record<string, unknown>) => json({ ...extra, ...await readPrimaries(db, userId, now, scope, openAt), eligibility: eligible });

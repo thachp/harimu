@@ -1,4 +1,5 @@
 import {flagOn} from '@/lib/flag-pack.mjs';
+import {applyIdempotencyKey} from '@/lib/idempotency-key'; // #1727 §8.3
 import {authenticatedUserId} from '@/lib/auth';
 import {getDatabase} from '@/lib/db';
 import {env} from 'cloudflare:workers';
@@ -48,6 +49,7 @@ export async function POST(request:Request){
  if(!isSameOriginCommand(request))return json({error:'Same-origin request required.'},403);
  const ctx=await context(request);if(!ctx)return json({error:'Sign in required.'},401);if(!ctx.nationId)return json({error:'Enroll in a nation first.'},403);
  let body:Record<string,unknown>;try{body=await readCommandObject(request);}catch{return json({error:'Invalid request.'},400);}
+ const idem=applyIdempotencyKey(request,body);if(idem.refusal)return idem.refusal;body=idem.body; // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
  if(!requestIdOk(body.requestId)||typeof body.cityId!=='string')return json({error:'Choose a city and send a request id.'},400);
  const opts=await permitOpts(ctx.db,ctx.nationId);
  if(body.action==='request-permit'){

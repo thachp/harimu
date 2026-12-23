@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import {readCityLocation} from '@/lib/city-location';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -49,6 +50,7 @@ async function handleSquarePost(request:Request) {
   await clearBannedPresence(ctx.db,ctx.now);
   let body: Record<string,unknown>;
   try { const reader=request.body?.getReader();if(!reader)throw Error();const chunks:Uint8Array[]=[];let size=0;for(;;){const part=await reader.read();if(part.done)break;size+=part.value.byteLength;if(size>4096){await reader.cancel();throw Error();}chunks.push(part.value);}const bytes=new Uint8Array(size);let offset=0;for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length;}const raw=new TextDecoder().decode(bytes);const parsed=JSON.parse(raw);if(!parsed||typeof parsed!=='object'||Array.isArray(parsed))throw Error();body=parsed; }catch{return privateResponse({error:'Invalid request.'},400);}
+  if(body.action==='post'){const idem=applyIdempotencyKey(request,body,'id');if(idem.refusal)return idem.refusal;body=idem.body;} // #1727 §8.3: a post's message id is its request key; delete names an existing message
   const {db,userId,nationId,now}=ctx;const muted=shadowMuted();
   if((body.action==='post'||body.action==='delete')&&typeof body.expectedNationId!=='string')return privateResponse({error:'Refresh the conversation before submitting a nation-scoped command.'},400);
   if(body.expectedNationId!==undefined&&body.expectedNationId!==nationId)return privateResponse({error:'Citizenship changed. Refresh your citizen before reopening the conversation.'},409);

@@ -1,3 +1,4 @@
+import {applyIdempotencyKey} from '@/lib/idempotency-key'; // #1727 §8.3
 import {env} from 'cloudflare:workers';
 import { flagOn } from '@/lib/flag-pack.mjs'; // #988
 import {aiNewsEnabled,prepareAiNews,readAiNews,withAiNews,type NewsAiBinding} from '@/lib/ai-news';
@@ -34,6 +35,7 @@ export async function POST(request:Request){
  if(!isSameOriginCommand(request))return privateJson({error:'Same-origin request required.'},403); // #1732: same guard as the other player writes
  let body:Record<string,unknown>;
  try{body=await readCommandObject(request);}catch{return privateJson({error:'Expected a JSON command object.'},400);}
+ const idem=applyIdempotencyKey(request,body);if(idem.refusal)return idem.refusal;body=idem.body; // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
  if(body.action==='file-state-media'){
   if(!flagOn(env,KORUND_STATE_MEDIA_FLAG))return privateJson({error:korundStateMediaFlagOffError},404);
   const parsed=parseKorundStateMediaCommand(body);

@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -29,6 +30,7 @@ export async function POST(request: Request) {
   if (!isSameOriginCommand(request)) return privateJson({ error: 'Same-origin request required.' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 1024); } catch { return privateJson({ error: 'Invalid request.' }, 400); }
+  { const idem = applyIdempotencyKey(request, body, 'id'); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: share-rank's message id is its request key
   if (body.action !== 'share-rank' || typeof body.id !== 'string' || !uuidPattern.test(body.id)) return privateJson({ error: 'Invalid request.' }, 400);
   const userId = await authenticatedUserId(request);
   if (!userId) return privateJson({ error: 'Sign in required.' }, 401);

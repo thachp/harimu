@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   if (!isSameOriginCommand(request)) return json({ error: 'Same-origin request required.' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 4096); } catch (e) { return json({ error: e instanceof Error && e.message === 'Request too large.' ? 'Request too large.' : 'Invalid request.' }, e instanceof Error && e.message === 'Request too large.' ? 413 : 400); }
+  if (body.action !== 'delete' && body.action !== 'block' && body.action !== 'unblock') { const idem = applyIdempotencyKey(request, body, 'id'); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: a post's message id is its request key; delete/block/unblock do not mint a message
   const c = await citizen(request); if (c.error) return c.error;
   const { db, userId } = c, t = now(), peerId = peerOf(body.peer);
   if (!peerId || peerId === userId) return json({ error: 'Choose another citizen to message.' }, 400);
