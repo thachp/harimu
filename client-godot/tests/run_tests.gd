@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 806
+const EXPECTED_CHECKS := 827
 
 
 var passed := 0
@@ -115,6 +115,9 @@ func _run() -> void:
 	test_overview_layout()
 	await test_overview_failed_read()
 	test_overview_here_marker()
+	test_overview_updates_while_open()
+	test_overview_presence_changes()
+	test_overview_ticker_expiry()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
 			t.free()
@@ -1613,7 +1616,7 @@ func test_overview_layout() -> void:
 		for item in fixture_headlines():
 			scene._on_headline(item)
 		scene._on_presence(NW.test_presence_roster("aurelle"))
-		scene.talk_card.visible = true
+		scene.open_talk(0)
 		scene._process(0.016)
 		scene._update_tags()
 		scene._place_world()
@@ -1683,3 +1686,75 @@ func test_overview_here_marker() -> void:
 	check(scene.nation_id != "korund" and marked.size() == 1 and marked[0].name == "Capital_" + scene.nation_id, "after Next capital, (here) is on the new nation only")
 	_drop(scene)
 	ProjectSettings.set_setting("harimu/walk/nation", saved)
+
+
+func _overview_scene(scale := 100) -> Node3D:
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", scale)
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene._process(0.016)
+	return scene
+
+
+func test_overview_updates_while_open() -> void:
+	var saved: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for sc in [100, 150]:
+		var scene := _overview_scene(sc)
+		check(not scene.ticker_box.visible and not scene.presence_box.visible, "text scale %d: ticker and presence start hidden" % sc)
+		scene.toggle_world_overview()
+		scene._on_headline(fixture_headlines()[0])
+		scene._on_presence(NW.test_presence_roster("aurelle"))
+		scene._process(0.016)
+		check(scene.world_overlay.visible and not scene.ticker_box.visible and not scene.presence_box.visible, "text scale %d: a headline and a roster arriving while open stay hidden" % sc)
+		scene.toggle_world_overview()
+		check(not scene.world_overlay.visible and scene.ticker_box.visible and scene.presence_box.visible and scene.presence_title.text.begins_with("In the city now · 3"), "text scale %d: on close both appear with the newly arrived text" % sc)
+		# E, open_talk and click-to-talk do not open the talk card while the overlay is open.
+		scene.toggle_world_overview()
+		_wo_key(scene, KEY_E)
+		var opened: bool = scene.open_talk(0)
+		scene._place_camera()
+		var side: Vector2 = scene.camera.unproject_position(scene.resident_nodes[0].global_position)
+		scene._unhandled_input(_mouse(side, true))
+		scene._unhandled_input(_mouse(side, false))
+		check(not opened and scene.talking < 0 and not scene.talk_card.visible, "text scale %d: E, open_talk and click-to-talk do not open the talk card while the overlay is open" % sc)
+		scene.toggle_world_overview()
+		check(scene.open_talk(0) and scene.talk_card.visible, "text scale %d: after closing, the talk card opens again" % sc)
+		scene.toggle_world_overview()
+		check(not scene.talk_card.visible, "text scale %d: an open talk card hides while the overlay is open" % sc)
+		scene.toggle_world_overview()
+		check(scene.talk_card.visible and scene.talking == 0, "text scale %d: closing restores the talk card that was open" % sc)
+		_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved)
+
+
+func test_overview_presence_changes() -> void:
+	var scene := _overview_scene()
+	scene._on_presence(NW.test_presence_roster("aurelle"))
+	scene.toggle_world_overview()
+	scene._on_presence({})
+	check(not scene.presence_box.visible, "presence cleared while open stays hidden while open")
+	scene.toggle_world_overview()
+	check(not scene.presence_box.visible, "presence cleared while open stays hidden after close (no stale roster)")
+	scene._on_presence(NW.test_presence_roster("aurelle"))
+	scene.toggle_world_overview()
+	var one: Dictionary = NW.test_presence_roster("aurelle").duplicate(true)
+	one.members = one.members.slice(0, 1)
+	one.count = 1
+	scene._on_presence(one)
+	check(not scene.presence_box.visible, "a new roster while open stays hidden while open")
+	scene.toggle_world_overview()
+	check(scene.presence_box.visible and scene.presence_title.text.begins_with("In the city now · 1") and not scene.presence_names.text.contains("Sieran"), "on close the presence panel shows the new roster: %s / %s" % [scene.presence_title.text, scene.presence_names.text.replace("\n", " | ")])
+	_drop(scene)
+
+
+func test_overview_ticker_expiry() -> void:
+	var scene := _overview_scene()
+	scene._on_headline(fixture_headlines()[0])
+	scene._process(0.016)
+	check(scene.ticker_box.visible, "a headline shows the ticker")
+	scene.toggle_world_overview()
+	for i in 40:
+		scene._update_ticker(1.0)
+	check(scene.ticker.current.is_empty() and not scene.ticker_box.visible, "the headline expires while the overlay is open")
+	scene.toggle_world_overview()
+	check(not scene.ticker_box.visible, "on close the expired ticker stays hidden immediately (no empty box)")
+	_drop(scene)
