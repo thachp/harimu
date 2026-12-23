@@ -382,10 +382,15 @@ func _on_text(text: String) -> void:
 			var data: Variant = parsed.data
 			last_error = str(data.get("error", "")) if typeof(data) == TYPE_DICTIONARY else "error"
 			# unauthorized / forbidden on the city subscribe: stop following the city quietly. No retry, no reconnect.
-			if city_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"]:
+			# #1791: with realtimeErrorTopic on, an error about one requested topic carries that topic at the top level.
+			# A city:/nation: topic refuses only that topic, and only if it is the one followed now (a stale slug is ignored).
+			# No topic, an empty or non-string topic, or another topic (world) keeps the old behaviour: refuse both.
+			var et: Variant = parsed.get("topic")
+			var scoped: bool = typeof(et) == TYPE_STRING and (et.begins_with("city:") or et.begins_with("nation:"))
+			if city_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"] and (not scoped or et == city_topic):
 				presence_refused = str(data.reason)
 				_clear_presence()
-			if nation_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"]:
+			if nation_subscribed and typeof(data) == TYPE_DICTIONARY and data.get("reason") in ["unauthorized", "forbidden"] and (not scoped or et == nation_topic):
 				nation_refused = str(data.reason)
 				_clear_nation()
 		"resync":
