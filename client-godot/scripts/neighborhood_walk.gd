@@ -87,6 +87,10 @@ var world_button: Button
 var world_overlay: PanelContainer
 var world_rows: VBoxContainer
 var capital_buttons: Array = []
+## Whether each panel should show, from its own state; the overlay hides them while it is open.
+var presence_active := false
+var summary_active := false
+var world_edge_hidden: Array = []
 
 
 func _ready() -> void:
@@ -167,7 +171,8 @@ func _on_summary(data: Dictionary) -> void:
 	var width := ticker_text_width()
 	summary_label.text = "\n".join(lines.map(func(l): return _wrap_label(summary_label, l, width)))
 	summary_box.accessibility_name = "City summary: " + ", ".join(lines)
-	summary_box.visible = not lines.is_empty()
+	summary_active = not lines.is_empty()
+	summary_box.visible = not lines.is_empty() and not _world_open()
 	summary_box.reset_size()
 	_place_summary()
 
@@ -304,7 +309,7 @@ func _overview_label(text: String, color := HINT_FG) -> Label:
 
 func toggle_world_overview() -> void:
 	if world_overlay.visible:
-		world_overlay.visible = false
+		_close_world_overview()
 		world_button.grab_focus()
 		return
 	for c in world_rows.get_children():
@@ -338,12 +343,46 @@ func toggle_world_overview() -> void:
 	world_overlay.visible = true
 	world_overlay.reset_size()
 	_place_world()
+	_hide_under_world()
 	if not capital_buttons.is_empty():
 		capital_buttons[0].grab_focus()
 
 
-func _pick_capital(id: String) -> void:
+## Hide the competing HUD panels and name tags while the modal overlay is open.
+func _hide_under_world() -> void:
+	for c in [summary_box, presence_box, talk_card, ticker_box, tag_layer]:
+		c.visible = false
+	world_edge_hidden = []
+	var orr := _world_rect(world_overlay)
+	for c in [place_panel, hint_label.get_parent()]:
+		if c.visible and orr.intersects(_world_rect(c)):
+			world_edge_hidden.append(c)
+			c.visible = false
+
+
+func _world_rect(c: Control) -> Rect2:
+	return Rect2(c.position if c.get_parent() is CanvasLayer else c.global_position, Vector2(maxf(c.size.x, c.get_combined_minimum_size().x), maxf(c.size.y, c.get_combined_minimum_size().y)))
+
+
+func _world_open() -> bool:
+	return world_overlay != null and world_overlay.visible
+
+
+## Re-evaluate each panel from its current state, so updates that arrived while open are honoured.
+func _close_world_overview() -> void:
 	world_overlay.visible = false
+	summary_box.visible = summary_active
+	presence_box.visible = presence_active
+	talk_card.visible = talking >= 0
+	ticker_box.visible = not ticker.current.is_empty()
+	tag_layer.visible = true
+	for c in world_edge_hidden:
+		c.visible = true
+	world_edge_hidden = []
+
+
+func _pick_capital(id: String) -> void:
+	_close_world_overview()
 	go_to_nation(id)
 	world_button.grab_focus()
 
@@ -425,8 +464,9 @@ func _build_presence(layer: Node, font_size: int) -> void:
 func _on_presence(data: Dictionary) -> void:
 	if presence_box == null:
 		return
-	presence_box.visible = not data.is_empty() and int(data.get("count", 0)) >= 0 and typeof(data.get("members")) == TYPE_ARRAY
-	if not presence_box.visible:
+	presence_active = not data.is_empty() and int(data.get("count", 0)) >= 0 and typeof(data.get("members")) == TYPE_ARRAY
+	presence_box.visible = presence_active and not _world_open()
+	if not presence_active:
 		return
 	var lines := presence_lines(data)
 	var width := ticker_text_width()
@@ -848,7 +888,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_tree().quit()
 		get_viewport().set_input_as_handled()
 	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_E:
-		if talking < 0:
+		if talking < 0 and not _world_open():
 			talk_to_nearest()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
@@ -857,7 +897,7 @@ func _unhandled_input(event: InputEvent) -> void:
 			drag_moved = 0.0
 		else:
 			dragging = false
-			if drag_moved <= CLICK_SLOP and talking < 0:
+			if drag_moved <= CLICK_SLOP and talking < 0 and not _world_open():
 				var hit := resident_at(event.position)
 				if hit >= 0:
 					open_talk(hit)
@@ -1062,7 +1102,7 @@ func _update_prompt() -> void:
 
 ## Opens the card for resident i, as the web choose() does. Focus moves to Close, as the web focuses its Close button.
 func open_talk(i: int) -> bool:
-	if i < 0 or i >= residents.size():
+	if _world_open() or i < 0 or i >= residents.size():
 		return false
 	talking = i
 	var person: Dictionary = residents[i]
@@ -1183,7 +1223,7 @@ func _update_ticker(delta: float) -> void:
 		_show_ticker_item()
 	if ticker_box == null:
 		return
-	ticker_box.visible = not ticker.current.is_empty()
+	ticker_box.visible = not ticker.current.is_empty() and not _world_open()
 	if ticker_box.visible:
 		# Fade in only (opacity over 0.2 s), no movement. The project has no reduced-motion setting, so motion stays this subtle.
 		ticker_box.modulate.a = clampf(ticker.shown_for / TICKER_FADE, 0.0, 1.0) if not opts.has("shot") else 1.0
