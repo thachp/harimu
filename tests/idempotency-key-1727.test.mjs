@@ -120,7 +120,7 @@ async function loadWorker(r) {
   const compile = file => ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
   const flagPackUrl = JSON.stringify(new URL('../lib/flag-pack.mjs', import.meta.url).href);
   const urls = {};
-  for (const name of ['protocol-header', 'http-error-envelope']) { urls[name] = pathToFileURL(join(dir, `${name}.mjs`)).href; await writeFile(new URL(urls[name]), compile(`lib/${name}.ts`).replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`)); }
+  for (const name of ['protocol-header', 'http-error-envelope']) { const dest = join(dir, `${name}.mjs`); urls[name] = pathToFileURL(dest).href; await writeFile(dest, compile(`lib/${name}.ts`).replace(/from ['"]\.\/flag-pack\.mjs['"]/, `from ${flagPackUrl}`)); }
   globalThis.__idem1727 = { env: null, route: (await r.importModule('app/api/petitions/route.ts')).POST };
   const stubs = {
     'vinext/server/app-router-entry': `export default { async fetch(request) { return globalThis.__idem1727.route(request); } };`,
