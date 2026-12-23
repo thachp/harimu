@@ -188,7 +188,7 @@ export async function localRuntime({accountElection=false,accountElectionBinding
     'lib/http-error-envelope.ts', // #1727 §8.1
     'lib/idempotency-key.ts', // #1727 §8.3
     'lib/protocol-envelope.ts', // #1727 build (a)
-    'lib/realtime-world.ts','lib/world-realtime-do.ts','lib/realtime-city.ts','lib/origin-bypass.ts', // #1727 world topic producer and its hibernating DO
+    'lib/realtime-world.ts','lib/world-realtime-do.ts','lib/realtime-city.ts','lib/origin-bypass.ts','lib/realtime-nation.ts', // #1727 world topic producer and its hibernating DO
     'lib/city-summary.ts','app/api/cities/summary/route.ts','lib/neighborhood-walk.ts','lib/city-presence.ts', // #1727 item (b)
     'lib/world-numeric.ts', // #1727 item (c)
     'lib/border-incidents.ts', // #1527

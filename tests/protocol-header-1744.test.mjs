@@ -282,7 +282,7 @@ test('ARC world-read-pure: listed in features only when GRAY 133 and GRAY 132 ar
 test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and httpErrorEnvelope are each listed only when its own GRAY flag is on, behind GRAY 133', async () => {
   const r = await localRuntime();
   const TICK = 'HARIMU_SCHEDULED_WORLD_TICK_ENABLED';
-  const caps = { realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED', citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED', worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED', realtimeCity: 'HARIMU_REALTIME_CITY_ENABLED', bearerOriginBypass: 'HARIMU_BEARER_ORIGIN_BYPASS_ENABLED' };
+  const caps = { realtimeWorld: 'HARIMU_REALTIME_WORLD_ENABLED', citySummary: 'HARIMU_CITY_ID_SUMMARY_ENABLED', worldNumericFields: 'HARIMU_WORLD_NUMERIC_FIELDS_ENABLED', httpErrorEnvelope: 'HARIMU_HTTP_ERROR_ENVELOPE_ENABLED', realtimeCity: 'HARIMU_REALTIME_CITY_ENABLED', bearerOriginBypass: 'HARIMU_BEARER_ORIGIN_BYPASS_ENABLED', realtimeNation: 'HARIMU_REALTIME_NATION_ENABLED' };
   const keys = Object.keys(caps);
   const today = { worldSnapshot: false, mapOverlays: false, mvpJobTypes: false, worldAges: false, faithFestivalHud: false, worldAtlasReads: false, realtimePresence: false };
   const allOn = Object.fromEntries(Object.values(caps).map(f => [f, 'true']));
@@ -296,7 +296,7 @@ test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and htt
     const mod = await r.importModule('lib/protocol-header.ts');
     assert.deepEqual(mod.PROTOCOL_CAPABILITIES, caps);
     const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-    assert.deepEqual(Object.values(caps).map(f => gray.indexOf(f) + 1), [137, 135, 139, 136, 140, 141], 'GRAY numbers');
+    assert.deepEqual(Object.values(caps).map(f => gray.indexOf(f) + 1), [137, 135, 139, 136, 140, 141, 142], 'GRAY numbers');
 
     // each flag on alone, flat and packed in HARIMU_GRAY_PACK_2: only its key is added, true, and the other three are absent
     for (const key of keys) {
@@ -322,8 +322,8 @@ test('#1727 capabilities: realtimeWorld, citySummary, worldNumericFields and htt
       ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true', [TICK]: 'true', ...allOn }) }],
     ]) {
       const got = await featuresOf(env);
-      assert.deepEqual(got.body.features, { ...today, 'world-read-pure': true, realtimeWorld: true, citySummary: true, worldNumericFields: true, httpErrorEnvelope: true, realtimeCity: true, bearerOriginBypass: true }, label);
-      assert.deepEqual(Object.keys(got.body.features).slice(-7), ['world-read-pure', ...keys], label);
+      assert.deepEqual(got.body.features, { ...today, 'world-read-pure': true, realtimeWorld: true, citySummary: true, worldNumericFields: true, httpErrorEnvelope: true, realtimeCity: true, bearerOriginBypass: true, realtimeNation: true }, label);
+      assert.deepEqual(Object.keys(got.body.features).slice(-8), ['world-read-pure', ...keys], label);
       assert.deepEqual(Object.keys(got.body), ['sha', 'builtAt', 'protocol', 'features'], label);
     }
 

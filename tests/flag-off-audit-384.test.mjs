@@ -71,6 +71,7 @@ const flagOffPins = {
   HARIMU_WORLD_NUMERIC_FIELDS_ENABLED: 'world-numeric-1727.test.mjs', // #1727 item (c) flag off: GET /api/world and GET /api/world/snapshot byte-identical, no occurredAtUnix (GRAY 139, index 138, after #1758)
   HARIMU_REALTIME_CITY_ENABLED: 'realtime-city-1727.test.mjs', // #1727 slice 2 flag off: subscribe city:<slug> is the same Unknown topic error with no read, and CityPresence makes no push (GRAY 140, dense index 139)
   HARIMU_BEARER_ORIGIN_BYPASS_ENABLED: 'bearer-origin-bypass-1727.test.mjs', // #1727 A2 flag off: every same-origin check is unchanged, even for Bearer without a cookie (GRAY 141, dense index 140)
+  HARIMU_REALTIME_NATION_ENABLED: 'realtime-nation-1727.test.mjs', // #1727 A5 flag off: nation:<slug> is the same Unknown topic error with no read (GRAY 142, dense index 141)
   HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED: 'pledge-tracker-1687.test.mjs', // #1687 flag off: the Kindle government read has no pledgeTracker key, no civic_elections read for it and the leader panel has no Platform pledges section (GRAY 126)
   HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED: 'party-plank-ranking-1703.test.mjs', // #1703 flag off (or plank votes off): the Kindle government read has no partyPlankRanking key, no plank read and the leader panel has no Party plank up-votes section (GRAY 127)
   HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED: 'crown-confidence-sanctions-1700.test.mjs', // #1700 flag off: Crown Confidence is byte-identical on the plan panel and the #1506 Stability input, and embargoes and goods_sanctions are not read (GRAY 128)

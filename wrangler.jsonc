@@ -345,7 +345,9 @@
       // #1727 slice 2 (ARC ruling 7788465869): GET /api/realtime accepts subscribe to city:<slug> and emits city.presence (topic city:<slug>, seq from 1) with the roster of that city's CityPresence object, pushed again on each roster change (lib/realtime-city.ts). Only a signed-in citizen's current city. Flag off: /api/realtime and /api/presence/ws are byte-identical with no extra read. GRAY 140 (HARIMU_GRAY_PACK_2, dense index 139). Preview-on, production-off.
       "HARIMU_REALTIME_CITY_ENABLED": "true",
       // #1727 A2 (spec §5.3 item 2): skip the same-origin checks (isSameOriginCommand, /api/presence/ws) only for a request with Authorization: Bearer <token> and no Harimu session cookie (__session). The cookie present: Origin check unchanged. Only the Origin check is skipped; auth still runs. GRAY 141 (HARIMU_GRAY_PACK_2, dense index 140). Preview-on, production-off.
-      "HARIMU_BEARER_ORIGIN_BYPASS_ENABLED": "true"
+      "HARIMU_BEARER_ORIGIN_BYPASS_ENABLED": "true",
+      // #1727 A5 (spec §7.2): GET /api/realtime accepts subscribe, resync and unsubscribe for nation:<slug> and sends the public nation.snapshot (nation summary, its active wars and in-force treaties) (lib/realtime-nation.ts). Flag off: nation:<slug> stays the Unknown topic error, byte-identical with no extra read. GRAY 142 (HARIMU_GRAY_PACK_2, dense index 141). Preview-on, production-off.
+      "HARIMU_REALTIME_NATION_ENABLED": "true"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.
     "HARIMU_KINDLE_SALES_TAX_ENABLED": "true",

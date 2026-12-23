@@ -32,7 +32,7 @@ const pick = x => ({ status: x.status, data: x.data });
 
 test('flags: GRAY 141 at dense index 140, appended after GRAY 140', () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_REALTIME_CITY_ENABLED') + 1, gray.length], [140, 140, 141]);
+  assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_REALTIME_CITY_ENABLED') + 1, gray.length], [140, 140, 142]);
 });
 
 test('command route: flag off, Bearer without cookie and cross-origin is 403 vs flag on passes the Origin check', async () => {
