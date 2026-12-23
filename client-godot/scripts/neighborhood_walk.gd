@@ -80,6 +80,13 @@ var summary_label: Label
 var switch_prev: Button
 var switch_next: Button
 var summary_live := false
+## #1729 World Overview overlay (M or the "World (M)" button).
+var WO: GDScript = load("res://scripts/world_overview.gd")
+var overview: RefCounted
+var world_button: Button
+var world_overlay: PanelContainer
+var world_rows: VBoxContainer
+var capital_buttons: Array = []
 
 
 func _ready() -> void:
@@ -94,6 +101,7 @@ func _ready() -> void:
 		text_scale = 100
 	source = WorldSource.from_fixture()
 	summary = CS.from_fixture()
+	overview = WO.from_fixture()
 	summary.changed.connect(_on_summary)
 	_build_world()
 	_build_hud()
@@ -103,6 +111,8 @@ func _ready() -> void:
 	if live:
 		source.loaded.connect(_show_summary)
 	_show_summary()
+	if live:
+		source.loaded.connect(func(): overview.load_live(self, source, WO.gate(true, false, source.version_protocol, source.version_features)))
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
 	feed.headline_received.connect(_on_headline)
@@ -228,7 +238,14 @@ func switch_capital(step: int) -> void:
 	if order.is_empty():
 		return
 	var i := order.find(nation_id)
-	nation_id = order[posmod(i + step, order.size())] if i >= 0 else order[0]
+	go_to_nation(order[posmod(i + step, order.size())] if i >= 0 else order[0], step)
+
+
+## Switch the walk to a nation's capital (the capital switcher, also used by the World Overview).
+func go_to_nation(target: String, step := 1) -> void:
+	if target == nation_id:
+		return
+	nation_id = target
 	ProjectSettings.set_setting("harimu/walk/nation", nation_id)
 	var keep: Button = switch_prev if step < 0 else switch_next
 	var focused := keep.has_focus() or (switch_next.has_focus() if step < 0 else switch_prev.has_focus())
@@ -259,6 +276,94 @@ func switch_capital(step: int) -> void:
 	_show_summary()
 	if focused:
 		keep.grab_focus()
+
+
+func _build_world_overview(layer: Node, font_size: int) -> void:
+	world_button = _switch_button("WorldButton", "World (M)", "World overview (M)", font_size)
+	world_button.pressed.connect(toggle_world_overview)
+	layer.add_child(world_button)
+	world_overlay = ticker_box.duplicate() as PanelContainer
+	world_overlay.name = "WorldOverview"
+	for child in world_overlay.get_children():
+		world_overlay.remove_child(child)
+		child.free()
+	world_rows = VBoxContainer.new()
+	world_rows.add_theme_constant_override("separation", 2)
+	world_overlay.add_child(world_rows)
+	world_overlay.accessibility_name = "World overview"
+	world_overlay.visible = false
+	layer.add_child(world_overlay)
+
+
+func _overview_label(text: String, color := HINT_FG) -> Label:
+	var l := _ticker_label("Row", color, hud_font_size)
+	l.text = text
+	world_rows.add_child(l)
+	return l
+
+
+func toggle_world_overview() -> void:
+	if world_overlay.visible:
+		world_overlay.visible = false
+		world_button.grab_focus()
+		return
+	for c in world_rows.get_children():
+		world_rows.remove_child(c)
+		c.free()
+	capital_buttons = []
+	var parts: Dictionary = overview.lines()
+	_overview_label("World overview · day %d" % int(overview.data.get("gameDay", 0)), TICKER_META)
+	_overview_label("Nations and capitals")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	world_rows.add_child(grid)
+	for n in parts.nations:
+		var b := _switch_button("Capital_" + n.id, n.text + (" (here)" if n.id == nation_id else ""), "Go to " + n.text, hud_font_size)
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.pressed.connect(_pick_capital.bind(n.id))
+		grid.add_child(b)
+		capital_buttons.append(b)
+	_overview_label("Wars")
+	for w in parts.wars:
+		_overview_label(w)
+	if parts.wars.is_empty() and parts.treaties.is_empty():
+		_overview_label("No active wars or treaties")
+	elif parts.wars.is_empty():
+		_overview_label("No active wars")
+	if not parts.treaties.is_empty():
+		_overview_label("Treaties")
+		for t in parts.treaties:
+			_overview_label(t)
+	world_overlay.visible = true
+	world_overlay.reset_size()
+	_place_world()
+	if not capital_buttons.is_empty():
+		capital_buttons[0].grab_focus()
+
+
+func _pick_capital(id: String) -> void:
+	world_overlay.visible = false
+	go_to_nation(id)
+	world_button.grab_focus()
+
+
+## Button: top right. Overlay: centred, kept inside the viewport.
+func _place_world() -> void:
+	if world_button == null:
+		return
+	var view := get_viewport().get_visible_rect().size
+	var bs := world_button.get_combined_minimum_size()
+	world_button.size = bs
+	# Top right, left of the talk card's column, so it never sits under the talk card.
+	world_button.position = Vector2(view.x - 12.0 - bs.x, 12.0)
+	if talk_card != null:
+		var card_left := view.x - 12.0 - maxf(talk_card.size.x, talk_card.get_combined_minimum_size().x)
+		world_button.position.x = minf(world_button.position.x, card_left - 8.0 - bs.x)
+	if world_overlay.visible:
+		var os := world_overlay.get_combined_minimum_size()
+		world_overlay.size = os
+		world_overlay.position = ((view - os) * 0.5).max(Vector2(8, 8))
 
 
 func _capital() -> String:
@@ -563,6 +668,7 @@ func _build_hud() -> void:
 	_build_ticker(font_size)
 	_build_presence(ticker_box.get_parent(), font_size)
 	_build_summary(ticker_box.get_parent(), font_size)
+	_build_world_overview(ticker_box.get_parent(), font_size)
 	_on_summary(summary.summary)
 	_update_prompt()
 
@@ -726,8 +832,16 @@ func _place_camera() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		toggle_world_overview()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("walk_back_out"):
-		# Esc closes the talk card first; otherwise it leaves the walk.
+		# Esc closes the World Overview first, then the talk card; otherwise it leaves the walk.
+		if world_overlay != null and world_overlay.visible:
+			toggle_world_overview()
+			get_viewport().set_input_as_handled()
+			return
 		if talking >= 0:
 			close_talk()
 		else:
@@ -781,6 +895,7 @@ func _process(delta: float) -> void:
 	_update_ticker(delta)
 	_place_presence()
 	_place_summary()
+	_place_world()
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):
