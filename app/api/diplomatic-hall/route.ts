@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
   const { db, userId, now } = ctx;
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 4096); } catch { return privateJson({ error: 'Send a Diplomatic Hall command.', reason: 'bad_request' }, 400); }
+  if (body.action !== 'delete') { const idem = applyIdempotencyKey(request, body, 'id'); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: a post's message id is its request key; delete names an existing message
   if (body.action === 'delete') {
     if (typeof body.id !== 'string' || !uuidPattern.test(body.id)) return privateJson({ error: 'Invalid message.', reason: 'bad_request' }, 400);
     const result = await db.prepare(`UPDATE diplomatic_hall_messages SET deleted=1,body=? WHERE id=? AND user_id=? AND EXISTS(SELECT 1 FROM citizens WHERE clerk_user_id=? AND nation_id IN ('kindle','aurelle'))`).bind('[removed]', body.id.toLowerCase(), userId, userId).run();

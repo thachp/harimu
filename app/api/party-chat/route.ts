@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -45,6 +46,7 @@ export async function POST(request: Request) {
   if (!isSameOriginCommand(request)) return json({ error: 'Same-origin request required.' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 4096); } catch { return json({ error: 'Invalid request.' }, 400); }
+  if (body.action !== 'delete') { const idem = applyIdempotencyKey(request, body, 'id'); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: a post's message id is its request key; delete names an existing message
   const c = await citizen(request); if (c.error) return c.error;
   const { db, userId } = c, t = now();
   if (typeof body.id !== 'string' || !uuidPattern.test(body.id)) return json({ error: 'Invalid message.' }, 400);

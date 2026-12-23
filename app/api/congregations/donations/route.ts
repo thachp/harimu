@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { authenticatedUserId } from '@/lib/auth';
 import { getDatabase } from '@/lib/db';
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
   if (!eligibility.eligible) return json({ error: eligibility.reason, reason: 'not_eligible' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 512); } catch { return json({ error: 'Send a donation.', reason: 'bad_request' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   if (!donationAmountOk(body.amountMinor) || !donationRequestIdOk(body.requestId)) return json({ error: 'Send a whole positive amountMinor and a requestId.', reason: 'bad_request' }, 400);
   const result = await donateToCongregation(db, userId, { amountMinor: body.amountMinor, requestId: body.requestId }, Math.floor(Date.now() / 1000));
   return result.ok ? json({ donations: await readCongregationDonations(db, userId) }) : json({ error: result.error, reason: result.reason }, result.status);

@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { getDatabase } from '@/lib/db';
 import { readCommandObject } from '@/lib/command-request';
@@ -17,6 +18,7 @@ export async function POST(request: Request) {
   if (!(await bearerMatches(authorization, bindings.HARIMU_AURELLE_SUCCESSION_ADMIN_SECRET))) return privateJson({ error: 'A server credential is required.', reason: 'unauthorized' }, 401);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 512); } catch { return privateJson({ error: 'Send a succession command.', reason: 'bad_request' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   const result = await handleSuccessionCommand(await getDatabase(), { enabled: true, secret: bindings.HARIMU_AURELLE_SUCCESSION_ADMIN_SECRET, authorization, body, now: Math.floor(Date.now() / 1000) });
   return result.ok ? privateJson(result) : privateJson({ error: result.error, reason: result.reason }, result.status);
 }

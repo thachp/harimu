@@ -1,3 +1,4 @@
+import { applyIdempotencyKey } from '@/lib/idempotency-key'; // #1727 §8.3
 import { env } from 'cloudflare:workers';
 import { wearinessEnabled, wearinessLossesEnabled, type WearinessBindings } from '@/lib/war-weariness'; // #423
 import { authenticatedUserId } from '@/lib/auth';
@@ -39,6 +40,7 @@ export async function POST(request: Request) {
   if (!enabled()) return privateJson({ error: 'Pledges to Aurelle claimants are not open yet.', reason: 'closed' }, 403);
   let body: Record<string, unknown>;
   try { body = await readCommandObject(request, 512); } catch { return privateJson({ error: 'Send a pledge command.', reason: 'bad_request' }, 400); }
+  { const idem = applyIdempotencyKey(request, body); if (idem.refusal) return idem.refusal; body = idem.body; } // #1727 §8.3: Idempotency-Key fills an absent requestId, GRAY 133
   if (!validPledgeCommand(body)) return privateJson({ error: 'Send action aurelle-pledge with a requestId (UUID) and a claimantId.', reason: 'bad_request' }, 400);
   const verification = await readVerification(userId);
   if (!verification.countedActionsEligible) return privateJson({ error: `Only Tier-1 verified citizens can pledge. ${verification.reason}`, verification }, 403);
