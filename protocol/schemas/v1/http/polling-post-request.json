@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/polling body. answer: a candidate on the current slate; requestId (8-64 letters, digits or hyphens) is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). decline removes the caller's answer and needs no requestId. Extra keys are ignored by the route.",
+  "oneOf": [{"type": "object", "additionalProperties": true, "required": ["action", "candidateId"], "properties": {"action": {"const": "answer"}, "candidateId": {"type": "string"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}}, {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "decline"}}}]
+}
