@@ -73,16 +73,17 @@ test('chat event schemas reject missing, mistyped and extra fields, wrong types 
   }
 });
 
-test('HARIMU_REALTIME_CITY_CHAT_ENABLED is GRAY 144, flag off by default in preview and production', () => {
+test('HARIMU_REALTIME_CITY_CHAT_ENABLED is GRAY 144, on in preview and flag off in production', () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
   assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_REALTIME_ERROR_TOPIC_ENABLED') + 1], [143, 143]);
   assert.equal(flagOn({}, FLAG), false);
   for (const file of ['wrangler.jsonc', 'wrangler.prod.jsonc']) {
     const config = JSON.parse(read(file).replace(/^\s*\/\/.*$/gm, ''));
     const pack = grayPackOf(config.vars);
-    assert.equal(pack[FLAG], 'false', file);
-    assert.equal(config.vars.HARIMU_GRAY_PACK_2[FLAG], 'false', file);
-    assert.equal(flagOn(config.vars, FLAG), false, file);
+    const on = file === 'wrangler.jsonc';
+    assert.equal(pack[FLAG], String(on), file);
+    assert.equal(config.vars.HARIMU_GRAY_PACK_2[FLAG], String(on), file);
+    assert.equal(flagOn(config.vars, FLAG), on, file);
     assert.equal(flagPackProblems('HARIMU_GRAY_PACK_2', config.vars.HARIMU_GRAY_PACK_2), null, file);
   }
   assert.equal(flagOn({ HARIMU_GRAY_PACK_2: { [FLAG]: 'true' } }, FLAG), true);

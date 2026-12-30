@@ -223,6 +223,7 @@ const previewOnFlags = [
   'HARIMU_BEARER_ORIGIN_BYPASS_ENABLED', // #1727 A2 packed in HARIMU_GRAY_PACK_2 (GRAY 141, dense index 140). indexOf only; pack length is not pinned.
   'HARIMU_REALTIME_NATION_ENABLED', // #1727 A5 packed in HARIMU_GRAY_PACK_2 (GRAY 142, dense index 141). indexOf only; pack length is not pinned.
   'HARIMU_REALTIME_ERROR_TOPIC_ENABLED', // #1727 packed in HARIMU_GRAY_PACK_2 (GRAY 143, dense index 142). indexOf only; pack length is not pinned.
+  'HARIMU_REALTIME_CITY_CHAT_ENABLED', // #1727 packed in HARIMU_GRAY_PACK_2 (GRAY 144, dense index 143). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_PLEDGE_TRACKER_ENABLED', // #1687 packed in HARIMU_GRAY_PACK_2 (GRAY 126, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_KINDLE_PARTY_PLANK_RANKING_ENABLED', // #1703 packed in HARIMU_GRAY_PACK_2 (GRAY 127, appended at the tip). indexOf only; pack length is not pinned.
   'HARIMU_CROWN_CONFIDENCE_SANCTIONS_ENABLED', // #1700 packed in HARIMU_GRAY_PACK_2 (GRAY 128, appended at the tip). indexOf only; pack length is not pinned.
@@ -250,7 +251,7 @@ const previewOnFlags = [
   ...previewOnUiFlags,
 ];
 // Flags that stay "false" in preview on purpose: Decision 111 exchange, QA1's square-purchase objection, the unset-secret (fail-closed) flags, and the PoCs or scaffolding listed in the PR.
-const previewOffFlags = ['HARIMU_TESSERA_EXCHANGE_ENABLED', 'HARIMU_SQUARE_PURCHASE_ENABLED', 'HARIMU_TESSERA_REWARDS_ENABLED', 'HARIMU_MERIDIAN_ENABLED', 'HARIMU_ILMAR_ENABLED', 'HARIMU_HOARVALE_ENABLED', 'HARIMU_VARKAND_ENABLED', 'HARIMU_VELDWOOD_ENABLED', 'HARIMU_FULMARA_ENABLED', 'HARIMU_REALTIME_CITY_CHAT_ENABLED']; // #1727 C1: city chat is off in preview until C3
+const previewOffFlags = ['HARIMU_TESSERA_EXCHANGE_ENABLED', 'HARIMU_SQUARE_PURCHASE_ENABLED', 'HARIMU_TESSERA_REWARDS_ENABLED', 'HARIMU_MERIDIAN_ENABLED', 'HARIMU_ILMAR_ENABLED', 'HARIMU_HOARVALE_ENABLED', 'HARIMU_VARKAND_ENABLED', 'HARIMU_VELDWOOD_ENABLED', 'HARIMU_FULMARA_ENABLED'];
 const differingVars = { HARIMU_ACCOUNT_ELECTION_POC_ENABLED: ['true', 'false'], HARIMU_AI_GATEWAY_ID: ['harimu-preview', 'harimu-production'], ...Object.fromEntries(previewOnFlags.map(name => [name, ['true', 'false']])) };
 // The only non-"false" values production may carry.
 const nonFalse = { HARIMU_STORAGE_BACKEND: 'postgres', HARIMU_AI_GATEWAY_ID: 'harimu-production', HARIMU_POSTGRES_CUTOVER_READY: 'true', HARIMU_AI_DAILY_BUDGET_MICRO: preview.vars.HARIMU_AI_DAILY_BUDGET_MICRO, HARIMU_AI_TEMPLATES_ONLY: '', HARIMU_AI_MUTED_PERSONAS: '', HARIMU_CHAT_SHADOW_MUTE: '' /* #790 operator list, empty */, NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: preview.vars.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, ...productionOnlyVars };
@@ -286,8 +287,7 @@ test('vars: same names as preview except the listed differences; every flag fals
   const flat = config => expandFlagPacks(config.vars);
   for (const [name, value] of Object.entries(prod.vars)) {
     if (isFlagPackName(name)) { assert.equal(flagPackProblems(name, value, { allFalse: true }), null, name); const pv = 'HARIMU_RETIRED_GRAY_83' in preview.vars[name] ? { ...preview.vars[name], HARIMU_RETIRED_GRAY_83: 'true' } : preview.vars[name]; // #469: the retired placeholder is "false" in preview too (ARC on #469), so it is exempt from the preview all-true rule
-      const staged = 'HARIMU_REALTIME_CITY_CHAT_ENABLED' in preview.vars[name] ? { ...pv, HARIMU_REALTIME_CITY_CHAT_ENABLED: 'true' } : pv; // #1727 C1: city chat ships off in preview until C3; pinned false in previewOffFlags
-      assert.equal(flagPackProblems(name, staged, { allTrue: true }), null, `${name} preview`); if ('HARIMU_RETIRED_GRAY_83' in preview.vars[name]) assert.equal(preview.vars[name].HARIMU_RETIRED_GRAY_83, 'false'); continue; }
+      assert.equal(flagPackProblems(name, pv, { allTrue: true }), null, `${name} preview`); if ('HARIMU_RETIRED_GRAY_83' in preview.vars[name]) assert.equal(preview.vars[name].HARIMU_RETIRED_GRAY_83, 'false'); continue; }
     if (name in differingVars) assert.equal(value, differingVars[name][1], name);
     else if (name in productionOnlyVars) assert.equal(value, productionOnlyVars[name], name);
     else assert.equal(value, preview.vars[name], `${name} must equal preview unless listed in differingVars`);

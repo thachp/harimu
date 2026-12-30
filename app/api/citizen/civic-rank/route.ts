@@ -10,6 +10,7 @@ import { travelBlock } from '@/lib/travel';
 import { uuidPattern } from '@/lib/square-chat-validation';
 import { chatBanRefusal } from '@/lib/chat-ban';
 import { postCityChatBinds, postCityChatSql } from '@/lib/city-chat';
+import { publishCityChat } from '@/lib/realtime-city-chat';
 import { rankBragEnabled, rankBragLine } from '@/lib/rank-brag';
 
 // #741: read-only civic rank (Kindle). Flag off: 404 before auth or any database read. GET only; it never writes.
@@ -47,5 +48,6 @@ export async function POST(request: Request) {
   if (prior) return prior.user_id === userId && prior.body === text && prior.city_id === currentCityId && !prior.deleted ? privateJson({ shared: true, text, cityId: currentCityId }) : privateJson({ error: 'Request already used.' }, 409);
   await db.prepare('INSERT OR IGNORE INTO square_handles(user_id,handle) VALUES (?,?)').bind(userId, `Citizen-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`).run();
   const done = await db.prepare(postCityChatSql).bind(...postCityChatBinds(id, text, t, userId, nationId, currentCityId)).run();
+  if (done.meta.changes) await publishCityChat(env, { kind: 'message', id, nationId, cityId: currentCityId });
   return done.meta.changes ? privateJson({ shared: true, text, cityId: currentCityId }) : privateJson({ error: 'Wait 10 seconds between messages; limit 20 per hour.', reason: 'rate_limited' }, 429);
 }
