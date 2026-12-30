@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/notables body. Signed-out is 401. A nation with no Notable profile is 404. enabled is true only while HARIMU_NOTABLES_ENABLED is on, an AI binding is connected, and a valid daily budget is configured. reportsEnabled follows HARIMU_REPORTS_ENABLED. source is always authored on GET. dailyLimit is the equal per-account ask cap.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["profile", "topics", "dailyLimit", "budget", "enabled", "source", "reportsEnabled", "reason"],
+  "properties": {
+    "profile": { "type": "object", "additionalProperties": false, "required": ["id", "name", "role", "persona", "introduction"], "properties": {
+      "id": { "type": "string" }, "name": { "type": "string" }, "role": { "type": "string" },
+      "persona": { "type": "string" }, "introduction": { "type": "string" }
+    } },
+    "topics": { "type": "object", "additionalProperties": false, "required": ["work", "news", "institutions"], "properties": {
+      "work": { "type": "object", "additionalProperties": false, "required": ["label", "question", "authored"], "properties": { "label": { "type": "string" }, "question": { "type": "string" }, "authored": { "type": "string" } } },
+      "news": { "type": "object", "additionalProperties": false, "required": ["label", "question", "authored"], "properties": { "label": { "type": "string" }, "question": { "type": "string" }, "authored": { "type": "string" } } },
+      "institutions": { "type": "object", "additionalProperties": false, "required": ["label", "question", "authored"], "properties": { "label": { "type": "string" }, "question": { "type": "string" }, "authored": { "type": "string" } } }
+    } },
+    "dailyLimit": { "const": 20 },
+    "budget": { "type": "object", "additionalProperties": false, "required": ["day", "nextDay", "reservedMicroUsd", "nextDayReservedMicroUsd", "remainingMicroUsd", "dailyBudgetMicroUsd", "pricesVerifiedAt", "priceTableVersion", "pricesStale", "blocked", "topicMicroUsd", "questionMicroUsd"], "properties": {
+      "day": { "type": "string" }, "nextDay": { "type": "string" },
+      "reservedMicroUsd": { "type": "integer", "minimum": 0 }, "nextDayReservedMicroUsd": { "type": "integer", "minimum": 0 },
+      "remainingMicroUsd": { "type": "integer", "minimum": 0 }, "dailyBudgetMicroUsd": { "type": "integer", "minimum": 0 },
+      "pricesVerifiedAt": { "type": "string" }, "priceTableVersion": { "type": "integer", "minimum": 1 },
+      "pricesStale": { "type": "boolean" }, "blocked": { "type": "boolean" },
+      "topicMicroUsd": { "type": "integer", "minimum": 0 }, "questionMicroUsd": { "type": "integer", "minimum": 0 }
+    } },
+    "enabled": { "type": "boolean" },
+    "source": { "const": "authored" },
+    "reportsEnabled": { "type": "boolean" },
+    "reason": { "type": "string" }
+  }
+}

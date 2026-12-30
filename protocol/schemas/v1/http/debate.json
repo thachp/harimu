@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/debate body from readDebate plus eligibility. Flag off is 404 {enabled:false}, not this object. Signed-out is 401; non-Kindle is 403. transcript is null until intake is closed and at least one question exists; otherwise it holds the top questions with one answer per candidate. usingFallback is true when any closed-transcript answer is the authored fallback. opensAt and closesAt are stored or derived instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "electionId", "debate", "ai", "eligibility"],
+  "properties": {
+    "enabled": { "const": true },
+    "electionId": { "const": "kindle-presidential-poc-1" },
+    "debate": { "type": "object", "additionalProperties": false, "required": ["id", "stage", "opensAt", "closesAt", "asked", "questions", "transcript", "usingFallback"], "properties": {
+      "id": { "type": "string" },
+      "stage": { "enum": ["waiting", "open", "closed"] },
+      "opensAt": { "type": ["integer", "null"] }, "closesAt": { "type": ["integer", "null"] },
+      "asked": { "type": "boolean" },
+      "questions": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "text", "votes", "mine", "voted", "selected"],
+        "properties": {
+          "id": { "type": "string" }, "text": { "type": "string" }, "votes": { "type": "integer", "minimum": 0 },
+          "mine": { "type": "boolean" }, "voted": { "type": "boolean" }, "selected": { "type": "boolean" }
+        }
+      } },
+      "transcript": { "type": ["array", "null"], "items": {
+        "type": "object", "additionalProperties": false, "required": ["questionId", "text", "votes", "answers"],
+        "properties": {
+          "questionId": { "type": "string" }, "text": { "type": "string" }, "votes": { "type": "integer", "minimum": 0 },
+          "answers": { "type": "array", "minItems": 3, "maxItems": 3, "items": {
+            "type": "object", "additionalProperties": false, "required": ["candidateId", "candidateName", "text", "source", "factChecks"],
+            "properties": {
+              "candidateId": { "type": "string" }, "candidateName": { "type": "string" }, "text": { "type": "string" },
+              "source": { "enum": ["ai", "fallback"] },
+              "factChecks": { "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["kind", "claim", "systemFigure", "verdict"],
+                "properties": {
+                  "kind": { "enum": ["income-tax", "treasury", "stability"] },
+                  "claim": { "type": "string" }, "systemFigure": { "type": "string" },
+                  "verdict": { "enum": ["matches", "differs", null] }
+                }
+              } }
+            }
+          } }
+        }
+      } },
+      "usingFallback": { "type": "boolean" }
+    } },
+    "ai": { "type": "object", "additionalProperties": false, "required": ["badge"], "properties": { "badge": { "const": true } } },
+    "eligibility": { "type": "object", "additionalProperties": false, "required": ["eligible", "scope", "reason", "verification"], "properties": {
+      "eligible": { "type": "boolean" }, "scope": { "enum": ["preview-citizen", "tier1"] }, "reason": { "type": "string" },
+      "verification": { "type": "object", "additionalProperties": false, "required": ["tier", "countedActionsEligible", "status", "reason"], "properties": {
+        "tier": { "enum": [0, 1] }, "countedActionsEligible": { "type": "boolean" },
+        "status": { "enum": ["unavailable", "required", "eligible"] }, "reason": { "type": "string" }
+      } }
+    } }
+  }
+}
