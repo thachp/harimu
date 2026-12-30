@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/aurelle/charters body from readCharter plus royalFavorBalance and the named charter rules. Flag off is a 404 error envelope, not this object. Signed-out is 401. charter is null until a grant exists. grantedAt and expiresAt are ISO instants. favor is the spendable Royal Favor balance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["charter", "favor", "rules"],
+  "properties": {
+    "charter": { "type": ["object", "null"], "additionalProperties": false, "required": ["kind", "grantedAt", "expiresAt", "active", "revoked"], "properties": {
+      "kind": { "const": "market-stall" },
+      "grantedAt": { "type": "string" },
+      "expiresAt": { "type": "string" },
+      "active": { "type": "boolean" },
+      "revoked": { "type": "boolean" }
+    } },
+    "favor": { "type": "integer", "minimum": 0 },
+    "rules": { "type": "object", "additionalProperties": false, "required": ["grantFavorCost", "renewFavorCost", "termSeconds", "renewWindowSeconds"], "properties": {
+      "grantFavorCost": { "const": 20 },
+      "renewFavorCost": { "const": 10 },
+      "termSeconds": { "const": 604800 },
+      "renewWindowSeconds": { "const": 172800 }
+    } }
+  }
+}
