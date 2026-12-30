@@ -352,7 +352,7 @@
       "HARIMU_REALTIME_NATION_ENABLED": "false",
       // #1727: /api/realtime error frames for a subscribe, resync or unsubscribe that names a topic carry that topic (top-level) while this flag is on (lib/realtime-world.ts). Flag off: error frames omit topic, byte-identical. GRAY 143 (HARIMU_GRAY_PACK_2, dense index 142). Preview-on, production-off.
       "HARIMU_REALTIME_ERROR_TOPIC_ENABLED": "false",
-      // #1727: live city chat events on city:<slug> (HARIMU_REALTIME_CITY_CHAT_ENABLED). GRAY 144 (HARIMU_GRAY_PACK_2, dense index 143). Off in preview and production until the fan-out rollout.
+      // #1727: live city chat events on city:<slug> (HARIMU_REALTIME_CITY_CHAT_ENABLED). GRAY 144 (HARIMU_GRAY_PACK_2, dense index 143). Preview-on, production-off.
       "HARIMU_REALTIME_CITY_CHAT_ENABLED": "false"
     },
     // #844: Kindle sales tax: each fill on Kindle's goods market or fixed-lot listing sale (Kindle's market by definition; any seller nation) remits 5% of the gross from the proceeds to kindle-treasury (migrations 0081, 0083). Off: no tax row written and no tax INSERT runs; balances still sum the empty tax tables.

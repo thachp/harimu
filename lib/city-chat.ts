@@ -26,8 +26,9 @@ export const postCityChatBinds = (id: string, text: string, now: number, userId:
 export type CityChatMessage = { id: string; handle: string; body: string; postedAt: number; mine: boolean };
 type CityChatRow = { id: string; user_id: string; handle: string; body: string; posted_at: number };
 
-const visibleCityChatSql = `SELECT m.id,m.user_id,h.handle,m.body,m.posted_at FROM city_chat_messages m JOIN square_handles h ON h.user_id=m.user_id
-    WHERE m.nation_id=? AND m.city_id=? AND m.deleted=0 AND m.posted_at>?`;
+const cityChatStateSql = (deleted: 0 | 1) => `SELECT m.id,m.user_id,h.handle,m.body,m.posted_at FROM city_chat_messages m JOIN square_handles h ON h.user_id=m.user_id
+    WHERE m.nation_id=? AND m.city_id=? AND m.deleted=${deleted} AND m.posted_at>?`;
+const visibleCityChatSql = cityChatStateSql(0);
 const visibleTo = (row: CityChatRow, userId: string, muted: ReadonlyMap<string, readonly MuteWindow[]>) =>
   row.user_id === userId || !isShadowMuted(muted, row.user_id, Number(row.posted_at));
 const messageFor = (row: CityChatRow, userId: string): CityChatMessage =>
@@ -43,9 +44,9 @@ export async function readCityChat(db: GameDatabase, userId: string, nationId: s
 }
 
 /** Read-only delivery view of one message for the recipients who can currently read it. */
-export async function readCityChatDelivery(db: GameDatabase, id: string, nationId: string, cityId: string, recipients: string[], now: number, muted: ReadonlyMap<string, readonly MuteWindow[]>) {
+export async function readCityChatDelivery(db: GameDatabase, id: string, nationId: string, cityId: string, recipients: string[], now: number, muted: ReadonlyMap<string, readonly MuteWindow[]>, deleted = false) {
   const delivery = new Map<string, CityChatMessage>();
-  const row = await db.prepare(`${visibleCityChatSql} AND m.id=?`).bind(nationId, cityId, now - cityChatRetentionSeconds, id).first<CityChatRow>();
+  const row = await db.prepare(`${cityChatStateSql(deleted ? 1 : 0)} AND m.id=?`).bind(nationId, cityId, now - cityChatRetentionSeconds, id).first<CityChatRow>();
   if (!row) return delivery;
   const visible = recipients.filter(userId => visibleTo(row, userId, muted));
   if (visible.length === 0) return delivery;

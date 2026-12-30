@@ -51,9 +51,9 @@ test('GRAY is split in registry order: two bindings, no overlap, none missing, a
     assert.deepEqual(Object.keys(vars.HARIMU_GRAY_PACK_2), registry.slice(90), `${file}: HARIMU_GRAY_PACK_2 holds GRAY 91 onward, in registry order`);
     assert.deepEqual(Object.keys(grayPackOf(vars)).slice(33), registry.slice(33), 'merged, the order from GRAY 34 on is the registry order the index pins read');
     assert.deepEqual(Object.keys(grayPackOf(vars)).sort(), [...registry].sort());
-    assert.ok(Object.entries(grayPackOf(vars)).every(([flag, value]) => value === expected || (['HARIMU_RETIRED_GRAY_83', 'HARIMU_REALTIME_CITY_CHAT_ENABLED'].includes(flag) && value === 'false')), `${file}: every GRAY flag is "${expected}" (#469: the retired placeholder is "false" in both)`);
+    assert.ok(Object.entries(grayPackOf(vars)).every(([flag, value]) => value === expected || (flag === 'HARIMU_RETIRED_GRAY_83' && value === 'false')), `${file}: every GRAY flag is "${expected}" (#469: the retired placeholder is "false" in both)`);
     const flat = expandFlagPacks(vars);
-    for (const flag of registry) assert.equal(flat[flag], ['HARIMU_RETIRED_GRAY_83', 'HARIMU_REALTIME_CITY_CHAT_ENABLED'].includes(flag) ? 'false' : expected, `${file} ${flag}`); // #469 retired placeholder and #1727 C1 city chat (until C3) are "false" in both
+    for (const flag of registry) assert.equal(flat[flag], flag === 'HARIMU_RETIRED_GRAY_83' ? 'false' : expected, `${file} ${flag}`); // #469 retired placeholder is "false" in both
   }
 });
 
@@ -62,7 +62,7 @@ test('the runtime reads a GRAY flag from either binding (object or JSON text), a
   for (const { vars } of Object.values(configs)) {
     const expected = vars.HARIMU_GRAY_PACK[first];
     for (const env of [vars, Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, typeof v === 'string' ? v : JSON.stringify(v)]))]) {
-      for (const flag of [first, firstOfSecond, last]) assert.equal(flagValue(env, flag), flag === 'HARIMU_REALTIME_CITY_CHAT_ENABLED' ? 'false' : expected, flag); // #1727 C1: last flag is off in both configs until C3
+      for (const flag of [first, firstOfSecond, last]) assert.equal(flagValue(env, flag), expected, flag);
     }
     assert.equal(flagOn({ HARIMU_GRAY_PACK_2: vars.HARIMU_GRAY_PACK_2, [last]: 'false' }, last), false, 'a direct string wins over the second binding');
     assert.equal(flagOn({ HARIMU_GRAY_PACK: vars.HARIMU_GRAY_PACK }, last), false, 'a flag in the second binding is off when only the first is bound (fail closed)');

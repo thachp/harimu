@@ -8,7 +8,7 @@ import { travelBlock } from '@/lib/travel';
 import { uuidPattern, validSquareText } from '@/lib/square-chat-validation';
 import { isShadowMuted, logShadowMuted, parseShadowMute } from '@/lib/chat-shadow-mute';
 import { chatBanRefusal } from '@/lib/chat-ban';
-import { publishCityChat } from '@/lib/realtime-city-chat';
+import { publishCityChat, publishCityChatDeletion } from '@/lib/realtime-city-chat';
 import { cityChatFlagOn, postCityChatBinds, postCityChatSql, readCityChat } from '@/lib/city-chat';
 
 // #881: city chat. Flag HARIMU_CITY_CHAT_ENABLED off: 404 before auth or any DB access.
@@ -45,6 +45,7 @@ export async function POST(request: Request) {
   if (body.action === 'delete') { // own post only, in any city of the citizen's nation (a citizen who moved can still remove an old post)
     const done = await db.prepare("UPDATE city_chat_messages SET deleted=1,body='[removed]' WHERE id=? AND user_id=? AND nation_id=? AND deleted=0").bind(id, userId, nationId).run();
     if (!done.meta.changes) return json({ error: 'Message unavailable.' }, 404);
+    await publishCityChatDeletion(env, db, id, nationId);
     return view(db, userId, nationId, t);
   }
   if (body.action !== 'post') return json({ error: 'Unknown action.' }, 400);

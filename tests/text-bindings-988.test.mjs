@@ -686,7 +686,7 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(Object.keys(grayPackOf(preview.vars)).length, 144);
   assert.equal(grayPackOf(preview.vars).HARIMU_REALTIME_ERROR_TOPIC_ENABLED, 'true'); // #1727 error topic
   assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_REALTIME_ERROR_TOPIC_ENABLED'), 142);
-  assert.equal(grayPackOf(preview.vars).HARIMU_REALTIME_CITY_CHAT_ENABLED, 'false'); // #1727 city chat: off until C3 in preview, off in production
+  assert.equal(grayPackOf(preview.vars).HARIMU_REALTIME_CITY_CHAT_ENABLED, 'true'); // #1727 city chat: on in preview
   assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_REALTIME_CITY_CHAT_ENABLED'), 143);
   assert.equal(grayPackOf(preview.vars).HARIMU_REALTIME_NATION_ENABLED, 'true'); // #1727 A5
   assert.equal(Object.keys(grayPackOf(preview.vars)).indexOf('HARIMU_REALTIME_NATION_ENABLED'), 141);
@@ -737,7 +737,7 @@ test('flag packs still answer env.HARIMU_* and a direct string wins', () => {
   assert.equal(Object.keys(grayPackOf(prod.vars)).length, 144);
   assert.equal(grayPackOf(prod.vars).HARIMU_REALTIME_ERROR_TOPIC_ENABLED, 'false'); // #1727 error topic
   assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_REALTIME_ERROR_TOPIC_ENABLED'), 142);
-  assert.equal(grayPackOf(prod.vars).HARIMU_REALTIME_CITY_CHAT_ENABLED, 'false'); // #1727 city chat: off until C3 in preview, off in production
+  assert.equal(grayPackOf(prod.vars).HARIMU_REALTIME_CITY_CHAT_ENABLED, 'false'); // #1727 city chat: off in production
   assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_REALTIME_CITY_CHAT_ENABLED'), 143);
   assert.equal(grayPackOf(prod.vars).HARIMU_REALTIME_NATION_ENABLED, 'false'); // #1727 A5
   assert.equal(Object.keys(grayPackOf(prod.vars)).indexOf('HARIMU_REALTIME_NATION_ENABLED'), 141);
