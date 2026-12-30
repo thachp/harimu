@@ -1370,6 +1370,9 @@ func _update_prompt() -> void:
 	var spots := WalkLogic.resident_spots(residents.size())
 	near = WalkLogic.nearest_resident(x, z, spots, TALK_RANGE, viewer_index())
 	hint_label.text = WalkLogic.walk_talk_prompt(near, residents)
+	if controls_grid != null and controls_shown.has("talk") != WalkLogic.has_talkable_resident(residents):
+		_render_controls()
+		_place_settings()
 
 
 ## Opens the card for resident i, as the web choose() does. Focus moves to Close, as the web focuses its Close button.
@@ -1667,7 +1670,7 @@ static func control_binding_text(id: String) -> String:
 
 
 func available_controls() -> Array:
-	return CONTROLS.keys().filter(func(id): return (id != "citizen" or citizen_enabled) and not control_keys(id).is_empty())
+	return CONTROLS.keys().filter(func(id): return (id != "citizen" or citizen_enabled) and (id != "talk" or WalkLogic.has_talkable_resident(residents)) and not control_keys(id).is_empty())
 
 
 func _render_controls() -> void:

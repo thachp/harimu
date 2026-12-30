@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1244
+const EXPECTED_CHECKS := 1262
 
 
 var passed := 0
@@ -2847,6 +2847,30 @@ func test_settings_controls() -> void:
 	scene.start_citizen(false, true, "1", false)
 	check(_controls_ids(scene) == base and scene.settings_box.visible and scene.scale_buttons[0].has_focus(), "controls: disabling profile removes P and keeps focus")
 	_drop(scene)
+
+	var me := {"key": "h:0", "name": "Citizen", "nationId": "aurelle", "kind": "human", "status": "idle", "you": true}
+	var others: Array = RS.sample_for("aurelle")
+	for initial in [[], [me], [me] + others]:
+		scene = _scene("aurelle", initial)
+		scene.toggle_settings()
+		var talkable: bool = initial.size() > 1
+		var without_talk: Array = base.filter(func(id): return id != "talk")
+		check(_controls_ids(scene) == (base if talkable else without_talk), "controls: E is listed initially only with a talkable resident (%d residents)" % initial.size())
+		scene.residents = [me]
+		scene._process(0.016)
+		check(_controls_ids(scene) == without_talk, "controls: E is removed when only the viewer remains")
+		scene.residents = [me] + others
+		scene._process(0.016)
+		check(_controls_ids(scene) == base and scene.scale_buttons[0].has_focus(), "controls: E is added when a talkable resident appears, keeping focus")
+		scene.go_to_nation("kindle")
+		check(scene.residents.is_empty() and _controls_ids(scene) == without_talk, "controls: switching to a nation without residents removes E")
+		scene.residents = others
+		scene._update_prompt()
+		check(_controls_ids(scene) == base, "controls: residents arriving after a nation switch add E")
+		scene.residents = []
+		scene._process(0.016)
+		check(_controls_ids(scene) == without_talk, "controls: clearing residents removes E")
+		_drop(scene)
 
 	var all := {}
 	for cap in NW.SETTINGS_CAPS:
