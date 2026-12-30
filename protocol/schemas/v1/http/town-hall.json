@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/town-hall body from readTownHalls plus eligibility. Flag off is 404 {enabled:false}, not this object. Signed-out is 401; non-Kindle is 403. halls has one entry per presidential candidate. questions is empty until a hall row exists. answer is null until the scheduled Worker writes one; answerStatus is pending only for a selected closed-hall question with no answer. opensAt, closesAt and answer.at are stored or derived instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "electionId", "halls", "ai", "eligibility"],
+  "properties": {
+    "enabled": { "const": true },
+    "electionId": { "const": "kindle-presidential-poc-1" },
+    "halls": { "type": "array", "minItems": 3, "maxItems": 3, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "candidateId", "candidateName", "platform", "stage", "opensAt", "closesAt", "asked", "questions"],
+      "properties": {
+        "id": { "type": "string" }, "candidateId": { "type": "string" }, "candidateName": { "type": "string" }, "platform": { "type": "string" },
+        "stage": { "enum": ["waiting", "open", "closed"] },
+        "opensAt": { "type": ["integer", "null"] }, "closesAt": { "type": ["integer", "null"] },
+        "asked": { "type": "boolean" },
+        "questions": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "text", "votes", "mine", "voted", "selected", "answer", "answerStatus"],
+          "properties": {
+            "id": { "type": "string" }, "text": { "type": "string" }, "votes": { "type": "integer", "minimum": 0 },
+            "mine": { "type": "boolean" }, "voted": { "type": "boolean" }, "selected": { "type": "boolean" },
+            "answer": { "type": ["object", "null"], "additionalProperties": false, "required": ["text", "ai", "at"], "properties": {
+              "text": { "type": "string" }, "ai": { "const": true }, "at": { "type": "integer" }
+            } },
+            "answerStatus": { "enum": ["none", "pending", "answered"] }
+          }
+        } }
+      }
+    } },
+    "ai": { "type": "object", "additionalProperties": false, "required": ["disclosure", "badge"], "properties": {
+      "disclosure": { "type": "string" }, "badge": { "const": true }
+    } },
+    "eligibility": { "type": "object", "additionalProperties": false, "required": ["eligible", "scope", "reason", "verification"], "properties": {
+      "eligible": { "type": "boolean" }, "scope": { "enum": ["preview-citizen", "tier1"] }, "reason": { "type": "string" },
+      "verification": { "type": "object", "additionalProperties": false, "required": ["tier", "countedActionsEligible", "status", "reason"], "properties": {
+        "tier": { "enum": [0, 1] }, "countedActionsEligible": { "type": "boolean" },
+        "status": { "enum": ["unavailable", "required", "eligible"] }, "reason": { "type": "string" }
+      } }
+    } }
+  }
+}
