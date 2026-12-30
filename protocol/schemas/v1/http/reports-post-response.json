@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/reports 201 body for a newly filed report and for a replay of the same requestId with the same target and reason: {ok: true}.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok"],
+  "properties": { "ok": { "const": true } }
+}
