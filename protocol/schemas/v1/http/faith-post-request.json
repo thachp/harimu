@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/faith body. choose-faith takes faithId and optional hiddenFaithId; join-festival takes festivalId; request-mission takes hostNation; answer-mission takes missionId and answer; mute-missionaries takes muted. attend-worship, worship-underground, appeal-duty and accept-mission take only the action. requestId (8-64 letters, digits or hyphens) is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action", "faithId"], "properties": {"action": {"const": "choose-faith"}, "faithId": {"type": "string"}, "hiddenFaithId": {"type": ["string", "null"]}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "attend-worship"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "worship-underground"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "appeal-duty"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "festivalId"], "properties": {"action": {"const": "join-festival"}, "festivalId": {"type": "string", "pattern": "^[a-z-]{3,40}$"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "hostNation"], "properties": {"action": {"const": "request-mission"}, "hostNation": {"type": "string", "pattern": "^[a-z]{3,20}$"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "accept-mission"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "missionId", "answer"], "properties": {"action": {"const": "answer-mission"}, "missionId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,80}$"}, "answer": {"enum": ["accept", "decline"]}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "muted"], "properties": {"action": {"const": "mute-missionaries"}, "muted": {"type": "boolean"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}}
+  ]
+}
