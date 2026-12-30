@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/polling 200 body for answer, its replays and decline: the caller's own answer and the latest published poll. Unlike GET, POST has no eligible key. polling is null only if no election exists.", "type": "object", "additionalProperties": false, "required": ["polling"],
+  "properties": {
+    "polling": {
+      "anyOf": [
+        {
+          "type": "object", "additionalProperties": false, "required": ["open", "candidates", "myAnswer", "poll"],
+          "properties": {
+            "open": {"type": "boolean"}, "candidates": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}}}}, "myAnswer": {"type": ["string", "null"]},
+            "poll": {
+              "anyOf": [
+                {
+                  "type": "object", "additionalProperties": false, "required": ["day", "marginBand", "publishedAt", "shares"],
+                  "properties": {"day": {"type": "integer"}, "marginBand": {"type": "number"}, "publishedAt": {"type": "integer"}, "shares": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["candidateId", "name", "share"], "properties": {"candidateId": {"type": "string"}, "name": {"type": "string"}, "share": {"type": "number", "minimum": 0, "maximum": 100}}}}}
+                },
+                {"type": "null"}
+              ]
+            }
+          }
+        },
+        {"type": "null"}
+      ]
+    }
+  }
+}
