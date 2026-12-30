@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/congregation-chat body. post requires congregationId, the caller's current joinable congregation in the Kindle or Aurelle capital; Korund congregations have no channel. post: id is the message id and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133); text is 1-280 plain-text characters. delete names an existing own message by id. Extra keys are ignored by the route.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "congregationId", "text"],
+      "properties": {
+        "action": {"const": "post"}, "congregationId": {"enum": ["kinward-rite:forgehaven", "fair-wind-vow:forgehaven", "open-hand:forgehaven", "kinward-rite:highspire", "fair-wind-vow:highspire", "open-hand:highspire"]}, "text": {"type": "string", "minLength": 1, "maxLength": 280},
+        "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {"type": "object", "additionalProperties": true, "required": ["action", "id"], "properties": {"action": {"const": "delete"}, "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}}
+  ]
+}
