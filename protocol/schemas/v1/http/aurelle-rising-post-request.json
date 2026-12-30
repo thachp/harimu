@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/aurelle/rising body. aurelle-pledge records a Tier-1 Aurelle citizen's private pledge to a claimant. requestId is a UUID v4 and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are rejected.", "type": "object", "additionalProperties": false,
+  "required": ["action", "claimantId"], "properties": {"action": {"const": "aurelle-pledge"}, "claimantId": {"enum": ["vaelcourt", "brightvane", "larkspire"]}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+}

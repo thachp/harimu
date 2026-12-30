@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/aurelle/charters body. request-charter and renew-charter spend Royal Favor for an Aurelle citizen's guild charter. revoke-charter is operator/QA only, takes targetUserId and needs no requestId. requestId (8-64 letters, digits or hyphens) is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "request-charter"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}}, {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "renew-charter"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "targetUserId"], "properties": {"action": {"const": "revoke-charter"}, "targetUserId": {"type": "string", "minLength": 1, "maxLength": 128}}}
+  ]
+}

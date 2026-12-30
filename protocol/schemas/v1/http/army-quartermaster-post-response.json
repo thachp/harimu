@@ -1,0 +1,1 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/army/quartermaster 200 body and its replay.", "type": "object", "additionalProperties": false, "required": ["ok", "replayed"], "properties": {"ok": {"const": true}, "replayed": {"type": "boolean"}}}
