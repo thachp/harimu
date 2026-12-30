@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/faith/holy-sites body. pilgrimage takes siteId (hearth-of-first-names or high-retreat); charity takes only the action. requestId (8-80 letters, digits, hyphens or underscores) is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action", "siteId"], "properties": {"action": {"const": "pilgrimage"}, "siteId": {"enum": ["hearth-of-first-names", "high-retreat"]}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,80}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "charity"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9_-]{8,80}$"}}}
+  ]
+}
