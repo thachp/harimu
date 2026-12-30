@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for enroll, claim-work, commit-work and save-plan only. These four actions have no Idempotency-Key fallback, so required body fields stay required. Extra keys are ignored. cityId is read only while HARIMU_ENROLL_HOME_CITY_ENABLED is on. quality is optional on commit-work. save-plan defaults omitted horizon, note and completedIds.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "nationId", "expectedNationId"],
+      "properties": {
+        "action": { "const": "enroll" },
+        "nationId": { "type": "string", "minLength": 1 },
+        "expectedNationId": { "anyOf": [{ "type": "null" }, { "type": "string", "minLength": 1 }] },
+        "cityId": { "type": ["string", "null"] }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "shiftId"],
+      "properties": { "action": { "const": "claim-work" }, "shiftId": { "type": "string", "minLength": 1 } }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "workOrderId"],
+      "properties": {
+        "action": { "const": "commit-work" },
+        "workOrderId": { "enum": ["harvest", "freight", "archive", "orchard", "herding", "logging"] },
+        "quality": { "oneOf": [
+          { "type": "object", "additionalProperties": false, "required": ["skip"], "properties": { "skip": { "const": true } } },
+          { "type": "object", "additionalProperties": false, "required": ["answers", "ticket"], "properties": {
+            "answers": { "type": "array", "minItems": 3, "maxItems": 3, "items": { "type": "integer", "minimum": 0, "maximum": 2 } },
+            "ticket": { "type": "string", "maxLength": 128 }
+          } }
+        ] }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {
+        "action": { "const": "save-plan" },
+        "horizon": { "enum": ["today", "week", "season"] },
+        "note": { "type": "string" },
+        "completedIds": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  ]
+}
