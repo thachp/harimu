@@ -36,6 +36,7 @@ export const PROTOCOL_CAPABILITIES: Readonly<Record<string, string>> = {
   realtimeNation: 'HARIMU_REALTIME_NATION_ENABLED',
   // #1727: realtimeErrorTopic GRAY 143.
   realtimeErrorTopic: 'HARIMU_REALTIME_ERROR_TOPIC_ENABLED',
+  realtimeCityChat: 'HARIMU_REALTIME_CITY_CHAT_ENABLED',
 };
 export function protocolFeatures(env: unknown): Record<string, boolean> {
   const features: Record<string, boolean> = Object.fromEntries(Object.entries(PROTOCOL_FEATURES).map(([key, flag]) => [key, flagValue(env, flag) === 'true']));
