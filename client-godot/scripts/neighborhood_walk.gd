@@ -1077,6 +1077,14 @@ func _layout_tags(placed: Array, rects: Array) -> void:
 		pill.position = rect.position
 		pill.size = rect.size
 		pill.visible = true
+	_hide_tags_under_citizen()
+
+
+func _hide_tags_under_citizen() -> void:
+	if citizen_box != null and citizen_box.visible:
+		for pill in tag_nodes:
+			if (pill as Control).visible and _world_rect(citizen_box).intersects((pill as Control).get_global_rect()):
+				pill.visible = false
 
 
 func _place_text() -> String:
@@ -1732,11 +1740,9 @@ func _read_citizen() -> void:
 	request.queue_free()
 	if not citizen_enabled:
 		return
-	if answer[0] != HTTPRequest.RESULT_SUCCESS:
-		citizen_lines = ["Citizen profile unavailable"]
-	elif answer[1] == 401:
+	if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 401:
 		citizen_lines = ["Citizen profile unavailable: sign in required"]
-	elif answer[1] != 200:
+	elif answer[0] != HTTPRequest.RESULT_SUCCESS or answer[1] != 200:
 		citizen_lines = ["Citizen profile unavailable"]
 	else:
 		var json := JSON.new()
@@ -1759,7 +1765,7 @@ func citizen_profile_lines(d: Variant) -> Array:
 	if c != null and typeof(c) != TYPE_DICTIONARY:
 		return bad
 	var out: Array = []
-	for f in [["Name", p, "displayName", "text"], ["Nation", p, "nationId", "text"], ["Capacity", p, "capacity", "int"], ["Influence", p, "influence", "int"], ["Standing", p, "standing", "text"], ["Water security", p, "waterSecurity", "pct"], ["Ward stability", p, "wardStability", "pct"], ["Enrolled", c if c != null else {}, "enrolledAt", "text"], ["Nation changes remaining", c if c != null else {}, "changesRemaining", "int"]]:
+	for f in [["Name", p, "displayName", "text"], ["Nation", p, "nationId", "text"], ["Capacity", p, "capacity", "int"], ["Influence", p, "influence", "int"], ["Standing", p, "standing", "text"], ["Water security", p, "waterSecurity", "pct"], ["Ward stability", p, "wardStability", "pct"], ["Enrolled", c if c != null else {}, "enrolledAt", "text"], ["Changes left", c if c != null else {}, "changesRemaining", "int"]]:
 		var v: Variant = f[1].get(f[2])
 		var text := "Not provided"
 		if v != null:
@@ -1768,12 +1774,14 @@ func citizen_profile_lines(d: Variant) -> Array:
 					return bad
 				if not (v as String).strip_edges().is_empty():
 					text = overview._nation_name(v) if f[2] == "nationId" else v
+					if f[2] == "enrolledAt":
+						var iso := RegEx.create_from_string(r"^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])(T([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$")
+						if iso.search(text) != null:
+							text = text.left(10)
 			else:
 				if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v)) or float(v) != floorf(float(v)):
 					return bad
-				if f[3] == "pct" and (float(v) < 0 or float(v) > 100):
-					return bad
-				if f[2] == "changesRemaining" and float(v) < 0:
+				if (f[3] == "pct" and (float(v) < 0 or float(v) > 100)) or (f[2] == "changesRemaining" and float(v) < 0):
 					return bad
 				text = str(int(v)) + ("%" if f[3] == "pct" else "")
 		out.append("%s: %s" % [f[0], text])
@@ -1791,6 +1799,7 @@ func _build_citizen(layer: Node, font_size: int) -> void:
 		citizen_box.remove_child(child)
 		child.free()
 	citizen_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	citizen_box.add_theme_stylebox_override("panel", settings_box.get_theme_stylebox("panel"))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
 	citizen_box.add_child(column)
@@ -1812,9 +1821,21 @@ func _build_citizen(layer: Node, font_size: int) -> void:
 func _render_citizen() -> void:
 	if citizen_box == null:
 		return
-	# Very long server text is shortened on screen; the accessible name keeps the full text.
-	citizen_label.text = "\n".join(citizen_lines.map(func(l: String): return l if l.length() <= 64 else l.left(63) + "…"))
-	citizen_label.custom_minimum_size.x = 320.0 * text_scale / 100.0
+	var font := citizen_label.get_theme_font("font")
+	var fs := citizen_label.get_theme_font_size("font_size")
+	var limit := 230.0 * text_scale / 100.0
+	var shown: Array = []
+	var widest := 0.0
+	for l: String in citizen_lines:
+		var line := l
+		if citizen_lines.size() > 1 and font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > limit:
+			while not line.is_empty() and font.get_string_size(line + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x > limit:
+				line = line.left(line.length() - 1)
+			line += "…"
+		shown.append(line)
+		widest = maxf(widest, font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x)
+	citizen_label.text = "\n".join(shown)
+	citizen_label.custom_minimum_size.x = minf(ceilf(widest) + 2.0, limit)
 	citizen_box.custom_minimum_size.x = 0
 	citizen_box.accessibility_name = "Citizen profile: " + ", ".join(citizen_lines)
 	citizen_box.reset_size()
@@ -1828,6 +1849,7 @@ func _sync_citizen() -> void:
 	citizen_button.visible = citizen_enabled and not _world_open()
 	citizen_box.visible = citizen_enabled and citizen_open and not _world_open() and not _talk_open()
 	_place_citizen()
+	_update_tags()
 
 
 func toggle_citizen() -> void:
