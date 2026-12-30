@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 player.ready on topic player:me. Acknowledges the subscription of the socket's authenticated user at seq 1; the client then reads its direct messages and notices over HTTP.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "type",
+    "topic",
+    "seq",
+    "at",
+    "data"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "type": {
+      "const": "player.ready"
+    },
+    "topic": {
+      "const": "player:me"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "changed"
+      ],
+      "properties": {
+        "changed": {
+          "const": true
+        }
+      }
+    }
+  }
+}

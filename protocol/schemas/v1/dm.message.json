@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 dm.message on topic player:me. peerId is the other participant, and message is the same as a message in http/dm-chat.json; mine is computed for each recipient.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "type",
+    "topic",
+    "seq",
+    "at",
+    "data"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "type": {
+      "const": "dm.message"
+    },
+    "topic": {
+      "const": "player:me"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "peerId",
+        "message"
+      ],
+      "properties": {
+        "peerId": {
+          "type": "string"
+        },
+        "message": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "handle",
+            "body",
+            "postedAt",
+            "mine"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "handle": {
+              "type": "string"
+            },
+            "body": {
+              "type": "string"
+            },
+            "postedAt": {
+              "type": "integer"
+            },
+            "mine": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  }
+}
