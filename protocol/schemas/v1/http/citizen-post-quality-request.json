@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the quality group: request a signed quality-question ticket for the harvest job, the only job with a quality step. No request identifier or Idempotency-Key is used. Extra keys are ignored.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["action", "workOrderId"],
+  "properties": {
+    "action": {"const": "quality-ticket"},
+    "workOrderId": {"const": "harvest"}
+  }
+}

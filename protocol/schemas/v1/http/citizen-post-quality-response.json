@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for quality-ticket. Each call issues a new ticket for a future shift, signed for the caller, and the three questions with their options in that shift's order.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "ticket", "questions"],
+  "properties": {
+    "ok": {"const": true},
+    "ticket": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.[0-9a-f]{32}$"},
+    "questions": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "object", "additionalProperties": false, "required": ["prompt", "options"], "properties": {"prompt": {"type": "string"}, "options": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}}}}}
+  }
+}
