@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 1186 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 1206 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -289,7 +289,7 @@ Refs #1729, #1727. **O** or the top-right **Settings (O)** button (left of **Wor
 
 **Connection status** comes from the `GET /api/version` read the live loader already makes (`WorldSource.version_body`): `Online · live` when that read answered with a `sha`, otherwise `Offline · fixture`. It shows `Protocol: <n>` from the `Harimu-Protocol` response header (or the body's `protocol.max`) and `Server: <sha>` (first 8 characters), or `—` offline. Capability pills list the keys among `worldSnapshot`, `citySummary`, `realtimeWorld`, `realtimeCity`, `realtimeNation` and `realtimeErrorTopic` whose value is the boolean `true`; `"true"` or `1` does not count. `None` shows when none are enabled. Test-only, debug builds: `--test-settings` fills the drawer with the preview's `/api/version` values.
 
-**Text size.** `100%`, `125%` and `150%` buttons; the active one is marked `✓` with a thicker border. Choosing one rescales every HUD font (place panel, ticker, talk card, name tags, presence, nation updates, summary, World Overview, hint, buttons and the drawer), re-wraps the panel text and re-runs the layout, and sets `harimu/accessibility/text_scale`.
+**Text size.** `100%`, `125%` and `150%` buttons; the active one is marked `✓` with a thicker border. Choosing one rescales every HUD font (place panel, ticker, talk card, name tags, presence, nation updates, summary, World Overview, hint, buttons and the drawer), re-wraps the panel text and re-runs the layout, and sets `harimu/accessibility/text_scale`. The chosen size is saved locally with `ConfigFile` as `[accessibility] text_scale` in `user://settings.cfg` and restored on the next launch; a missing, corrupt or invalid value starts at 100%. `--text-scale` overrides the saved size for that launch only. Tests, `--shot` and `--bench` neither read nor write this file.
 
 **Hide/restore (#1787).** `visible = settings_open and not overview_open and not talk_open`. Status updates that arrive while the drawer is hidden update its text and keep it hidden. Palette `#f6ead3` on `#0b1c24` (14.62:1); buttons use the 3px `#f6ead3` focus ring.
 
@@ -330,12 +330,12 @@ Measured Dec 30, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 126,984 B | 102,940 B |
-| Linux x86_64 | folder total / zip of folder | 73,646,400 B | 28,412,019 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 127,464 B | 103,421 B |
+| Linux x86_64 | folder total / zip of folder | 73,646,880 B | 28,412,425 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 126,984 B | 102,934 B |
+| Web | `index.pck` (game data) | 127,464 B | 103,415 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,976,365 B | 10,269,648 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,976,845 B | 10,270,054 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 
