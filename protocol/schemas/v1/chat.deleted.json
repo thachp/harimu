@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "v1 chat.deleted on topic city:<slug>, behind HARIMU_REALTIME_CITY_CHAT_ENABLED. nationId and cityId are those of the deleted message.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "v",
+    "type",
+    "topic",
+    "seq",
+    "at",
+    "data"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "type": {
+      "const": "chat.deleted"
+    },
+    "topic": {
+      "type": "string",
+      "pattern": "^city:[a-z0-9-]{1,64}$"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "at": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "data": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "nationId",
+        "cityId",
+        "id"
+      ],
+      "properties": {
+        "nationId": {
+          "type": "string"
+        },
+        "cityId": {
+          "type": "string"
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
