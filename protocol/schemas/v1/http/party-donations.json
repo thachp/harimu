@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/party-donations body from readDonations. Amounts are integer Spark minor units; donatedAt is a Unix instant in seconds with no minimum. Flag off is a 404 error envelope. Signed-out callers can read the public disclosure. recent lists up to 20 donations per party, newest first; donor is the citizen's display name, or 'A citizen' when display_name is null. givenThisWeek maps party ids to the signed-in Kindle caller's own donations in the current real week and is empty for signed-out and non-Kindle callers. eligible is true only for an eligible Kindle caller.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["donations", "eligible"],
+  "properties": {
+    "donations": {
+      "type": "object", "additionalProperties": false,
+      "required": ["parties", "capMinor", "givenThisWeek"],
+      "properties": {
+        "parties": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "raisedMinor", "recent"],
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "raisedMinor": { "type": "integer", "minimum": 0 },
+              "recent": {
+                "type": "array", "maxItems": 20,
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["donor", "amountMinor", "donatedAt"],
+                  "properties": {
+                    "donor": { "type": "string" },
+                    "amountMinor": { "type": "integer", "minimum": 1 },
+                    "donatedAt": { "type": "integer" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "capMinor": { "const": 50000 },
+        "givenThisWeek": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 1 } }
+      }
+    },
+    "eligible": { "type": "boolean" }
+  }
+}
