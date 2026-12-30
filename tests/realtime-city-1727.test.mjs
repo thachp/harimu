@@ -40,7 +40,7 @@ function rig({ on = true, userId = USER } = {}) {
     storage: { getAlarm: async () => 1, setAlarm: async () => {} } };
   const core = new mod.WorldRealtimeCore(state, env, { getDatabase: async () => { seen.opens++; return r.db; }, nowMs: () => 1_800_000_000_000,
     authenticatedUserId: async () => { seen.auth++; return userId; }, readCityLocation: location.readCityLocation });
-  const connect = async () => { await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket' } })); return sockets.at(-1); };
+  const connect = async () => { await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket', Origin: 'https://fixture.invalid' } })); return sockets.at(-1); };
   const say = (ws, body) => core.webSocketMessage(ws, JSON.stringify({ v: 1, ...body }));
   const push = key => core.fetch(new Request('https://world-realtime' + city.CITY_PUSH_PATH, { method: 'POST', body: JSON.stringify(roster(key)) }));
   return { core, seen, connect, say, push, env };

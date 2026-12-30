@@ -12,6 +12,7 @@ import { attachRealtimeWorld, HEADLINE_FANOUT_PATH, offeredProtocol, upgradeResp
 import { CITY_PUSH_PATH, cityPresenceFrame, controlCityTopic, realtimeCityEnabled, subscribeCityTopic, type CitySubscriptions, type ReadCityLocation } from './realtime-city.ts';
 import type { PresenceMessage } from './city-presence.ts';
 import { CITY_CHAT_FANOUT_PATH, CityChatDeliveries, realtimeCityChatEnabled } from './realtime-city-chat.ts';
+import { sameOriginSocket } from './origin-bypass.ts';
 import { controlNationTopic, realtimeNationEnabled, subscribeNationTopic, type NationSubscriptions } from './realtime-nation.ts';
 
 export const WORLD_IDLE_MS = 5 * 60 * 1000;
@@ -52,7 +53,11 @@ export class WorldRealtimeCore {
     const pair = new PairCtor(), server = pair[1], now = this.nowMs();
     this.ctx.acceptWebSocket(server);
     const attachment: Attachment = { conn: 0, topic: 0, lastActive: now };
-    if (realtimeCityEnabled(this.env)) attachment.userId = await this.deps.authenticatedUserId?.(request) ?? null; // #1727 city:<slug> needs a citizen
+    if (realtimeCityEnabled(this.env)) { // #1727 city:<slug> needs a citizen; O1: a refused Origin leaves the socket signed out
+      let allowed = false;
+      try { allowed = sameOriginSocket(request, this.env); } catch { /* A malformed Origin is signed out; public topics still work. */ }
+      attachment.userId = allowed ? await this.deps.authenticatedUserId?.(request) ?? null : null;
+    }
     this.session(server, attachment); // hello; no read
     server.serializeAttachment(attachment);
     if (await this.ctx.storage.getAlarm() === null) await this.ctx.storage.setAlarm(now + WORLD_IDLE_MS);

@@ -54,7 +54,7 @@ function rig({ on = true, city = false, userId = null } = {}) {
     storage: { getAlarm: async () => 1, setAlarm: async () => {} } };
   const core = new mod.WorldRealtimeCore(state, env, { getDatabase: async () => { seen.opens++; return r.db; }, nowMs: () => NOW,
     authenticatedUserId: async () => { seen.auth++; return userId; }, readCityLocation: location.readCityLocation });
-  const connect = async () => { await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket' } })); return sockets.at(-1); };
+  const connect = async () => { await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket', Origin: 'https://fixture.invalid' } })); return sockets.at(-1); };
   const say = (ws, body) => core.webSocketMessage(ws, JSON.stringify({ v: 1, ...body }));
   return { core, seen, connect, say, env };
 }
