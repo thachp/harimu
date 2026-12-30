@@ -25,8 +25,11 @@ const STATUS_SLUG: Readonly<Record<number, string>> = {
 };
 const NON_JSON_SLUG: Readonly<Record<number, string>> = { 405: 'method_not_allowed' };
 const NON_JSON_TEXT: Readonly<Record<number, string>> = { 400: 'Bad Request', 405: 'Method not allowed.', 500: 'Internal Server Error' };
-/** The routes whose framework errors are normalized (#1727): the twelve public read routes of parts 1 and 2, then the signed-in reads /api/citizen, /api/news, /api/city and /api/square (including their POST framework errors). */
-const PUBLIC_READ_PATHS: ReadonlySet<string> = new Set(['/api/world/snapshot', '/api/cities/summary', '/api/world/squares', '/api/world/resources', '/api/world/unrest', '/api/jobs/types', '/api/version', '/api/world', '/api/world/ownership', '/api/army/positions', '/api/army/battles', '/api/congregations', '/api/citizen', '/api/news', '/api/city', '/api/square']);
+/** #1727: framework errors on every /api/* path are normalized, except /api/admin/*, /api/realtime and /api/presence/ws.
+ *  worker/entry.ts serves the two WebSocket paths only on an exact match; their subpaths fall through to vinext as missing routes. */
+function normalizesFrameworkErrors(pathname: string): boolean {
+  return pathname.startsWith('/api/') && !pathname.startsWith('/api/admin/') && pathname !== '/api/realtime' && pathname !== '/api/presence/ws';
+}
 
 /** [ASSUMPTION] §8.1's code table is not written yet. `chat` for /api/*-chat (the spec example is chat.rate_limited);
  *  otherwise the first /api segment, hyphens as underscores. reason is the existing token, else a status slug. */
@@ -83,7 +86,7 @@ async function enrich(request: Request, response: Response, requestId: string): 
   const retryAfterHeader = retry?.setHeader ? String(retry.seconds) : undefined;
   // #1727: a framework error with no JSON body (vinext's empty 405 for an unsupported method, its empty 500 for a thrown
   // route handler, its plain-text 400) becomes the §8.1 JSON envelope, so every /api error body validates against error.json.
-  if (!body && response.status >= 400 && request.method !== 'HEAD' && PUBLIC_READ_PATHS.has(new URL(request.url).pathname)) {
+  if (!body && response.status >= 400 && request.method !== 'HEAD' && normalizesFrameworkErrors(new URL(request.url).pathname)) {
     const slug = STATUS_SLUG[response.status] ?? NON_JSON_SLUG[response.status] ?? ('http_' + response.status);
     const made: Record<string, unknown> = { error: NON_JSON_TEXT[response.status] ?? 'Request failed.', reason: slug };
     made.code = errorCode(new URL(request.url).pathname, response.status, made);

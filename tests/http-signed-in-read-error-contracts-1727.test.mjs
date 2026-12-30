@@ -41,7 +41,7 @@ function problems(schema, value, path = '$') {
 const ok = (value, label) => { const found = problems(errorSchema, value); assert.deepEqual(found, [], label + ': ' + found.join('; ') + ' ' + JSON.stringify(value).slice(0, 280)); };
 
 const ROUTES = ['/api/citizen', '/api/news', '/api/city', '/api/square'];
-const UNLISTED = ['/api/city/home', '/api/citizen/heartbeat', '/api/city-chat'];
+const UNLISTED = ['/api/admin/reports', '/api/admin/vote-buying', '/api/admin/moderation-summary'];
 
 
 async function loadWorker(r) {
