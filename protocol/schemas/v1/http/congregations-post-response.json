@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "POST /api/congregations 200 body. Every success includes ok and the signed-in panel as state (the same fields as GET /api/congregations, without donations). join-congregation, leave-congregation and officiate add replay: true on a retry. stand-for-officiant adds seated. stand-down returns only ok and state. sinceGameDay has no minimum.",
+  "description": "POST /api/congregations 200 body. Every success includes ok and the signed-in panel as state (the same fields as GET /api/congregations, without donations). join-congregation, leave-congregation and officiate add replay: true on a retry. stand-for-officiant adds seated. stand-down returns only ok and state. officiant.name is the citizen display name and is null when that citizen has none. sinceGameDay has no minimum.",
   "$defs": {
     "panel": {
       "type": "object",
@@ -17,7 +17,7 @@
             "id": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" },
             "nationId": { "type": "string" }, "cityId": { "type": "string" }, "cityName": { "type": "string" },
             "joinable": { "type": "boolean" }, "members": { "type": "integer", "minimum": 0 },
-            "officiant": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "sinceGameDay"], "properties": { "name": { "type": "string" }, "sinceGameDay": { "type": "integer" } } }
+            "officiant": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "sinceGameDay"], "properties": { "name": { "type": ["string", "null"] }, "sinceGameDay": { "type": "integer" } } }
           }
         } },
         "you": { "type": ["object", "null"], "additionalProperties": false, "required": ["congregationId", "officiantOptIn", "isOfficiant", "officiatedToday", "changeBlockedReason"], "properties": {

@@ -9,6 +9,7 @@ const read = name => JSON.parse(readFileSync(new URL(`../protocol/schemas/v1/htt
 const routes = ['congregations', 'reports'];
 const schemas = Object.fromEntries(routes.map(r => [r, { request: read(`${r}-post-request`), response: read(`${r}-post-response`) }]));
 const errorEnvelope = read('error-envelope');
+const congregationsGet = read('congregations');
 const gameDay = 7200 * 1000;
 
 function problems(s, v, path = '$', root = s) {
@@ -58,7 +59,11 @@ test('the part 9 write schemas pin required lists and core field types', () => {
   assert.deepEqual(schemas.congregations.response.oneOf[1].required, ['ok', 'seated', 'state']);
   assert.deepEqual(schemas.congregations.response.$defs.panel.required, ['enabled', 'congregations', 'you', 'officiantChallengeGameDays', 'explanation']);
   assert.equal(schemas.congregations.response.$defs.panel.properties.congregations.items.properties.officiant.properties.sinceGameDay.minimum, undefined);
+  assert.deepEqual(schemas.congregations.response.$defs.panel.properties.congregations.items.properties.officiant.properties.name.type, ['string', 'null']);
+  assert.deepEqual(congregationsGet.properties.congregations.items.properties.officiant.properties.name.type, ['string', 'null']);
   assert.deepEqual(schemas.congregations.response.$defs.panel.properties.you.properties.congregationId.type, ['string', 'null']);
+  assert.deepEqual(schemas.congregations.response.$defs.panel.properties.you.properties.changeBlockedReason.type, ['string', 'null']);
+  assert.deepEqual(schemas.reports.request.$defs.note.type, ['string', 'null']);
   assert.equal(schemas.reports.request.oneOf.length, 5);
   assert.equal(schemas.reports.request.oneOf[0].additionalProperties, true);
   assert.deepEqual(schemas.reports.request.oneOf[0].required, ['targetKind', 'targetId', 'reasonId']);
@@ -131,6 +136,19 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live congregatio
   assert.equal(bobLeft.state.you.congregationId, null);
   assert.equal(bobLeft.state.congregations.find(c => c.id === 'kinward-rite:forgehaven').officiant, null);
   assert.equal((await post('congregations', 'bob', { action: 'leave-congregation', requestId: leaveId })).replay, true);
+
+  const enrolled = await r.call('citizen', 'unnamed', { action: 'enroll', nationId: 'kindle', expectedNationId: null });
+  assert.equal(enrolled.status, 200, JSON.stringify(enrolled.data));
+  assert.equal((await r.db.prepare("SELECT display_name FROM citizens WHERE clerk_user_id='unnamed'").first()).display_name, null);
+  await faith('unnamed');
+  await post('congregations', 'unnamed', { action: 'join-congregation', requestId: randomUUID() });
+  const unnamedStood = await post('congregations', 'unnamed', { action: 'stand-for-officiant', requestId: randomUUID() });
+  assert.equal(unnamedStood.seated, true);
+  assert.equal(unnamedStood.state.congregations.find(c => c.id === 'kinward-rite:forgehaven').officiant.name, null);
+  const unnamedGet = await r.call('congregations', 'unnamed');
+  assert.equal(unnamedGet.status, 200, JSON.stringify(unnamedGet.data));
+  assert.equal(unnamedGet.data.congregations.find(c => c.id === 'kinward-rite:forgehaven').officiant.name, null);
+  ok(congregationsGet, unnamedGet.data, 'unnamed officiant GET');
 
   const messageId = randomUUID();
   const posted = await r.call('square', 'bob', { action: 'post', id: messageId, text: 'hello square', expectedNationId: 'kindle' });
