@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the daily group: commit-decision, first-week-complete, government-petition and household-meal. Extra keys are ignored. For commit-decision, missing or unknown infrastructureId, householdMemberId and horizon fall back to waterworks, citizen and week; note is truncated to 2000 characters. For the other three actions, requestId is optional in the body only when the Idempotency-Key header supplies it (GRAY 133); commit-decision does not use requestId.",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "optionId"],
+      "properties": {
+        "action": {"const": "commit-decision"},
+        "optionId": {"type": "string"},
+        "infrastructureId": {"enum": ["council", "cooperative", "market", "clinic", "school", "waterworks", "depot"]},
+        "householdMemberId": {"enum": ["citizen", "partner", "apprentice", "child"]},
+        "horizon": {"enum": ["today", "week", "season"]},
+        "note": {"type": "string"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "goalId"],
+      "properties": {
+        "action": {"const": "first-week-complete"},
+        "goalId": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$", "minLength": 1, "maxLength": 64},
+        "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "topic"],
+      "properties": {
+        "action": {"const": "government-petition"},
+        "topic": {"enum": ["food", "infrastructure", "work"]},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {
+        "action": {"const": "household-meal"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    }
+  ]
+}

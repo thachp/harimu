@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for the korund-work group: korund-start-work, korund-claim-work and korund-household-meal return the same shape. Repeated starts and meals return replayed: true; korund-claim-work never returns replayed, including when the shift was already claimed. shiftDay is optional and is returned when HARIMU_SHIFT_SOFT_CAP_ENABLED is on (if the daily shift count is available). Core fields only, as in citizen.json (#1798): shifts, aurellePlan and korundPlan stay open.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "ok", "shifts", "aurellePlan", "korundPlan", "capacity"],
+  "properties": {
+    "status": {"const": 200},
+    "replayed": {"const": true},
+    "ok": {"const": true},
+    "shiftDay": {"type": "object", "additionalProperties": false, "required": ["started", "cap", "resetsAt"], "properties": {"started": {"type": "integer", "minimum": 0}, "cap": {"type": "integer", "minimum": 1}, "resetsAt": {"type": "string"}}},
+    "shifts": {"type": "array"},
+    "aurellePlan": {"type": "object"},
+    "korundPlan": {"type": "object"},
+    "capacity": {"type": "integer"}
+  }
+}
