@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/market/orders body. market-order-place takes side, good, qty (1-100) and limitUnitMinor (1-10000). market-order-cancel takes orderId (UUID v4). requestId is a case-insensitive UUID v4 and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored, including the other action's fields.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action", "side", "good", "qty", "limitUnitMinor"], "properties": {
+      "action": {"const": "market-order-place"}, "side": {"enum": ["buy", "sell"]}, "good": {"enum": ["fruit", "meat", "wood"]},
+      "qty": {"type": "integer", "minimum": 1, "maximum": 100}, "limitUnitMinor": {"type": "integer", "minimum": 1, "maximum": 10000},
+      "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+    }},
+    {"type": "object", "additionalProperties": true, "required": ["action", "orderId"], "properties": {
+      "action": {"const": "market-order-cancel"},
+      "orderId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+      "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+    }}
+  ]
+}
