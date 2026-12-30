@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/army/drill 200 body and its replay: the caller's army view with the unit's strength and morale. unit is null on a replay if the caller no longer has a nation unit.", "type": "object", "additionalProperties": false, "required": ["army", "replayed"],
+  "properties": {
+    "army": {
+      "type": "object", "additionalProperties": false, "required": ["unit", "member", "stance"],
+      "properties": {
+        "unit": {
+          "anyOf": [
+            {
+              "type": "object", "additionalProperties": false, "required": ["id", "name", "officer", "memberCount", "openToVolunteers", "strength", "morale"],
+              "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "officer": {"type": "string"}, "memberCount": {"type": "integer", "minimum": 0}, "openToVolunteers": {"type": "boolean"}, "strength": {"type": "integer", "minimum": 0}, "morale": {"type": "integer", "minimum": 50, "maximum": 100}}
+            },
+            {"type": "null"}
+          ]
+        },
+        "member": {"type": "boolean"}, "stance": {"enum": ["hold", "advance", "fall_back", null]}
+      }
+    },
+    "replayed": {"type": "boolean"}
+  }
+}

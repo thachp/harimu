@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/aurelle/charters 200 body. Granting and renewing return the charter and remaining Royal Favor; replay is true for a repeated request. Revoking returns whether the charter is revoked and the charter, or null if the target never held one.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["ok", "charter", "favor"],
+      "properties": {
+        "ok": {"const": true}, "replay": {"const": true},
+        "charter": {"type": "object", "additionalProperties": false, "required": ["kind", "grantedAt", "expiresAt", "active", "revoked"], "properties": {"kind": {"const": "market-stall"}, "grantedAt": {"type": "string", "format": "date-time"}, "expiresAt": {"type": "string", "format": "date-time"}, "active": {"type": "boolean"}, "revoked": {"type": "boolean"}}}, "favor": {"type": "number"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["ok", "revoked", "charter"],
+      "properties": {
+        "ok": {"const": true}, "revoked": {"type": "boolean"},
+        "charter": {"anyOf": [{"type": "object", "additionalProperties": false, "required": ["kind", "grantedAt", "expiresAt", "active", "revoked"], "properties": {"kind": {"const": "market-stall"}, "grantedAt": {"type": "string", "format": "date-time"}, "expiresAt": {"type": "string", "format": "date-time"}, "active": {"type": "boolean"}, "revoked": {"type": "boolean"}}}, {"type": "null"}]}
+      }
+    }
+  ]
+}
