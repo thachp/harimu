@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/rallies body from readRallies plus eligible. Flag off is 404 {error, reason:not_found} before auth. Signed-out is 401; non-Kindle is 403. Each candidate has one upcoming rally. speech.ai is always true. startsAt is a derived Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["rallies", "eligible"],
+  "properties": {
+    "eligible": { "type": "boolean" },
+    "rallies": { "type": "array", "minItems": 3, "maxItems": 3, "items": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "candidateId", "candidateName", "cityId", "cityName", "startsAt", "speech", "humans", "aiCrowd", "crowd", "attending"],
+      "properties": {
+        "id": { "type": "string" },
+        "candidateId": { "type": "string" },
+        "candidateName": { "type": "string" },
+        "cityId": { "type": "string" },
+        "cityName": { "type": "string" },
+        "startsAt": { "type": "integer" },
+        "speech": { "type": "object", "additionalProperties": false, "required": ["text", "ai"], "properties": { "text": { "type": "string" }, "ai": { "const": true } } },
+        "humans": { "type": "integer", "minimum": 0 },
+        "aiCrowd": { "type": "integer", "minimum": 0 },
+        "crowd": { "type": "integer", "minimum": 0 },
+        "attending": { "type": "boolean" }
+      }
+    } }
+  }
+}
