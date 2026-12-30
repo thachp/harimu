@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/army/draft body. open releases conscripts whose term ended and runs this game week's draft for the caller's nation once. stay keeps a serving conscript in the unit after the term. This route uses no request id and has no Idempotency-Key fallback. Extra keys are ignored by the route.", "type": "object",
+  "additionalProperties": true, "required": ["action"], "properties": {"action": {"enum": ["open", "stay"]}}
+}

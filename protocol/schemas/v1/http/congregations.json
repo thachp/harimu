@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "GET /api/congregations body from readCongregations. Signed-out callers get the public panel with you null. donations is present only while HARIMU_CONGREGATION_DONATIONS_ENABLED is on, and is null unless the signed-in viewer is a Kindle member. donatedAt and sinceGameDay have no minimum.",
+  "description": "GET /api/congregations body from readCongregations. Signed-out callers get the public panel with you null. donations is present only while HARIMU_CONGREGATION_DONATIONS_ENABLED is on, and is null unless the signed-in viewer is a Kindle member. officiant.name is the citizen display name and is null when that citizen has none. donatedAt and sinceGameDay have no minimum.",
   "type": "object",
   "additionalProperties": false,
   "required": ["enabled", "congregations", "you", "officiantChallengeGameDays", "explanation"],
@@ -15,7 +15,7 @@
         "id": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" },
         "nationId": { "type": "string" }, "cityId": { "type": "string" }, "cityName": { "type": "string" },
         "joinable": { "type": "boolean" }, "members": { "type": "integer", "minimum": 0 },
-        "officiant": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "sinceGameDay"], "properties": { "name": { "type": "string" }, "sinceGameDay": { "type": "integer" } } }
+        "officiant": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "sinceGameDay"], "properties": { "name": { "type": ["string", "null"] }, "sinceGameDay": { "type": "integer" } } }
       }
     } },
     "you": { "type": ["object", "null"], "additionalProperties": false, "required": ["congregationId", "officiantOptIn", "isOfficiant", "officiatedToday", "changeBlockedReason"], "properties": {

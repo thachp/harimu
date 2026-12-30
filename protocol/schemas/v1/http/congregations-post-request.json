@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/congregations body. action is join-congregation, leave-congregation, stand-for-officiant, stand-down or officiate. requestId is 8-64 letters, digits or hyphens and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["action"],
+  "properties": {
+    "action": { "enum": ["join-congregation", "leave-congregation", "stand-for-officiant", "stand-down", "officiate"] },
+    "requestId": { "type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$" }
+  }
+}
