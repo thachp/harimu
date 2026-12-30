@@ -68,7 +68,7 @@ const requested = body => body.topics ? body.topics[0] : body.topic;
 
 test('flags: GRAY 143 at dense index 142, appended after GRAY 142', () => {
   const gray = FLAG_PACKS.HARIMU_GRAY_PACK;
-  assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_REALTIME_NATION_ENABLED') + 1, gray.length], [142, 142, 143]);
+  assert.deepEqual([gray.indexOf(FLAG), gray.indexOf('HARIMU_REALTIME_NATION_ENABLED') + 1, gray.length], [142, 142, 144]);
   assert.equal(rt.realtimeErrorTopicEnabled({}), false);
   assert.equal(rt.realtimeErrorTopicEnabled({ HARIMU_GRAY_PACK_2: JSON.stringify({ [FLAG]: 'true' }) }), true);
 });
