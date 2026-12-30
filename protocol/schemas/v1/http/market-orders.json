@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/market/orders body. Signed-out callers get a 401 error envelope, not this object. Flag off is { open: false }. Flag on adds book from readOrderBook. ticker is true only while HARIMU_MARKET_TICKER_ENABLED is on. book.myFees is present only while HARIMU_MARKET_FEE_ENABLED is on. bestBidMinor, bestAskMinor and lastTradeMinor are null when that side or last trade is empty. createdAt and filledAt are ISO instants.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["open"],
+  "properties": {
+    "open": { "type": "boolean" },
+    "ticker": { "const": true },
+    "book": { "type": "object", "additionalProperties": false, "required": ["available", "goods", "myOrders"], "properties": {
+      "available": { "type": "boolean" },
+      "goods": { "type": "array", "minItems": 3, "maxItems": 3, "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["good", "label", "unit", "perishable", "bestBidMinor", "bestAskMinor", "bids", "asks", "lastTradeMinor"],
+        "properties": {
+          "good": { "enum": ["fruit", "meat", "wood"] }, "label": { "type": "string" }, "unit": { "type": "string" }, "perishable": { "type": "boolean" },
+          "bestBidMinor": { "type": ["integer", "null"] }, "bestAskMinor": { "type": ["integer", "null"] }, "lastTradeMinor": { "type": ["integer", "null"] },
+          "bids": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["unitMinor", "qty", "npc"], "properties": { "unitMinor": { "type": "integer", "minimum": 1 }, "qty": { "type": "integer", "minimum": 1 }, "npc": { "type": "boolean" } } } },
+          "asks": { "type": "array", "items": { "type": "object", "additionalProperties": false, "required": ["unitMinor", "qty", "npc"], "properties": { "unitMinor": { "type": "integer", "minimum": 1 }, "qty": { "type": "integer", "minimum": 1 }, "npc": { "type": "boolean" } } } }
+        }
+      } },
+      "myOrders": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "side", "good", "qty", "remaining", "limitUnitMinor", "createdAt"],
+        "properties": {
+          "id": { "type": "string" }, "side": { "enum": ["buy", "sell"] }, "good": { "enum": ["fruit", "meat", "wood"] },
+          "qty": { "type": "integer", "minimum": 1 }, "remaining": { "type": "integer", "minimum": 1 }, "limitUnitMinor": { "type": "integer", "minimum": 1 },
+          "createdAt": { "type": "string" }
+        }
+      } },
+      "myFees": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["tradeId", "good", "qty", "unitMinor", "feeMinor", "filledAt"],
+        "properties": {
+          "tradeId": { "type": "string" }, "good": { "type": "string" }, "qty": { "type": "integer", "minimum": 1 },
+          "unitMinor": { "type": "integer", "minimum": 1 }, "feeMinor": { "type": "integer", "minimum": 1 }, "filledAt": { "type": "string" }
+        }
+      } }
+    } }
+  }
+}
