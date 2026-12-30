@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the korund-plan group. korund-set-preferences files three different Labor Bureau jobs and makes the first assignment; korund-request-assignment asks for a reassignment (HARIMU_LABOR_BUREAU_ENABLED). korund-tune-radio tunes the hidden radio (HARIMU_KORUND_HIDDEN_RADIO_ENABLED). requestId is a case-insensitive UUID v4 and may be omitted from the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are rejected.",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["action", "preferences"],
+      "properties": {
+        "action": {"const": "korund-set-preferences"},
+        "preferences": {"type": "array", "minItems": 3, "maxItems": 3, "uniqueItems": true, "items": {"enum": ["korund-food-production", "korund-quarry-gang", "korund-foundry-hand", "korund-rail-crew", "korund-plan-clerk"]}},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["action"],
+      "properties": {
+        "action": {"const": "korund-request-assignment"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["action"],
+      "properties": {
+        "action": {"const": "korund-tune-radio"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    }
+  ]
+}
