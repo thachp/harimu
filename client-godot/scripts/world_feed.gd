@@ -84,6 +84,11 @@ var city_topic := ""
 var presence_reason := "presence off"
 var presence_refused := ""
 var city_seq := 0
+## #1729 U3: chat on the same city topic, only when features.realtimeCityChat is the boolean true. Off by default.
+signal chat_received(envelope: Dictionary)
+signal chat_reread_needed(topic: String)
+var city_chat_enabled := false
+var city_chat: RefCounted = load("res://scripts/city_chat.gd").new()
 var city_subscribed := false
 var presence: Dictionary = {}
 ## #1729 nation:<slug> (lib/realtime-nation.ts, #1785): public nation.snapshot {asOf, gameDay, nation, wars, treaties}.
@@ -178,9 +183,11 @@ func _on_nation_snapshot(envelope: Dictionary, seq: int) -> void:
 func follow_city(capital: String, gate_reason: String) -> void:
 	presence_reason = gate_reason
 	var next := "" if gate_reason != "" else city_topic_for(capital)
-	# Capital switch: drop the old roster before following the new one. No city unsubscribe is sent: on dev (#1774) an
-	# unsubscribe for a city:<slug> topic gets an "Unknown topic." error, since only world is handled.
+	# Capital switch: leave the old city topic before following the new one (lib/realtime-city.ts).
 	if next != city_topic:
+		if city_topic != "" and city_subscribed and state in ["open", "live"]:
+			_send({"v": 1, "type": "unsubscribe", "topics": [city_topic]})
+		city_chat.set_city(next.trim_prefix(CITY_PREFIX))
 		city_subscribed = false
 		presence_refused = ""
 		_clear_presence()
@@ -193,6 +200,42 @@ func _subscribe_city() -> void:
 	city_seq = 0
 	city_subscribed = true
 	_send({"v": 1, "type": "subscribe", "topics": [city_topic]})
+
+
+func set_city_chat_features(features: Variant) -> void:
+	city_chat_enabled = WorldSource.has_feature(features, "realtimeCityChat")
+
+
+func _city_chat_resync() -> void:
+	gaps += 1
+	resyncs += 1
+	city_chat.begin_read()
+	_send({"v": 1, "type": "resync", "topic": city_topic})
+	chat_reread_needed.emit(city_topic)
+
+
+func _on_city_chat(envelope: Dictionary, seq: Variant) -> void:
+	var data: Variant = envelope.data
+	if not city_chat_enabled or city_topic == "" or presence_refused != "" or envelope.get("topic") != city_topic \
+			or typeof(data) != TYPE_DICTIONARY or typeof(data.get("cityId")) != TYPE_STRING \
+			or envelope.get("topic") != CITY_PREFIX + str(data.get("cityId")) \
+			or not (typeof(seq) in [TYPE_FLOAT, TYPE_INT]) or float(seq) < 1.0 or float(envelope.v) != 1.0:
+		skipped += 1
+		return
+	var n := int(seq)
+	if n <= city_seq:
+		duplicates += 1
+		return
+	var gap := n > city_seq + 1
+	city_seq = n
+	var topic := city_topic
+	if gap:
+		_city_chat_resync()
+		if city_topic != topic or presence_refused != "":
+			return
+	city_chat.apply(envelope)
+	if city_topic == topic and presence_refused == "":
+		chat_received.emit(envelope)
 
 
 func _clear_presence() -> void:
@@ -212,6 +255,11 @@ func _on_city_presence(envelope: Dictionary, seq: int) -> void:
 		duplicates += 1
 		return
 	# A roster is full state, so a gap only means missed updates: keep the newest.
+	if city_chat_enabled and seq > city_seq + 1:
+		city_seq = seq
+		_city_chat_resync()
+		if city_topic != envelope.get("topic") or presence_refused != "":
+			return
 	city_seq = seq
 	presence = data.duplicate()
 	presence.members = presence.members.filter(func(m): return typeof(m) == TYPE_DICTIONARY).slice(0, PRESENCE_KEEP)
@@ -407,6 +455,8 @@ func _on_text(text: String) -> void:
 				skipped += 1
 			else:
 				_on_city_presence(parsed, int(seq))
+		"chat.message", "chat.deleted":
+			_on_city_chat(parsed, seq)
 		"world.snapshot", "world.headline":
 			if parsed.get("topic") != TOPIC or not (typeof(seq) in [TYPE_FLOAT, TYPE_INT]) or float(seq) < 1.0:
 				skipped += 1
