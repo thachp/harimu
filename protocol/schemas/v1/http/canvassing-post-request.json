@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/canvassing body. start begins today's canvassing quest for the caller's party; complete collects a finished quest. requestId is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action"], "properties": {"action": {"const": "start"}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "questId"], "properties": {"action": {"const": "complete"}, "questId": {"type": "string", "maxLength": 64}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}}
+  ]
+}
