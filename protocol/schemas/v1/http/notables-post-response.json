@@ -1,0 +1,9 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/notables 200 body. A model reply; an authored fallback after a rejected model reply (failureCode, rejectedAt); an authored reply in templates-only mode; or an authored notice when the persona is muted. Repeating a requestId that already made an inference attempt returns 409.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": false, "required": ["status", "reply", "source"], "properties": {"status": {"const": 200}, "reply": {"type": "string"}, "source": {"const": "model"}}},
+    {"type": "object", "additionalProperties": false, "required": ["status", "reply", "source", "failureCode", "rejectedAt"], "properties": {"status": {"const": 200}, "reply": {"type": "string"}, "source": {"const": "authored"}, "failureCode": {"type": "string"}, "rejectedAt": {"enum": ["input-unsafe", "draft-invalid", "draft-unsupported", "output-unsafe", "nation-changed"]}}},
+    {"type": "object", "additionalProperties": false, "required": ["status", "reply", "source", "templatesOnly"], "properties": {"status": {"const": 200}, "reply": {"type": "string"}, "source": {"const": "authored"}, "templatesOnly": {"const": true}}},
+    {"type": "object", "additionalProperties": false, "required": ["status", "reply", "source", "personaMuted"], "properties": {"status": {"const": 200}, "reply": {"type": "string"}, "source": {"const": "authored"}, "personaMuted": {"const": true}}}
+  ]
+}
