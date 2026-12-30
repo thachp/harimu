@@ -79,7 +79,7 @@ const routes = {
   '/api/account/export': () => Response.json({ error: 'You can export your data once every 10 minutes.', reason: 'rate_limited' }, { status: 429, headers: { 'Cache-Control': 'private, no-store', 'Retry-After': '540' } }),
   '/api/tessera/rewards': () => Response.json({ error: 'The reward could not be claimed right now. Try again.', reason: 'unavailable' }, { status: 503, headers: { 'Cache-Control': 'private, no-store' } }),
   '/api/world': () => Response.json({ nations: [{ id: 'kindle' }] }, { status: 200, headers: { 'Cache-Control': 'private, no-store' } }),
-  '/api/plain': () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }),
+  '/api/admin/plain': () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain;charset=UTF-8' } }),
   '/api/dated': () => Response.json({ error: 'Slow down.', reason: 'rate_limited' }, { status: 429, headers: { 'Retry-After': 'Wed, 21 Oct 2015 07:28:00 GMT' } }),
   '/api/kept': () => Response.json({ error: 'Missing.', reason: 'not_found', details: { path: '/a' }, code: 'kept.code', requestId: 'already' }, { status: 404 }),
 };
@@ -119,7 +119,7 @@ test('flag off: worker responses stay byte-identical', async () => {
     assert.equal(await applyHttpErrorEnvelope(env, request, again), again, `flag off returns the same object (${JSON.stringify(env)})`);
   }
   const w = await loadWorker(routes);
-  const paths = ['/api/city-chat', '/api/account/export', '/api/tessera/rewards', '/api/world', '/api/plain', '/api/nope', '/world', '/api/presence/ws'];
+  const paths = ['/api/city-chat', '/api/account/export', '/api/tessera/rewards', '/api/world', '/api/admin/plain', '/api/nope', '/world', '/api/presence/ws'];
   for (const path of paths) {
     const base = await snap((await w.fetch(path)).response);
     assert.equal(base.headers.some(([k]) => k.toLowerCase() === 'x-request-id'), false, path);
@@ -181,7 +181,7 @@ test('flag on: X-Request-Id on every /api response, code and retryAfter on error
   assert.equal(downBody.error, 'The reward could not be claimed right now. Try again.');
   assert.equal(downBody.reason, 'unavailable');
 
-  const plain = await w.fetch('/api/plain', { env: on });
+  const plain = await w.fetch('/api/admin/plain', { env: on });
   assert.equal(plain.status, 404);
   assert.equal(plain.text, 'Not found', 'a non-JSON error body is unchanged');
   assert.match(plain.requestId, UUID);
