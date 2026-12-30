@@ -57,6 +57,8 @@ test('the part 12 citizen write schemas pin required lists and core field types'
   assert.deepEqual(responseSchema.oneOf[2].required, ['ok', 'aurellePlan', 'shifts', 'economy', 'market', 'playerMarket']);
   assert.deepEqual(responseSchema.oneOf[3].required, ['ok', 'savedAt']);
   assert.equal(responseSchema.oneOf[0].properties.simulation.type, 'object');
+  assert.deepEqual(responseSchema.oneOf[0].properties.government.type, ['object', 'null']);
+  assert.deepEqual(citizenGet.properties.government.type, ['object', 'null']);
   assert.equal(responseSchema.oneOf[1].properties.shifts.type, 'array');
   assert.deepEqual(responseSchema.$defs.citizenship.required, ['enrolledAt', 'graceEndsAt', 'changesRemaining', 'politicalActionTaken', 'canChange', 'lockedReason']);
   assert.deepEqual(responseSchema.$defs.citizenship.properties.lockedReason.type, ['string', 'null']);
@@ -99,6 +101,12 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live citizen cor
 
   r.setFixtureEnv('HARIMU_ENROLL_HOME_CITY_ENABLED', 'true');
   assert.equal((await post('homer', { action: 'enroll', nationId: 'kindle', expectedNationId: null, cityId: 'tarrek-foundry' })).nationId, 'kindle');
+
+  const at = new Date(r.now).toISOString();
+  await r.db.prepare("INSERT INTO citizens (clerk_user_id,nation_id,display_name,capacity,influence,standing,created_at,updated_at) VALUES ('vale','hoarvale',NULL,18,1240,'Good standing',?,?)").bind(at, at).run();
+  const vale = await post('vale', { action: 'enroll', nationId: 'hoarvale', expectedNationId: 'hoarvale' });
+  assert.equal(vale.nationId, 'hoarvale');
+  assert.equal(vale.government, null);
 
   const saved = await post('alice', { action: 'save-plan' });
   assert.equal(typeof saved.savedAt, 'string');

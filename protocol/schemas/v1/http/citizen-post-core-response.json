@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "POST /api/citizen 200 body for enroll, claim-work, commit-work and save-plan only. Large nests stay open: enroll simulation, verification, government, aurellePlan, korundPlan, economy, market and playerMarket; work shifts, aurellePlan, economy, market and playerMarket. citizenship is closed. nationId and capacity come from citizens.nation_id and citizens.capacity. Enrollment leaves citizens.display_name null. shiftDay is present only while HARIMU_SHIFT_SOFT_CAP_ENABLED is on. Repeating enroll, claim-work or save-plan returns the same success shape. savedAt is an ISO instant with no minimum.",
+  "description": "POST /api/citizen 200 body for enroll, claim-work, commit-work and save-plan only. Large nests stay open: enroll simulation, verification, government, aurellePlan, korundPlan, economy, market and playerMarket; work shifts, aurellePlan, economy, market and playerMarket. government is null when readGovernment returns null, including Hoarvale and Confluence with their government flags off. citizenship is closed. nationId and capacity come from citizens.nation_id and citizens.capacity. Enrollment leaves citizens.display_name null. shiftDay is optional: omitted while HARIMU_SHIFT_SOFT_CAP_ENABLED is off, and also when that flag is on but the world clock row is missing. Repeating enroll, claim-work or save-plan returns the same success shape. savedAt is an ISO instant with no minimum.",
   "$defs": {
     "citizenship": {
       "type": "object", "additionalProperties": false,
@@ -22,7 +22,7 @@
       "required": ["ok", "nationId", "capacity", "simulation", "verification", "government", "citizenship", "aurellePlan", "korundPlan", "economy", "market", "playerMarket"],
       "properties": {
         "ok": { "const": true }, "nationId": { "type": "string" }, "capacity": { "type": "integer" },
-        "simulation": { "type": "object" }, "verification": { "type": "object" }, "government": { "type": "object" },
+        "simulation": { "type": "object" }, "verification": { "type": "object" }, "government": { "type": ["object", "null"] },
         "citizenship": { "$ref": "#/$defs/citizenship" },
         "aurellePlan": { "type": "object" }, "korundPlan": { "type": "object" },
         "economy": { "type": "object" }, "market": { "type": "object" }, "playerMarket": { "type": "object" }
