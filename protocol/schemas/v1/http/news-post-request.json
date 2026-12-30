@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/news body. found-paper and publish are for Kindle newspapers and Aurelle broadsheets; their text is trimmed and must be 1-40 characters for a name or headline and 1-140 for each of one or two paragraphs, without control characters. These two actions ignore extra keys. file-state-media is for Korund and rejects extra keys. requestId is optional in the body only when the Idempotency-Key header supplies it (GRAY 133).",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action", "name"], "properties": {"action": {"const": "found-paper"}, "name": {"type": "string", "minLength": 1, "maxLength": 40}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}},
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "headline", "paragraphs"],
+      "properties": {"action": {"const": "publish"}, "headline": {"type": "string", "minLength": 1, "maxLength": 40}, "paragraphs": {"type": "array", "minItems": 1, "maxItems": 2, "items": {"type": "string", "minLength": 1, "maxLength": 140}}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["action", "entryId"],
+      "properties": {"action": {"const": "file-state-media"}, "entryId": {"enum": ["ksm-output", "ksm-city", "ksm-brigade", "ksm-city-output", "ksm-brigade-city", "ksm-quota", "ksm-holds"]}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    }
+  ]
+}

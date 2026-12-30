@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/city/home body. action: request-permit requests an internal residence permit. Any other action, or no action, moves the caller's home to cityId within their nation for a fee. requestId is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "type": "object", "additionalProperties": true, "required": ["cityId"], "properties": {"action": {"description": "request-permit requests a permit; every other value moves home."}, "cityId": {"type": "string"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}
+}
