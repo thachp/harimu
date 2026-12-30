@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/reports body. targetKind selects the item: citizen-message and notable-reply need a UUID v4 targetId; square-poster needs x,y coordinates; the other kinds take a 1-80 character targetId. reasonId is a listed reason; ai-inappropriate is accepted only for notable-reply, ai-leader-address and ai-news. note is optional and may be null; a string is stored trimmed and may be at most 280 characters after trim. requestId is a UUID v4 and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "$defs": {
+    "uuid": { "type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$" },
+    "note": { "type": ["string", "null"] },
+    "humanReason": { "enum": ["real-world-politics", "hate-harassment", "threats-danger", "sexual-content", "spam-other"] },
+    "anyReason": { "enum": ["real-world-politics", "hate-harassment", "threats-danger", "sexual-content", "ai-inappropriate", "spam-other"] }
+  },
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["targetKind", "targetId", "reasonId"],
+      "properties": { "targetKind": { "const": "citizen-message" }, "targetId": { "$ref": "#/$defs/uuid" }, "reasonId": { "$ref": "#/$defs/humanReason" }, "note": { "$ref": "#/$defs/note" }, "requestId": { "$ref": "#/$defs/uuid" } }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["targetKind", "targetId", "reasonId"],
+      "properties": { "targetKind": { "const": "notable-reply" }, "targetId": { "$ref": "#/$defs/uuid" }, "reasonId": { "$ref": "#/$defs/anyReason" }, "note": { "$ref": "#/$defs/note" }, "requestId": { "$ref": "#/$defs/uuid" } }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["targetKind", "targetId", "reasonId"],
+      "properties": { "targetKind": { "enum": ["ai-leader-address", "ai-news"] }, "targetId": { "type": "string", "minLength": 1, "maxLength": 80 }, "reasonId": { "$ref": "#/$defs/anyReason" }, "note": { "$ref": "#/$defs/note" }, "requestId": { "$ref": "#/$defs/uuid" } }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["targetKind", "targetId", "reasonId"],
+      "properties": { "targetKind": { "enum": ["player-article", "citizen-name"] }, "targetId": { "type": "string", "minLength": 1, "maxLength": 80 }, "reasonId": { "$ref": "#/$defs/humanReason" }, "note": { "$ref": "#/$defs/note" }, "requestId": { "$ref": "#/$defs/uuid" } }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["targetKind", "targetId", "reasonId"],
+      "properties": { "targetKind": { "const": "square-poster" }, "targetId": { "type": "string", "minLength": 1, "maxLength": 80, "pattern": "^-?\\d+,-?\\d+$" }, "reasonId": { "$ref": "#/$defs/humanReason" }, "note": { "$ref": "#/$defs/note" }, "requestId": { "$ref": "#/$defs/uuid" } }
+    }
+  ]
+}
