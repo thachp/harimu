@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/congregations 200 body. Every success includes ok and the signed-in panel as state (the same fields as GET /api/congregations, without donations). join-congregation, leave-congregation and officiate add replay: true on a retry. stand-for-officiant adds seated. stand-down returns only ok and state. officiant.name is the citizen display name and is null when that citizen has none. sinceGameDay has no minimum.",
+  "$defs": {
+    "panel": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "congregations", "you", "officiantChallengeGameDays", "explanation"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "officiantChallengeGameDays": { "type": "integer", "minimum": 1 },
+        "explanation": { "type": "string" },
+        "congregations": { "type": "array", "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "faithId", "faithName", "nationId", "cityId", "cityName", "joinable", "members", "officiant"],
+          "properties": {
+            "id": { "type": "string" }, "faithId": { "type": "string" }, "faithName": { "type": "string" },
+            "nationId": { "type": "string" }, "cityId": { "type": "string" }, "cityName": { "type": "string" },
+            "joinable": { "type": "boolean" }, "members": { "type": "integer", "minimum": 0 },
+            "officiant": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "sinceGameDay"], "properties": { "name": { "type": ["string", "null"] }, "sinceGameDay": { "type": "integer" } } }
+          }
+        } },
+        "you": { "type": ["object", "null"], "additionalProperties": false, "required": ["congregationId", "officiantOptIn", "isOfficiant", "officiatedToday", "changeBlockedReason"], "properties": {
+          "congregationId": { "type": ["string", "null"] }, "officiantOptIn": { "type": "boolean" }, "isOfficiant": { "type": "boolean" },
+          "officiatedToday": { "type": "boolean" }, "changeBlockedReason": { "type": ["string", "null"] }
+        } }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["ok", "state"],
+      "properties": { "ok": { "const": true }, "replay": { "const": true }, "state": { "$ref": "#/$defs/panel" } }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["ok", "seated", "state"],
+      "properties": { "ok": { "const": true }, "seated": { "type": "boolean" }, "state": { "$ref": "#/$defs/panel" } }
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/army/draft 200 body. open returns drafted: the number of citizens drafted (0 if none), or null when this week's draft already ran, the caller's nation has no conscription, or the caller has no nation. stay returns stayed: true.",
+  "oneOf": [{"type": "object", "additionalProperties": false, "required": ["drafted"], "properties": {"drafted": {"type": ["integer", "null"], "minimum": 0}}}, {"type": "object", "additionalProperties": false, "required": ["stayed"], "properties": {"stayed": {"const": true}}}]
+}

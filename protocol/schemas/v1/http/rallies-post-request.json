@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/rallies body. rallyId names a candidate's current upcoming rally, rally-<candidateId>-<week>, as returned by GET /api/rallies. A repeat is a no-op. This route uses no request id and has no Idempotency-Key fallback. Extra keys are ignored by the route.", "type": "object", "additionalProperties": true,
+  "required": ["rallyId"], "properties": {"rallyId": {"type": "string", "pattern": "^rally-[a-z-]+-[0-9]{1,8}$"}}
+}

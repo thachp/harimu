@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/rallies 200 body after attending a rally or repeating attendance: the upcoming rallies. Unlike GET, POST has no eligible field.", "type": "object", "additionalProperties": false, "required": ["rallies"],
+  "properties": {
+    "rallies": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "candidateId", "candidateName", "cityId", "cityName", "startsAt", "speech", "humans", "aiCrowd", "crowd", "attending"],
+        "properties": {
+          "id": {"type": "string"}, "candidateId": {"type": "string"}, "candidateName": {"type": "string"}, "cityId": {"type": "string"}, "cityName": {"type": "string"}, "startsAt": {"type": "integer"}, "speech": {"type": "object", "additionalProperties": false, "required": ["text", "ai"], "properties": {"text": {"type": "string"}, "ai": {"const": true}}},
+          "humans": {"type": "integer", "minimum": 0}, "aiCrowd": {"type": "integer", "minimum": 0}, "crowd": {"type": "integer", "minimum": 0}, "attending": {"type": "boolean"}
+        }
+      }
+    }
+  }
+}
