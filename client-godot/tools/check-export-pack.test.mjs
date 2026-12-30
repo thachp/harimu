@@ -38,6 +38,7 @@ const good = [
   'scripts/headline_ticker.gdc',
   'scripts/city_summary.gdc',
   'scripts/world_overview.gdc',
+  'scripts/http_errors.gdc',
 ];
 
 test('lists pack entries', () => {
@@ -83,7 +84,7 @@ test('a non-pack file prints a one-line error and exits 1', async () => {
     'scenes/neighborhood_walk.tscn.remap', 'scripts/neighborhood_walk.gdc', 'scripts/walk_logic.gdc',
     'scripts/world_source.gdc', 'scripts/place_data.gdc', 'scripts/residents.gdc',
     'scripts/world_feed.gdc', 'scripts/headline_ticker.gdc', 'scripts/city_summary.gdc', 'scripts/world_overview.gdc',
-    'fixtures/world-snapshot.json', 'fixtures/city-summaries.json',
+    'fixtures/world-snapshot.json', 'fixtures/city-summaries.json', 'scripts/http_errors.gdc',
   ]));
   const ok = spawnSync(process.execPath, [script, good], { encoding: 'utf8' });
   assert.equal(ok.status, 0, ok.stderr);

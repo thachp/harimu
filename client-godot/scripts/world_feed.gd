@@ -50,6 +50,7 @@ var timeout := WorldSource.DEFAULT_TIMEOUT
 ## HTTPRequest or a stub. jitter: Callable(seconds) -> seconds. Empty means the real thing.
 var socket_factory := Callable()
 var http_transport := Callable()
+var http_errors: RefCounted = load("res://scripts/http_errors.gd").new()
 var jitter := Callable()
 var socket: Variant = null
 var snapshot: Dictionary = {}
@@ -459,6 +460,11 @@ func _resync() -> void:
 func read_snapshot() -> void:
 	if stopped:
 		return
+	var wait: float = http_errors.remaining(base_url + SNAPSHOT_PATH)
+	if wait > 0.0:
+		# Resumed by the existing fallback loop after the wait; no extra timer.
+		fallback_left = wait
+		return
 	fallback_left = FALLBACK_REFRESH
 	if _http_busy or _host == null or not is_instance_valid(_host):
 		return
@@ -497,6 +503,7 @@ func _on_snapshot_read(result: int, code: int, headers: PackedStringArray, body:
 		return
 	if is_instance_valid(request):
 		request.queue_free()
+	http_errors.record(base_url + SNAPSHOT_PATH, result, code, headers, body)
 	var refusal := snapshot_refusal(result, code, headers, body)
 	if refusal != "":
 		http_error = refusal

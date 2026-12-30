@@ -35,7 +35,7 @@ const REQUIRED = [
   'data/nation_crests.json',
   'data/place_kits.json',
   /^scenes\/neighborhood_walk\.tscn(\.remap)?$/,
-  ...['neighborhood_walk', 'walk_logic', 'world_source', 'place_data', 'residents', 'world_feed', 'headline_ticker', 'city_summary', 'world_overview'].map(s => new RegExp(`^scripts/${s}\\.(gd|gdc|gd\\.remap)$`)),
+  ...['neighborhood_walk', 'walk_logic', 'world_source', 'place_data', 'residents', 'world_feed', 'headline_ticker', 'city_summary', 'world_overview', 'http_errors'].map(s => new RegExp(`^scripts/${s}\\.(gd|gdc|gd\\.remap)$`)),
 ];
 
 export function checkPack(files) {
