@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for korund-gray-post-offer and korund-gray-accept-offer. A repeated action returns replayed: true. When HARIMU_GRAY_SEIZURE_ENABLED is on and a checkpoint seizes part of an accepted trade, that acceptance also returns seizedMinor and notice together. shiftDay depends on HARIMU_SHIFT_SOFT_CAP_ENABLED. Core fields only, as in citizen.json (#1798): shifts, aurellePlan and korundPlan stay open.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "ok", "shifts", "aurellePlan", "korundPlan", "capacity"],
+  "properties": {
+    "status": {"const": 200},
+    "replayed": {"const": true},
+    "seizedMinor": {"type": "integer", "minimum": 1, "maximum": 1000},
+    "notice": {"type": "string"},
+    "ok": {"const": true},
+    "shiftDay": {"type": "object", "additionalProperties": false, "required": ["started", "cap", "resetsAt"], "properties": {"started": {"type": "integer", "minimum": 0}, "cap": {"type": "integer", "minimum": 1}, "resetsAt": {"type": "string"}}},
+    "shifts": {"type": "array"},
+    "aurellePlan": {"type": "object"},
+    "korundPlan": {"type": "object"},
+    "capacity": {"type": "integer"}
+  }
+}
