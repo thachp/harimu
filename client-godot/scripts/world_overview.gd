@@ -237,13 +237,94 @@ func army_sections() -> Array:
 		if typeof(c) == TYPE_DICTIONARY:
 			var off: Variant = c.get("officiant")
 			var who := str(off.get("name")) if typeof(off) == TYPE_DICTIONARY and off.get("name") != null else ""
-			con.append("%s · %s · %d members%s" % [str(c.get("faithName", "")), str(c.get("cityName", "")), int(c.get("members", 0)), " · officiant " + who if who != "" else ""])
+			con.append("%s · %s · %d member%s%s" % [str(c.get("faithName", "")), str(c.get("cityName", "")), int(c.get("members", 0)), "" if int(c.get("members", 0)) == 1 else "s", " · officiant " + who if who != "" else ""])
 	if army_state.congregations == "live" and not army.congregations.get("enabled", false):
 		con = ["Congregations are off"]
 	elif army_state.congregations == "live" and list.is_empty():
 		con.append("No congregations")
 	var out: Array = []
 	for sec in [["Army positions", pos], ["Battles", bat], ["Congregations", con]]:
+		var lines: Array = sec[1]
+		out.append([sec[0], lines.slice(0, 5) + ["+%d more" % (lines.size() - 5)] if lines.size() > 6 else lines])
+	return out
+
+
+## #1729 Territory & Jobs tab: GET /api/world/ownership (behind HARIMU_MAP_OVERLAYS_ENABLED, features.mapOverlays; contested and
+## occupied only while HARIMU_WAR_ENABLED is on) and GET /api/jobs/types (behind HARIMU_MVP_JOB_TYPES_ENABLED, features.mvpJobTypes).
+## Each read is independent; a flag-off 404 shows as unavailable.
+const LAND_PATHS := {"ownership": "/api/world/ownership", "jobs": "/api/jobs/types"}
+const LAND_KEYS := {"ownership": "totals", "jobs": "jobTypes"}
+const LAND_FLAGS := {"ownership": "mapOverlays", "jobs": "mvpJobTypes"}
+var land := {"ownership": {}, "jobs": {}}
+var land_state := {"ownership": "", "jobs": ""}
+var land_reads := 0
+var land_gate := "offline"
+
+
+static func land_gate_reason(live: bool, offline: bool, protocol: String, features: Variant) -> String:
+	if not live or offline:
+		return "offline"
+	return "" if protocol == WorldSource.PROTOCOL_VERSION and typeof(features) == TYPE_DICTIONARY else "unavailable"
+
+
+func load_land(host: Node, source: WorldSource, gate_reason: String) -> void:
+	land_gate = gate_reason
+	if gate_reason != "":
+		return
+	for kind in LAND_PATHS:
+		if WorldSource.has_feature(source.version_features, LAND_FLAGS[kind]):
+			_read_land(host, source, kind)
+		else:
+			land_state[kind] = "unavailable"
+
+
+func _read_land(host: Node, source: WorldSource, kind: String) -> void:
+	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
+	request.timeout = source.timeout
+	host.add_child(request)
+	land_reads += 1
+	if request.request(source.base_url + LAND_PATHS[kind], PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+		request.queue_free()
+		land_state[kind] = "unavailable"
+		return
+	var answer: Array = await request.request_completed
+	request.queue_free()
+	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
+	if typeof(parsed) == TYPE_DICTIONARY and typeof(parsed.get(LAND_KEYS[kind])) == TYPE_ARRAY:
+		land[kind] = parsed
+		land_state[kind] = "live"
+	else:
+		land_state[kind] = "unavailable"
+
+
+## Territory & Jobs sections: [heading, lines] for Territory and for Jobs. Lists longer than 6 show 5 lines and "+N more".
+func land_sections() -> Array:
+	var ter: Array = [] if land_state.ownership == "live" else ["Territory unavailable offline" if land_gate == "offline" else "Territory unavailable"]
+	var totals: Array = land.ownership.get("totals", []) if land_state.ownership == "live" else []
+	for t in totals:
+		if typeof(t) == TYPE_DICTIONARY:
+			var n := int(t.get("squares", 0))
+			ter.append("%s · %d square%s" % [_nation_name(str(t.get("nationId", ""))), n, "" if n == 1 else "s"])
+	if land_state.ownership == "live" and totals.is_empty():
+		ter.append("No territory reported")
+	for k in ["contested", "occupied"]:
+		if land_state.ownership == "live" and typeof(land.ownership.get(k)) == TYPE_ARRAY:
+			var m: int = land.ownership[k].size()
+			ter.append("%d %s square%s" % [m, k, "" if m == 1 else "s"])
+	var jobs: Array = [] if land_state.jobs == "live" else ["Jobs unavailable offline" if land_gate == "offline" else "Jobs unavailable"]
+	var types: Array = land.jobs.get("jobTypes", []) if land_state.jobs == "live" else []
+	for t in types:
+		if typeof(t) == TYPE_DICTIONARY:
+			var list: Array = t.get("jobs", []) if typeof(t.get("jobs")) == TYPE_ARRAY else []
+			var nations: Array = []
+			for j in list:
+				if typeof(j) == TYPE_DICTIONARY and not nations.has(_nation_name(str(j.get("nation", "")))):
+					nations.append(_nation_name(str(j.get("nation", ""))))
+			jobs.append("%s · %s%s" % [str(t.get("name", "")), "playable" if t.get("playable") == true else "planned", " · " + ", ".join(nations) if not nations.is_empty() else ""])
+	if land_state.jobs == "live" and types.is_empty():
+		jobs.append("No job types")
+	var out: Array = []
+	for sec in [["Territory", ter], ["Jobs", jobs]]:
 		var lines: Array = sec[1]
 		out.append([sec[0], lines.slice(0, 5) + ["+%d more" % (lines.size() - 5)] if lines.size() > 6 else lines])
 	return out

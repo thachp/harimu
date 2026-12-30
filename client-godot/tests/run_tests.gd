@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1063
+const EXPECTED_CHECKS := 1113
 
 
 var passed := 0
@@ -138,6 +138,9 @@ func _run() -> void:
 	await test_army_reads()
 	test_army_tabs()
 	test_army_layout()
+	await test_land_reads()
+	test_land_tabs()
+	test_army_caps_and_order()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -2208,7 +2211,7 @@ func test_intel_gate_and_reads() -> void:
 func test_intel_tabs() -> void:
 	var scene := _scene("aurelle", RS.sample_for("aurelle"))
 	scene.toggle_world_overview()
-	check(scene.overview_tabs.size() == 3 and scene.overview_tabs[0].text == "✓ Overview" and scene.overview_tabs[1].text == "World Intel" and not scene.intel_tab, "overview opens on the Overview tab, marked active")
+	check(scene.overview_tabs.size() == 4 and scene.overview_tabs[0].text == "✓ Overview" and scene.overview_tabs[1].text == "World Intel" and not scene.intel_tab, "overview opens on the Overview tab, marked active")
 	check(scene.overview_tabs[0].focus_mode == Control.FOCUS_ALL and scene.overview_tabs[1].focus_mode == Control.FOCUS_ALL, "tabs are keyboard focusable")
 	scene.overview_tabs[1].pressed.emit()
 	check(scene.intel_tab and scene.overview_tabs[1].text == "✓ World Intel" and scene.capital_buttons.is_empty() and _intel_texts(scene).has("Unrest unavailable offline"), "World Intel tab: shows intel, offline fallback text")
@@ -2294,7 +2297,7 @@ func test_army_reads() -> void:
 	var wo := await _army_load([AC_POS, AC_BAT, AC_CON])
 	var stubs: Array = wo.get_meta("stubs")
 	check(wo.army_reads == 3 and stubs[0].url.ends_with("/api/army/positions") and stubs[1].url.ends_with("/api/army/battles") and stubs[2].url.ends_with("/api/congregations") and stubs[0].headers.has("Harimu-Protocol: 1") and stubs[2].headers.has("Harimu-Protocol: 1"), "army reads: the 3 GETs with Harimu-Protocol: 1")
-	check(_flat(wo) == ["Kindle Home Guard · home", "Korund Home Brigade · home", "Aurelle Home Company · home", "No active battles", "Kinward Rite · Forgehaven · 1 members", "Fair-Wind Vow · Forgehaven · 0 members", "The Open Hand · Forgehaven · 0 members", "Kinward Rite · Stonehearth · 0 members", "Fair-Wind Vow · Stonehearth · 0 members", "+4 more"], "army lines from preview data, long congregation list capped with +N more: %s" % str(_flat(wo)))
+	check(_flat(wo) == ["Kindle Home Guard · home", "Korund Home Brigade · home", "Aurelle Home Company · home", "No active battles", "Kinward Rite · Forgehaven · 1 member", "Fair-Wind Vow · Forgehaven · 0 members", "The Open Hand · Forgehaven · 0 members", "Kinward Rite · Stonehearth · 0 members", "Fair-Wind Vow · Stonehearth · 0 members", "+4 more"], "army lines from preview data, long congregation list capped with +N more: %s" % str(_flat(wo)))
 	var bad := [["404 flag off", 404, AC_POS], ["404 with an empty list", 404, '{"units":[],"battles":[],"congregations":[],"enabled":true}'], ["500", 500, ""], ["bad JSON", 200, "not json"], ["wrong shape", 200, '{"enabled":"yes"}'], ["congregations enabled not boolean", 200, '{"enabled":"yes","congregations":[]}'], ["array body", 200, "[]"]]
 	for dir in 2:
 		for b in bad:
@@ -2307,7 +2310,7 @@ func test_army_reads() -> void:
 			wo = await _army_load(bodies, codes)
 			var f := _flat(wo)
 			var fail_text: String = ["Army positions unavailable", "Congregations unavailable"][dir]
-			var ok_text: String = "Kinward Rite · Forgehaven · 1 members" if dir == 0 else "Kindle Home Guard · home"
+			var ok_text: String = "Kinward Rite · Forgehaven · 1 member" if dir == 0 else "Kindle Home Guard · home"
 			check(wo.army_state[AC_KINDS[k]] == "unavailable" and wo.army_state[AC_KINDS[other]] == "live" and wo.army_state.battles == "live" and f.has(fail_text) and f.has(ok_text) and f.has("No active battles"), "%s %s: it is unavailable, the others stay live: %s" % [AC_KINDS[k], b[0], str(f)])
 	wo = WO.from_fixture()
 	await wo.load_army(root, WS.from_fixture(), "offline")
@@ -2325,12 +2328,12 @@ func test_army_reads() -> void:
 func test_army_tabs() -> void:
 	var scene := _scene("aurelle", RS.sample_for("aurelle"))
 	scene.toggle_world_overview()
-	check(scene.overview_tabs.size() == 3 and scene.overview_tabs[2].text == "Armies & Congregations" and scene.overview_tabs[0].text == "✓ Overview", "third tab Armies & Congregations, Overview active on open")
+	check(scene.overview_tabs.size() == 4 and scene.overview_tabs[2].text == "Armies & Congregations" and scene.overview_tabs[0].text == "✓ Overview", "third tab Armies & Congregations, Overview active on open")
 	scene.overview_tabs[2].pressed.emit()
 	check(scene.army_tab and scene.overview_tabs[2].text == "✓ Armies & Congregations" and scene.capital_buttons.is_empty() and _intel_texts(scene).has("Army positions unavailable offline"), "Armies & Congregations tab: offline fallback text")
 	check(scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[2], "switching to the third tab focuses it")
 	_key_on(scene.overview_tabs[2], KEY_RIGHT)
-	check(scene.army_tab, "Right arrow on the last tab stays there")
+	check(scene.land_tab and scene.overview_tabs[3].text == "✓ Territory & Jobs", "Right arrow from Armies & Congregations opens Territory & Jobs")
 	_key_on(scene.overview_tabs[2], KEY_LEFT)
 	check(scene.intel_tab and not scene.army_tab, "Left arrow from the third tab opens World Intel")
 	_key_on(scene.overview_tabs[1], KEY_RIGHT)
@@ -2362,6 +2365,13 @@ func _sort_all(n: Node) -> void:
 		c.notification(Container.NOTIFICATION_SORT_CHILDREN)
 
 
+func _column_count(scene: Node) -> int:
+	for g in scene.world_rows.find_children("*", "GridContainer", true, false):
+		if (g as GridContainer).columns > 1:
+			return (g as GridContainer).columns if g.get_child_count() == (g as GridContainer).columns else -1
+	return 0
+
+
 func _columns_apart(scene: Node) -> bool:
 	var cols: Array = []
 	for g in scene.world_rows.find_children("*", "GridContainer", true, false):
@@ -2384,17 +2394,19 @@ func test_army_layout() -> void:
 			var scene := _scene(n, RS.sample_for(n))
 			scene.overview.army = {"positions": JSON.parse_string(AC_POS), "battles": JSON.parse_string(AC_BAT), "congregations": JSON.parse_string(AC_CON)}
 			scene.overview.army_state = {"positions": "live", "battles": "live", "congregations": "live"}
+			scene.overview.land = {"ownership": JSON.parse_string(TJ_OWN), "jobs": JSON.parse_string(TJ_JOBS)}
+			scene.overview.land_state = {"ownership": "live", "jobs": "live"}
 			scene.overview.intel = {"unrest": JSON.parse_string(WI_UNREST), "resources": JSON.parse_string(WI_RESOURCES)}
 			scene.overview.intel_state = {"unrest": "live", "resources": "live"}
 			scene.toggle_world_overview()
 			scene._process(0.016)
 			_sort_all(scene.world_overlay)
 			var bar := true
-			for i in 2:
+			for i in 3:
 				bar = bar and not (scene.overview_tabs[i] as Control).get_global_rect().intersects((scene.overview_tabs[i + 1] as Control).get_global_rect())
 			var panel := _rect(scene.world_overlay)
-			bar = bar and panel.encloses((scene.overview_tabs[2] as Control).get_global_rect()) and panel.end.x <= 1280
-			check(bar, "%s text size %d%%: the 3 tabs sit side by side inside the overlay" % [n, sc])
+			bar = bar and panel.encloses((scene.overview_tabs[3] as Control).get_global_rect()) and panel.end.x <= 1280
+			check(bar, "%s text size %d%%: the 4 tabs sit side by side inside the overlay" % [n, sc])
 			check(_columns_apart(scene), "%s text size %d%%: Overview columns do not overlap" % [n, sc])
 			scene.show_intel_tab(true)
 			scene._process(0.016)
@@ -2405,6 +2417,123 @@ func test_army_layout() -> void:
 			_sort_all(scene.world_overlay)
 			var r: Rect2 = scene.world_overlay.get_global_rect()
 			check(r.position.x >= 0 and r.position.y >= 0 and r.end.x <= 1280 and r.end.y <= 800 and _intel_texts(scene).has("+4 more"), "%s text size %d%%: Armies & Congregations tab inside the viewport: %s" % [n, sc, str(r)])
-			check(_columns_apart(scene), "%s text size %d%%: Armies & Congregations columns exist and do not overlap" % [n, sc])
+			check(_columns_apart(scene) and _column_count(scene) == 3, "%s text size %d%%: Armies & Congregations has 3 columns that do not overlap" % [n, sc])
+			scene.show_overview_tab(3)
+			scene._process(0.016)
+			_sort_all(scene.world_overlay)
+			r = scene.world_overlay.get_global_rect()
+			check(r.position.x >= 0 and r.position.y >= 0 and r.end.x <= 1280 and r.end.y <= 800 and _intel_texts(scene).has("+3 more"), "%s text size %d%%: Territory & Jobs tab inside the viewport: %s" % [n, sc, str(r)])
+			check(_columns_apart(scene) and _column_count(scene) == 2, "%s text size %d%%: Territory & Jobs has 2 columns that do not overlap" % [n, sc])
 			_drop(scene)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+
+
+const TJ_OWN := '{"width":30,"height":24,"cells":[],"totals":[{"nationId":"aurelle","squares":26},{"nationId":"confluence","squares":26},{"nationId":"kindle","squares":26},{"nationId":"korund","squares":26}],"contested":[],"occupied":[]}'
+const TJ_JOBS := '{"jobTypes":[{"id":"farming","name":"Farming","family":"primary","playable":true,"jobs":[{"id":"harvest","nation":"kindle","status":"playable"},{"id":"korund-food-production","nation":"korund","status":"playable"},{"id":"aurelle-food-estate","nation":"aurelle","status":"playable"}]},{"id":"orchard","name":"Orchard","family":"primary","playable":true,"jobs":[{"id":"orchard","nation":"kindle","status":"playable"}]},{"id":"herding","name":"Herding","family":"primary","playable":true,"jobs":[{"id":"herding","nation":"kindle","status":"playable"}]},{"id":"forestry","name":"Forestry","family":"primary","playable":true,"jobs":[{"id":"logging","nation":"kindle","status":"playable"}]},{"id":"quarrying","name":"Quarrying","family":"primary","playable":true,"jobs":[{"id":"korund-quarry-gang","nation":"korund","status":"playable"},{"id":"aurelle-quarry-charter","nation":"aurelle","status":"playable"}]},{"id":"foundry","name":"Foundry and industry","family":"craft-industry","playable":true,"jobs":[{"id":"korund-foundry-hand","nation":"korund","status":"playable"},{"id":"aurelle-foundry-charter","nation":"aurelle","status":"playable"}]},{"id":"freight","name":"Freight","family":"commerce","playable":true,"jobs":[{"id":"freight","nation":"kindle","status":"playable"},{"id":"korund-rail-crew","nation":"korund","status":"playable"}]},{"id":"archive","name":"Archive and clerk","family":"public-service","playable":true,"jobs":[{"id":"archive","nation":"kindle","status":"playable"},{"id":"korund-plan-clerk","nation":"korund","status":"playable"}]}]}'
+const TJ_FLAGS := {"mapOverlays": true, "mvpJobTypes": true}
+
+
+func _land_load(bodies: Array, codes: Array = [200, 200], features: Dictionary = TJ_FLAGS, order: Array = [0, 1]) -> RefCounted:
+	var wo: RefCounted = WO.from_fixture()
+	var stubs: Array = []
+	for i in 2:
+		stubs.append(_summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": codes[i], "headers": PackedStringArray(["Harimu-Protocol: 1"]), "body": bodies[i]}))
+	var made: Array = []
+	wo.transport = func(_h):
+		var st: Node = stubs[0] if stubs[0].calls == 0 and features.get("mapOverlays") == true else stubs[1]
+		if features.get("mapOverlays") != true:
+			st = stubs[1]
+		made.append(st)
+		return st
+	var source: RefCounted = WS.from_fixture()
+	source.version_features = features
+	await wo.load_land(root, source, "")
+	for i in order:
+		if stubs[i].calls > 0:
+			stubs[i]._answer()
+	wo.set_meta("stubs", stubs)
+	return wo
+
+
+func _lflat(wo: RefCounted) -> Array:
+	var out: Array = []
+	for sec in wo.land_sections():
+		out.append_array(sec[1])
+	return out
+
+
+func test_land_reads() -> void:
+	check(WO.land_gate_reason(false, false, "1", TJ_FLAGS) == "offline" and WO.land_gate_reason(true, true, "1", TJ_FLAGS) == "offline" and WO.land_gate_reason(true, false, "", TJ_FLAGS) == "unavailable" and WO.land_gate_reason(true, false, "1", null) == "unavailable" and WO.land_gate_reason(true, false, "1", TJ_FLAGS) == "", "territory gate: live + not offline/shot/bench + Harimu-Protocol: 1 + a features object")
+	var wo := await _land_load([TJ_OWN, TJ_JOBS])
+	var stubs: Array = wo.get_meta("stubs")
+	check(wo.land_reads == 2 and stubs[0].url.ends_with("/api/world/ownership") and stubs[1].url.ends_with("/api/jobs/types") and stubs[0].headers.has("Harimu-Protocol: 1") and stubs[1].headers.has("Harimu-Protocol: 1"), "territory reads: GET /api/world/ownership and GET /api/jobs/types with Harimu-Protocol: 1")
+	var f := _lflat(wo)
+	check(f == ["Aurelle · 26 squares", "The Confluence · 26 squares", "Kindle Republic · 26 squares", "Korund · 26 squares", "0 contested squares", "0 occupied squares", "Farming · playable · Kindle Republic, Korund, Aurelle", "Orchard · playable · Kindle Republic", "Herding · playable · Kindle Republic", "Forestry · playable · Kindle Republic", "Quarrying · playable · Korund, Aurelle", "+3 more"], "territory and jobs lines from preview data, 8 job types capped to 5 + +3 more: %s" % str(f))
+	var bad := [["404 flag off", 404, TJ_OWN], ["404 with a valid body", 404, '{"totals":[],"jobTypes":[]}'], ["500", 500, ""], ["bad JSON", 200, "not json"], ["wrong shape", 200, '{"cells":[]}'], ["array body", 200, "[]"]]
+	for dir in 2:
+		for b in bad:
+			var bodies := [TJ_OWN, TJ_JOBS]
+			var codes := [200, 200]
+			bodies[dir] = b[2]
+			codes[dir] = b[1]
+			wo = await _land_load(bodies, codes, TJ_FLAGS, [1, 0] if dir == 0 else [0, 1])
+			f = _lflat(wo)
+			var ok: bool = wo.land_state[["ownership", "jobs"][dir]] == "unavailable" and wo.land_state[["jobs", "ownership"][dir]] == "live"
+			ok = ok and f.has(["Territory unavailable", "Jobs unavailable"][dir]) and f.has(["Farming · playable · Kindle Republic, Korund, Aurelle", "Aurelle · 26 squares"][dir])
+			check(ok, "%s %s (answers in reverse order): it is unavailable, the other stays live: %s" % [["ownership", "jobs"][dir], b[0], str(f)])
+	for fl in [{"mapOverlays": true}, {"mvpJobTypes": true}, {"mapOverlays": "true", "mvpJobTypes": 1}]:
+		wo = await _land_load([TJ_OWN, TJ_JOBS], [200, 200], fl)
+		var reads := (1 if (typeof(fl.get("mapOverlays")) == TYPE_BOOL and fl.get("mapOverlays") == true) else 0) + (1 if (typeof(fl.get("mvpJobTypes")) == TYPE_BOOL and fl.get("mvpJobTypes") == true) else 0)
+		check(wo.land_reads == reads and (wo.land_state.ownership == "live") == ((typeof(fl.get("mapOverlays")) == TYPE_BOOL and fl.get("mapOverlays") == true)) and (wo.land_state.jobs == "live") == ((typeof(fl.get("mvpJobTypes")) == TYPE_BOOL and fl.get("mvpJobTypes") == true)), "feature flags gate each read on its own: %s -> %s" % [str(fl), str(wo.land_state)])
+	wo = WO.from_fixture()
+	await wo.load_land(root, WS.from_fixture(), "offline")
+	check(wo.land_reads == 0 and _lflat(wo) == ["Territory unavailable offline", "Jobs unavailable offline"], "offline: no territory reads, truthful offline text")
+	wo = await _land_load(['{"totals":[]}', '{"jobTypes":[]}'])
+	check(_lflat(wo) == ["No territory reported", "No job types"], "empty lists: truthful empty text")
+	wo = await _land_load([TJ_OWN.replace(',"contested":[],"occupied":[]', '').replace('"squares":26', '"squares":1'), TJ_JOBS])
+	check(_lflat(wo).has("Aurelle · 1 square") and not _lflat(wo).has("0 contested squares"), "war flag off (no contested/occupied keys): no war lines; singular square")
+
+
+func test_land_tabs() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene.toggle_world_overview()
+	check(scene.overview_tabs.size() == 4 and scene.overview_tabs[3].text == "Territory & Jobs" and scene.overview_tabs[0].text == "✓ Overview", "fourth tab Territory & Jobs, Overview active on open")
+	scene.overview_tabs[3].pressed.emit()
+	check(scene.land_tab and scene.capital_buttons.is_empty() and _intel_texts(scene).has("Territory unavailable offline") and _intel_texts(scene).has("Jobs unavailable offline"), "Territory & Jobs tab: offline fallback text")
+	check(scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[3], "switching to the fourth tab focuses it")
+	_key_on(scene.overview_tabs[3], KEY_RIGHT)
+	check(scene.land_tab, "Right arrow on the last tab stays there")
+	_key_on(scene.overview_tabs[3], KEY_LEFT)
+	check(scene.army_tab and not scene.land_tab, "Left arrow from the fourth tab opens Armies & Congregations")
+	scene.overview_tabs[3].pressed.emit()
+	scene.overview_tabs[0].grab_focus()
+	scene.overview.land = {"ownership": JSON.parse_string(TJ_OWN), "jobs": JSON.parse_string(TJ_JOBS)}
+	scene.overview.land_gate = ""
+	scene.overview.land_state = {"ownership": "live", "jobs": "live"}
+	scene._refresh_intel_tab()
+	check(scene.land_tab and _intel_texts(scene).has("Aurelle · 26 squares") and scene.get_viewport().gui_get_focus_owner() == scene.overview_tabs[0], "territory reads settling redraw the tab without taking focus from the Overview tab")
+	scene._unhandled_input(_esc())
+	check(not scene.world_overlay.visible and scene.tag_layer.visible, "Esc closes the overlay from Territory & Jobs and restores the HUD")
+	scene.toggle_world_overview()
+	check(not scene.land_tab and not scene.army_tab and scene.overview_tabs[0].text == "✓ Overview", "reopening the overlay starts on the Overview tab")
+	_drop(scene)
+
+
+func test_army_caps_and_order() -> void:
+	for n in [6, 7]:
+		var units: Array = []
+		for i in n:
+			units.append({"name": "Unit %d" % i, "status": "home", "towardNationId": null})
+		var wo := await _army_load([JSON.stringify({"units": units}), AC_BAT, AC_CON])
+		var pos: Array = wo.army_sections()[0][1]
+		check(pos.size() == 6 and (pos[5] == "Unit 5 · home" if n == 6 else pos[5] == "+2 more"), "%d army units: %s: %s" % [n, "all 6 shown" if n == 6 else "5 shown and +2 more", str(pos)])
+	var wo: RefCounted = WO.from_fixture()
+	var sb := _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(), "body": AC_BAT})
+	var sp := _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 500, "headers": PackedStringArray(), "body": ""})
+	var sc := _summary_stub({"result": HTTPRequest.RESULT_SUCCESS, "code": 200, "headers": PackedStringArray(), "body": AC_CON})
+	wo.transport = func(_h): return sp if sp.calls == 0 and sb.calls == 0 and sc.calls == 0 else (sb if sb.calls == 0 else sc)
+	await wo.load_army(root, WS.from_fixture(), "")
+	sb._answer()
+	sc._answer()
+	sp._answer()
+	check(wo.army_state == {"positions": "unavailable", "battles": "live", "congregations": "live"} and _flat(wo).has("No active battles"), "positions fails after battles and congregations settled: the others stay live: %s" % str(wo.army_state))
