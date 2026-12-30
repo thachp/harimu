@@ -1,4 +1,4 @@
-/** #1727 K2: protocol/schemas/v1/http-routes.json maps HTTP schemas to their routes. No runtime code. */
+/** #1727 K2: protocol/http-routes.v1.json maps HTTP schemas to their routes. No runtime code. */
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, normalize, relative } from 'node:path';
@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const base = 'protocol/schemas/v1';
-const INDEX = `${base}/http-routes.json`;
+const INDEX = 'protocol/http-routes.v1.json';
 const read = file => readFileSync(join(root, file), 'utf8');
 const isFile = file => existsSync(join(root, file)) && statSync(join(root, file)).isFile();
 const walk = dir => !existsSync(join(root, dir)) ? [] : readdirSync(join(root, dir), { withFileTypes: true }).flatMap(e =>
