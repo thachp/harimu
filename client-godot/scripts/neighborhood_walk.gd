@@ -16,6 +16,17 @@ const HINT_BG := Color("#0b1c24")
 const TEXT_SCALES := [100, 125, 150]
 const BASE_FONT := 13
 
+## Shared by the input handlers and the read-only Controls list in Settings.
+const CONTROLS := {
+	"walk": {"actions": ["walk_forward", "walk_left", "walk_back", "walk_right"], "text": "Walk"},
+	"talk": {"keys": [KEY_E], "text": "Talk to nearby resident"},
+	"world": {"keys": [KEY_M], "text": "World Overview"},
+	"settings": {"keys": [KEY_O], "text": "Open / close Settings"},
+	"citizen": {"keys": [KEY_P], "text": "Citizen profile"},
+	"tabs": {"keys": [KEY_LEFT, KEY_RIGHT], "text": "Switch World tabs"},
+	"back": {"actions": ["walk_back_out"], "text": "Close panel or leave"},
+}
+
 ## Empty until _ready. A nation_id set before the node enters the tree (tests) is kept unless --nation
 ## is given; otherwise the default is the [harimu] project setting harimu/walk/nation.
 var nation_id := ""
@@ -128,6 +139,8 @@ var settings_box: PanelContainer
 var settings_label: Label
 var settings_caps: HFlowContainer
 var scale_buttons: Array = []
+var controls_grid: GridContainer
+var controls_shown: Array = []
 var settings_open := false
 var version_status := {"online": false, "protocol": "", "sha": "", "features": null}
 var last_presence: Dictionary = {}
@@ -421,10 +434,10 @@ func _fill_world_overview() -> void:
 			st.bg_color = Color("#1d3642")
 			st.set_border_width_all(3)
 			t.add_theme_stylebox_override("normal", st)
-		for code in [KEY_LEFT, KEY_RIGHT]:
+		for code in CONTROLS.tabs.keys:
 			t.gui_input.connect(func(e: InputEvent):
 				if e is InputEventKey and e.pressed and e.keycode == code:
-					show_overview_tab(clampi(i + (1 if code == KEY_RIGHT else -1), 0, 3))
+					show_overview_tab(clampi(i + (1 if code == CONTROLS.tabs.keys[1] else -1), 0, 3))
 					get_viewport().set_input_as_handled())
 		t.pressed.connect(show_overview_tab.bind(i))
 		tabs.add_child(t)
@@ -1087,10 +1100,11 @@ func _layout_tags(placed: Array, rects: Array) -> void:
 
 
 func _hide_tags_under_citizen() -> void:
-	if citizen_box != null and citizen_box.visible:
-		for pill in tag_nodes:
-			if (pill as Control).visible and _world_rect(citizen_box).intersects((pill as Control).get_global_rect()):
-				pill.visible = false
+	for panel in [citizen_box, settings_box]:
+		if panel != null and panel.visible:
+			for pill in tag_nodes:
+				if (pill as Control).visible and _world_rect(panel).intersects((pill as Control).get_global_rect()):
+					pill.visible = false
 
 
 func _place_text() -> String:
@@ -1110,19 +1124,19 @@ func _place_camera() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_M and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == CONTROLS.world.keys[0] and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		toggle_world_overview()
 		get_viewport().set_input_as_handled()
 		return
-	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_O and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == CONTROLS.settings.keys[0] and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		toggle_settings()
 		get_viewport().set_input_as_handled()
 		return
-	if citizen_enabled and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+	if citizen_enabled and event is InputEventKey and event.pressed and not event.echo and event.keycode == CONTROLS.citizen.keys[0] and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
 		toggle_citizen()
 		get_viewport().set_input_as_handled()
 		return
-	if event.is_action_pressed("walk_back_out"):
+	if event.is_action_pressed(CONTROLS.back.actions[0]):
 		# Esc closes the World Overview first, then the talk card, then the Settings drawer; otherwise it leaves the walk.
 		if world_overlay != null and world_overlay.visible:
 			toggle_world_overview()
@@ -1141,7 +1155,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		else:
 			get_tree().quit()
 		get_viewport().set_input_as_handled()
-	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_E:
+	elif event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == CONTROLS.talk.keys[0]:
 		if talking < 0 and not _world_open():
 			talk_to_nearest()
 	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
@@ -1168,8 +1182,8 @@ func _exit_tree() -> void:
 
 func _process(delta: float) -> void:
 	frames += 1
-	var forward := Input.get_action_strength("walk_forward") - Input.get_action_strength("walk_back")
-	var strafe := Input.get_action_strength("walk_right") - Input.get_action_strength("walk_left")
+	var forward := Input.get_action_strength(CONTROLS.walk.actions[0]) - Input.get_action_strength(CONTROLS.walk.actions[2])
+	var strafe := Input.get_action_strength(CONTROLS.walk.actions[3]) - Input.get_action_strength(CONTROLS.walk.actions[1])
 	if opts.has("bench"):
 		forward = _bench_step()
 	# While the card is open the web's focus is on the card, so the walk keys do nothing.
@@ -1544,6 +1558,7 @@ func _render_settings() -> void:
 		l.text = k
 		pill.add_child(l)
 		settings_caps.add_child(pill)
+	_render_controls()
 	_sync_settings()
 	settings_box.accessibility_name = "Settings: " + ", ".join(lines.slice(1)) + ", " + (", ".join(on) if not on.is_empty() else "none")
 	settings_box.reset_size()
@@ -1568,7 +1583,25 @@ func _build_settings(layer: Node, font_size: int) -> void:
 	settings_box.custom_minimum_size.x = 0
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 2)
-	settings_box.add_child(column)
+	# Controls sit beside Settings so the drawer grows sideways, not down into the city summary.
+	var body := HBoxContainer.new()
+	body.add_theme_constant_override("separation", 12)
+	settings_box.add_child(body)
+	body.add_child(column)
+	body.add_child(VSeparator.new())
+	var controls_box := VBoxContainer.new()
+	controls_box.name = "SettingsControls"
+	controls_box.add_theme_constant_override("separation", 2)
+	body.add_child(controls_box)
+	var controls_title := _ticker_label("ControlsTitle", HINT_FG, font_size)
+	controls_title.text = "Controls"
+	controls_box.add_child(controls_title)
+	controls_grid = GridContainer.new()
+	controls_grid.name = "ControlsList"
+	controls_grid.columns = 2
+	controls_grid.add_theme_constant_override("h_separation", 10)
+	controls_grid.add_theme_constant_override("v_separation", 2)
+	controls_box.add_child(controls_grid)
 	settings_label = _ticker_label("SettingsText", HINT_FG, font_size)
 	column.add_child(settings_label)
 	settings_caps = HFlowContainer.new()
@@ -1594,6 +1627,69 @@ func _build_settings(layer: Node, font_size: int) -> void:
 			"features": {"worldSnapshot": true, "citySummary": true, "realtimeWorld": true, "realtimeCity": true}}, "1")
 
 
+static func control_keys(id: String) -> Array:
+	var c: Dictionary = CONTROLS[id]
+	if c.has("keys"):
+		return c.keys.duplicate()
+	var result: Array = []
+	for a in c.actions:
+		for e in InputMap.action_get_events(a):
+			if e is InputEventKey:
+				var k: Key = e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode
+				if k != KEY_NONE and not result.has(k):
+					result.append(k)
+	return result
+
+
+static func control_key_text(k: Key) -> String:
+	match k:
+		KEY_LEFT: return "←"
+		KEY_RIGHT: return "→"
+		KEY_UP: return "↑"
+		KEY_DOWN: return "↓"
+		KEY_ESCAPE: return "Esc"
+	return OS.get_keycode_string(k)
+
+
+static func control_binding_text(id: String) -> String:
+	if id == "walk":
+		var groups: Array = []
+		for a in CONTROLS.walk.actions:
+			var j := 0
+			for e in InputMap.action_get_events(a):
+				if e is InputEventKey:
+					if groups.size() <= j:
+						groups.append([])
+					groups[j].append(control_key_text(e.physical_keycode if e.physical_keycode != KEY_NONE else e.keycode))
+					j += 1
+		return "\n".join(PackedStringArray(groups.map(func(g): return " ".join(PackedStringArray(g)))))
+	return " / ".join(PackedStringArray(control_keys(id).map(func(k): return control_key_text(k))))
+
+
+func available_controls() -> Array:
+	return CONTROLS.keys().filter(func(id): return (id != "citizen" or citizen_enabled) and not control_keys(id).is_empty())
+
+
+func _render_controls() -> void:
+	if controls_grid == null:
+		return
+	var ids := available_controls()
+	controls_shown = ids
+	for c in controls_grid.get_children():
+		controls_grid.remove_child(c)
+		c.free()
+	for id in ids:
+		var key := _ticker_label("Key_" + id, TICKER_META, hud_font_size)
+		key.text = control_binding_text(id)
+		controls_grid.add_child(key)
+		var action := _ticker_label("Action_" + id, HINT_FG, hud_font_size)
+		action.text = CONTROLS[id].text
+		action.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		controls_grid.add_child(action)
+	if settings_box:
+		settings_box.reset_size()
+
+
 func _talk_open() -> bool:
 	return talk_card != null and talk_card.visible
 
@@ -1613,6 +1709,7 @@ func toggle_settings() -> void:
 		citizen_open = false
 		_sync_citizen()
 	_sync_settings()
+	_update_tags()
 	if settings_open:
 		scale_buttons[TEXT_SCALES.find(text_scale)].grab_focus()
 	else:
@@ -1877,6 +1974,9 @@ func _sync_citizen() -> void:
 		return
 	citizen_button.visible = citizen_enabled and not _world_open()
 	citizen_box.visible = citizen_enabled and citizen_open and not _world_open() and not _talk_open()
+	if controls_grid != null and controls_shown != available_controls():
+		_render_controls()
+		_place_settings()
 	_place_citizen()
 	_update_tags()
 

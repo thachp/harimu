@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1206
+const EXPECTED_CHECKS := 1244
 
 
 var passed := 0
@@ -144,6 +144,7 @@ func _run() -> void:
 	test_army_caps_and_order()
 	await test_citizen_profile()
 	test_persist_text_scale()
+	test_settings_controls()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -2758,4 +2759,154 @@ func test_persist_text_scale() -> void:
 	_drop(scene)
 	DirAccess.remove_absolute(path)
 	DirAccess.remove_absolute(dir)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+
+func _controls_ids(scene: Node) -> Array:
+	var ids: Array = []
+	for c in scene.controls_grid.get_children():
+		if str(c.name).begins_with("Key_"):
+			ids.append(str(c.name).trim_prefix("Key_"))
+	return ids
+
+
+func test_settings_controls() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", 100)
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	var base := ["walk", "talk", "world", "settings", "tabs", "back"]
+	check(_controls_ids(scene) == base, "controls: dormant profile is omitted")
+	_wo_key(scene, KEY_P)
+	check(not scene.citizen_open, "controls: dormant P does nothing")
+	scene.start_citizen(false, true, "1", true)
+	check(_controls_ids(scene) == ["walk", "talk", "world", "settings", "citizen", "tabs", "back"], "controls: enabling profile adds P")
+	for id in _controls_ids(scene):
+		var keys: Array = NW.control_keys(id)
+		var key_label: Label = scene.controls_grid.get_node("Key_" + id)
+		var action_label: Label = scene.controls_grid.get_node("Action_" + id)
+		var listed := true
+		for k in keys:
+			listed = listed and key_label.text.contains(NW.control_key_text(k))
+		check(not keys.is_empty() and listed and action_label.text == NW.CONTROLS[id].text, "controls: %s displays its keys and action" % id)
+		for k in keys:
+			var ok := false
+			match id:
+				"walk":
+					var start := Vector2(scene.x, scene.z)
+					var e := _key(k)
+					Input.parse_input_event(e)
+					Input.flush_buffered_events()
+					scene._process(0.016)
+					var up := _key(k)
+					up.pressed = false
+					Input.parse_input_event(up)
+					Input.flush_buffered_events()
+					var moved := Vector2(scene.x, scene.z) - start
+					if k in [KEY_W, KEY_UP]:
+						ok = moved.y > 0.0
+					elif k in [KEY_S, KEY_DOWN]:
+						ok = moved.y < 0.0
+					elif k in [KEY_A, KEY_LEFT]:
+						ok = moved.x > 0.0
+					else:
+						ok = moved.x < 0.0
+					scene.x = start.x
+					scene.z = start.y
+				"talk":
+					_wo_key(scene, k)
+					ok = scene.talking >= 0 and scene.talk_card.visible
+					scene.close_talk()
+				"world":
+					_wo_key(scene, k)
+					ok = scene.world_overlay.visible
+					_wo_key(scene, k)
+					ok = ok and not scene.world_overlay.visible
+				"settings":
+					_wo_key(scene, k)
+					ok = scene.settings_box.visible
+					_wo_key(scene, k)
+					ok = ok and not scene.settings_box.visible
+				"citizen":
+					_wo_key(scene, k)
+					ok = scene.citizen_box.visible
+					_wo_key(scene, k)
+					ok = ok and not scene.citizen_box.visible
+				"tabs":
+					scene.toggle_world_overview()
+					scene.show_overview_tab(1)
+					_key_on(scene.overview_tabs[1], k)
+					var next: int = 1 if k == KEY_RIGHT else -1
+					var tab_button: Button = scene.overview_tabs[1 + next]
+					ok = tab_button.text.begins_with("✓")
+					scene.toggle_world_overview()
+				"back":
+					scene.toggle_settings()
+					_wo_key(scene, k)
+					ok = not scene.settings_box.visible and scene.settings_button.has_focus()
+			check(ok, "controls: listed %s key %s performs its action" % [id, OS.get_keycode_string(k)])
+	scene.toggle_settings()
+	scene.start_citizen(false, true, "1", false)
+	check(_controls_ids(scene) == base and scene.settings_box.visible and scene.scale_buttons[0].has_focus(), "controls: disabling profile removes P and keeps focus")
+	_drop(scene)
+
+	var all := {}
+	for cap in NW.SETTINGS_CAPS:
+		all[cap] = true
+	for sc in [100, 125, 150]:
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+		scene = _scene("aurelle", RS.sample_for("aurelle"))
+		for item in fixture_headlines():
+			scene._on_headline(item)
+		scene._on_presence(NW.test_presence_roster("aurelle"))
+		scene._on_nation(NW.test_nation_snapshot("aurelle"))
+		scene.set_settings_status({"sha": "2cb2eb5c23e1118756c4d0bed4da2844b04f5749", "features": all}, "1")
+		scene._process(0.016)
+		var before: Array = scene.tag_nodes.map(func(t): return [t.visible, t.get_global_rect()])
+		scene.toggle_settings()
+		var vp: Viewport = tag_viewport
+		var visited: Array = []
+		for i in 20:
+			var f := vp.gui_get_focus_owner()
+			if f != null and not visited.has(f):
+				visited.append(f)
+			var tab := _key(KEY_TAB)
+			vp.push_input(tab)
+			var release := _key(KEY_TAB)
+			release.pressed = false
+			vp.push_input(release)
+		var reachable := true
+		for b in scene.scale_buttons:
+			reachable = reachable and visited.has(b)
+		check(reachable, "controls text size %d%%: Tab reaches every text size button" % sc)
+		for enabled in [false, true]:
+			scene.start_citizen(false, true, "1", enabled)
+			scene._process(0.016)
+			_sort_all(scene)
+			scene._place_settings()
+			scene._place_citizen()
+			scene._update_tags()
+			var dr: Rect2 = scene.settings_box.get_global_rect()
+			var clear: bool = Rect2(Vector2.ZERO, Vector2(1280, 800)).encloses(dr) and _settings_caps(scene).size() == 6
+			for other in [scene.place_panel, scene.ticker_box, scene.hint_label.get_parent(), scene.presence_box, scene.nation_box, scene.summary_box, scene.world_button, scene.settings_button, scene.citizen_button]:
+				if (other as Control).visible and dr.intersects(_world_rect_global(other)):
+					clear = false
+			for t in scene.tag_nodes:
+				if (t as Control).visible and dr.intersects((t as Control).get_global_rect()):
+					clear = false
+			var labels: Array = scene.settings_box.find_children("*", "Control", true, false).filter(func(c): return c is Label or c is Button)
+			for i in labels.size():
+				var l: Control = labels[i]
+				var lr := l.get_global_rect()
+				if not dr.encloses(lr) or lr.size.x + 0.5 < l.get_minimum_size().x or lr.size.y + 0.5 < l.get_minimum_size().y:
+					clear = false
+				for j in range(i + 1, labels.size()):
+					if lr.intersects((labels[j] as Control).get_global_rect()):
+						clear = false
+			check(clear, "controls text size %d%%, profile %s: no overlap or clipping: %s" % [sc, enabled, str(dr)])
+		scene.start_citizen(false, true, "1", false)
+		scene.set_text_scale(100 if sc != 100 else 125)
+		scene.set_text_scale(sc)
+		scene.toggle_settings()
+		var after: Array = scene.tag_nodes.map(func(t): return [t.visible, t.get_global_rect()])
+		check(after == before and scene.settings_button.has_focus(), "controls text size %d%%: closing restores name tags and returns focus" % sc)
+		_drop(scene)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
