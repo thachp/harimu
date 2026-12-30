@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for the aurelle group: aurelle-start-work, aurelle-claim-work, aurelle-buy-food and aurelle-household-meal return the same shape. A repeated request returns replayed: true. shiftDay is optional and is returned when HARIMU_SHIFT_SOFT_CAP_ENABLED is on (if the daily shift count is available). Core fields only, as in citizen.json (#1798): shifts, aurellePlan and korundPlan stay open because those nests grow with flags. This response does not include the citizen's display name.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "ok", "shifts", "aurellePlan", "korundPlan", "capacity"],
+  "properties": {
+    "status": {"const": 200},
+    "replayed": {"const": true},
+    "ok": {"const": true},
+    "shiftDay": {"type": "object", "additionalProperties": false, "required": ["started", "cap", "resetsAt"], "properties": {"started": {"type": "integer", "minimum": 0}, "cap": {"type": "integer", "minimum": 1}, "resetsAt": {"type": "string"}}},
+    "shifts": {"type": "array"},
+    "aurellePlan": {"type": "object"},
+    "korundPlan": {"type": "object"},
+    "capacity": {"type": "integer"}
+  }
+}
