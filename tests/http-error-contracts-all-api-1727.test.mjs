@@ -222,13 +222,13 @@ for (const backend of ['sqlite', 'postgres']) {
       assert.match(id ?? '', UUID, path);
       assert.deepEqual(await json.json(), { message: 'Unauthorized', code: 'auth.unauthorized', requestId: id }, path);
     }
-    const authors = await call('GET', '/api/authors', { env: { [E]: 'true' } });
-    assert.equal(JSON.parse(authors.text).code, 'authors.not_found');
+    const authx = await call('GET', '/api/authx', { env: { [E]: 'true' } });
+    assert.equal(JSON.parse(authx.text).code, 'authx.not_found');
 
     assert.equal((await call('GET', '/api/presence/ws', { env: { [E]: 'true' } })).text, 'Upgrade Required');
 
     // Similar names do not inherit an exclusion; non-existent WebSocket subpaths are generic missing API routes.
-    for (const path of ['/api/administrator', '/api/admin-tools/reports', '/api/realtime-feed', '/api/authors', '/api/presence/ws-extra', '/api/realtime/sub', '/api/presence/ws/sub', '/api/city-chat?view=1']) {
+    for (const path of ['/api/administrator', '/api/admin-tools/reports', '/api/realtime-feed', '/api/authx', '/api/presence/ws-extra', '/api/realtime/sub', '/api/presence/ws/sub', '/api/city-chat?view=1']) {
       const base = await call('PUT', path);
       const got = await call('PUT', path, { env: { [E]: 'true' } });
       assert.equal(base.text, 'This page could not be found', path);
