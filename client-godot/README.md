@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 1113 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 1169 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -281,6 +281,8 @@ Refs #1729, #1727. M or the top-right **World (M)** button opens a centred overl
 
 **World Intel tab.** The overlay has four tabs, **Overview**, **World Intel**, **Armies & Congregations** and **Territory & Jobs**. The active tab is marked `✓` with a thicker border; Tab moves focus, Enter or Space or a click switches, and Left/Right arrows move between tabs. Buttons use the 3px `#f6ead3` focus ring. Reopening the overlay starts on Overview. Esc and M close the overlay from either tab. World Intel shows unrest by nation (`<nation> · <band> · unrest <n>`, and `<nation> · not published` for withheld nations such as Korund) and resource totals (`<resource> · <squares>`) in two columns. Data comes from `GET /api/world/unrest` and `GET /api/world/resources`, public reads with no query parameters, behind `HARIMU_MAP_OVERLAYS_ENABLED` (`features.mapOverlays`). They are read once after the version read, only when `world/live=true`, not offline/shot/bench, `Harimu-Protocol: 1`, and `features.mapOverlays === true`, and each read is independent. There is no checked-in fixture: offline shows "Unrest unavailable offline" and "Resources unavailable offline"; flag off, non-200, bad JSON or a wrong shape shows "Unrest unavailable" or "Resources unavailable" for that part only.
 
+**Citizen profile.** Dormant and hidden by default: the read needs world/live=true, not offline/shot/bench, Harimu-Protocol: 1 and a signed-in session, as in #1789. The Godot client has no session, so it sends nothing. When the gate is open, P or **Profile (P)** opens a read-only panel with the profile fields from one GET /api/citizen; Esc, P or **Close** closes it. The World Overview hides it and restores it on close.
+
 ## Settings and connection status drawer
 
 Refs #1729, #1727. **O** or the top-right **Settings (O)** button (left of **World (M)**) opens a compact drawer under the buttons, right-aligned. It is closed by default. O again, the button, or Esc closes it; Esc then does not leave the walk (Esc closes World Overview, then the talk card, then Settings). O is not bound to WASD, E, M or Esc. O and the button do nothing while World Overview or the talk card is open.
@@ -323,17 +325,17 @@ node --test client-godot/tools/check-export-pack.test.mjs
 
 `tools/check-export-pack.mjs` lists the files in an exported `.pck` and fails if an excluded file is in it or if the world fixture, the data tables, the walk scene or a script is missing. Export output goes outside the repo and is never committed.
 
-Measured Dec 23, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command: every file in the export folder, sorted by name, stored under its bare name. `gzip -c` also stores the file name in its header, so measure the files under these names.
+Measured Dec 30, 2026, Godot 4.7.2 release exports of this branch. Each per-file gzip -9 size is measured with gzip 1.13 as `gzip -9 -c <file> | wc -c`. The folder zip is Python's `zipfile` (`ZIP_DEFLATED`, `compresslevel=9`), because the box has no `zip` command: every file in the export folder, sorted by name, stored under its bare name. `gzip -c` also stores the file name in its header, so measure the files under these names.
 
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 121,416 B | 97,344 B |
-| Linux x86_64 | folder total / zip of folder | 73,640,832 B | 28,406,444 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 126,136 B | 102,090 B |
+| Linux x86_64 | folder total / zip of folder | 73,645,552 B | 28,411,198 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 121,416 B | 97,338 B |
+| Web | `index.pck` (game data) | 126,136 B | 102,084 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,970,797 B | 10,264,073 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,975,517 B | 10,268,826 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 

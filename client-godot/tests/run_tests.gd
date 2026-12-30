@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1113
+const EXPECTED_CHECKS := 1169
 
 
 var passed := 0
@@ -141,6 +141,7 @@ func _run() -> void:
 	await test_land_reads()
 	test_land_tabs()
 	test_army_caps_and_order()
+	await test_citizen_profile()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -2537,3 +2538,121 @@ func test_army_caps_and_order() -> void:
 	sc._answer()
 	sp._answer()
 	check(wo.army_state == {"positions": "unavailable", "battles": "live", "congregations": "live"} and _flat(wo).has("No active battles"), "positions fails after battles and congregations settled: the others stay live: %s" % str(wo.army_state))
+
+
+## Synthetic test account from the existing local server test tests/protocol-schemas-signed-in-reads-part1-1727.test.mjs
+## (GET /api/citizen as its "alice" fixture on SQLite). Not a real person.
+const CP_BODY := '{"profile":{"nationId":"kindle","displayName":"Private alice","capacity":18,"influence":1240,"standing":"Good standing","waterSecurity":71,"wardStability":86,"citizenship":{"enrolledAt":"2026-01-15T12:00:00.000Z","graceEndsAt":"2026-01-17T12:00:00.000Z","changesRemaining":1,"politicalActionTaken":false,"canChange":true,"lockedReason":null}}}'
+
+
+func _cp_key(code: Key) -> InputEventKey:
+	var e := InputEventKey.new()
+	e.keycode = code
+	e.pressed = true
+	return e
+
+
+func _cp_scene(code: int, body: String) -> Array:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	var st := _summary_stub({})
+	scene.overview.transport = func(_h): return st
+	return [scene, st]
+
+
+func _cp_answer(st: Node, code: int, body: String) -> void:
+	st.reply = {"result": HTTPRequest.RESULT_SUCCESS, "code": code, "headers": PackedStringArray(), "body": body}
+	st._answer()
+
+
+func test_citizen_profile() -> void:
+	var scene := _scene("aurelle", RS.sample_for("aurelle"))
+	scene._unhandled_input(_cp_key(KEY_P))
+	check(not scene.citizen_enabled and not scene.citizen_button.visible and not scene.citizen_box.visible and scene.citizen_reads == 0, "citizen profile: dormant and hidden by default, P does nothing")
+	_drop(scene)
+	for g in [[true, false, "1", false, "signed out"], [false, false, "1", true, "offline"], [true, true, "1", true, "offline"], [true, false, "", true, "unavailable"], [true, false, "1", true, ""]]:
+		var pair := _cp_scene(200, CP_BODY)
+		scene = pair[0]
+		scene.start_citizen(g[0], g[1], g[2], g[3])
+		var want: String = g[4]
+		var ok: bool = NW.citizen_gate(g[0], g[1], g[2], g[3]) == want and pair[1].calls == (1 if want == "" else 0)
+		if want == "signed out":
+			ok = ok and not scene.citizen_button.visible and not scene.citizen_box.visible
+		elif want != "":
+			scene.toggle_citizen()
+			ok = ok and scene.citizen_label.text == ("Citizen profile unavailable offline" if want == "offline" else "Citizen profile unavailable")
+		else:
+			ok = ok and pair[1].url.ends_with("/api/citizen") and pair[1].headers.has("Harimu-Protocol: 1")
+			_cp_answer(pair[1], 200, CP_BODY)
+			scene.start_citizen(true, false, "1", true)
+			ok = ok and pair[1].calls == 1 and scene.citizen_reads == 1
+		check(ok, "citizen profile gate %s: %s" % [str(g), scene.citizen_label.text])
+		_drop(scene)
+
+	var cases := [
+		[401, '{"error":"Sign in required."}', "Citizen profile unavailable: sign in required"],
+		[401, CP_BODY, "Citizen profile unavailable: sign in required"],
+		[500, CP_BODY, "Citizen profile unavailable"],
+		[200, "not json", "Citizen profile unavailable"],
+		[200, "[]", "Citizen profile unavailable"],
+		[200, "{}", "Citizen profile unavailable"],
+		[200, '{"profile":[]}', "Citizen profile unavailable"],
+		[200, '{"profile":{"capacity":"18"}}', "Citizen profile unavailable"],
+		[200, '{"profile":{"waterSecurity":101}}', "Citizen profile unavailable"],
+		[200, '{"profile":{"citizenship":[]}}', "Citizen profile unavailable"],
+		[200, '{"profile":null}', "No citizen profile yet"],
+	]
+	for c in cases:
+		var pair := _cp_scene(c[0], c[1])
+		scene = pair[0]
+		scene.start_citizen(true, false, "1", true)
+		_cp_answer(pair[1], c[0], c[1])
+		check(scene.citizen_label.text == c[2], "citizen profile %d %s -> %s" % [c[0], c[1].left(40), scene.citizen_label.text])
+		_drop(scene)
+
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	for sc in [100, 125, 150]:
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", sc)
+		var pair := _cp_scene(200, CP_BODY)
+		scene = pair[0]
+		scene.start_citizen(true, false, "1", true)
+		check(scene.citizen_label.text == "Loading citizen profile…", "citizen profile: loading until the read settles")
+		scene._unhandled_input(_cp_key(KEY_P))
+		check(scene.citizen_box.visible and scene.get_viewport().gui_get_focus_owner() == scene.citizen_close, "citizen profile: P opens it and focuses Close")
+		_cp_answer(pair[1], 200, CP_BODY)
+		var expected := "Name: Private alice\nNation: Kindle Republic\nCapacity: 18\nInfluence: 1240\nStanding: Good standing\nWater security: 71%\nWard stability: 86%\nEnrolled: 2026-01-15T12:00:00.000Z\nNation changes remaining: 1"
+		check(scene.citizen_label.text == expected and scene.get_viewport().gui_get_focus_owner() == scene.citizen_close, "citizen profile: shows the server's profile and keeps focus on async update: %s" % scene.citizen_label.text)
+		var missing: Array = scene.citizen_profile_lines({"profile": {"displayName": null}})
+		check(missing.size() == 9 and missing[0] == "Name: Not provided" and missing[8] == "Nation changes remaining: Not provided", "citizen profile: missing and null fields are named as not provided")
+		for i in 2:
+			if i == 1:
+				scene.citizen_lines = scene.citizen_profile_lines({"profile": {"displayName": "Private alice ".repeat(8)}})
+				scene._render_citizen()
+			scene._process(0.016)
+			_sort_all(scene.citizen_box)
+			scene._place_citizen()
+			var r: Rect2 = scene.citizen_box.get_global_rect()
+			var clear: bool = Rect2(Vector2.ZERO, Vector2(1280, 800)).encloses(r)
+			for other in [scene.place_panel, scene.summary_box, scene.ticker_box, scene.nation_box, scene.presence_box, scene.world_button, scene.settings_button, scene.citizen_button]:
+				if (other as Control).visible and r.intersects(_world_rect_global(other)):
+					clear = false
+			check(clear, "citizen profile text size %d%%: inside the viewport and clear of other controls: %s" % [sc, str(r)])
+		var focus: StyleBoxFlat = scene.citizen_close.get_theme_stylebox("focus")
+		check(focus.border_width_top == 3 and focus.border_color == Color("#f6ead3") and scene.citizen_close.focus_mode == Control.FOCUS_ALL and scene.citizen_button.focus_mode == Control.FOCUS_ALL and scene.citizen_label.get_theme_color("font_color") == Color("#f6ead3"), "citizen profile: keyboard focusable controls with the 3px focus ring")
+		scene.toggle_world_overview()
+		check(not scene.citizen_box.visible and not scene.citizen_button.visible, "citizen profile: hidden under the World Overview")
+		scene._unhandled_input(_esc())
+		check(scene.citizen_box.visible and scene.citizen_button.visible, "citizen profile: restored when the World Overview closes")
+		scene._unhandled_input(_esc())
+		check(not scene.citizen_box.visible and scene.get_viewport().gui_get_focus_owner() == scene.citizen_button, "citizen profile: Esc closes it and returns focus to Profile (P)")
+		scene.citizen_button.pressed.emit()
+		check(scene.citizen_box.visible, "citizen profile: the Profile button opens it")
+		scene.toggle_settings()
+		check(not scene.citizen_box.visible and scene.settings_box.visible, "citizen profile: opening Settings closes the profile")
+		scene.start_citizen(true, false, "1", false)
+		check(not scene.citizen_button.visible and not scene.citizen_box.visible and scene.citizen_lines.is_empty(), "citizen profile: signed out hides it and clears the data")
+		_drop(scene)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+
+
+func _world_rect_global(c: Control) -> Rect2:
+	return Rect2(c.global_position, Vector2(maxf(c.size.x, c.get_combined_minimum_size().x), maxf(c.size.y, c.get_combined_minimum_size().y)))

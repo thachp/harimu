@@ -105,6 +105,15 @@ var world_edge_hidden: Array = []
 var nation_box: PanelContainer
 var nation_label: Label
 var nation_active := false
+## #1729 read-only citizen profile panel (P), dormant: same signed-in gate as #1789; the Godot client has no session.
+var citizen_button: Button
+var citizen_box: PanelContainer
+var citizen_label: Label
+var citizen_close: Button
+var citizen_enabled := false
+var citizen_open := false
+var citizen_reads := 0
+var citizen_lines: Array = []
 ## #1729 Settings & connection status drawer (O or the "Settings (O)" button), closed by default.
 const SETTINGS_CAPS := ["worldSnapshot", "citySummary", "realtimeWorld", "realtimeCity", "realtimeNation", "realtimeErrorTopic"]
 var settings_button: Button
@@ -144,6 +153,7 @@ func _ready() -> void:
 		source.loaded.connect(func(): overview.load_live(self, source, WO.gate(true, false, source.version_protocol, source.version_features)))
 		source.loaded.connect(func(): overview.load_intel(self, source, WO.intel_gate_reason(true, false, source.version_protocol, source.version_features)))
 		source.loaded.connect(func(): overview.load_army(self, source, WO.army_gate_reason(true, false, source.version_protocol)))
+		source.loaded.connect(func(): start_citizen(true, false, source.version_protocol, false))
 		source.loaded.connect(func(): overview.load_land(self, source, WO.land_gate_reason(true, false, source.version_protocol, source.version_features)))
 	# Realtime starts only after the version read, and only if its gate is open (world/live and realtimeWorld: true).
 	feed = WorldFeed.from_settings()
@@ -494,7 +504,7 @@ func _fill_world_overview() -> void:
 
 ## Hide the competing HUD panels and name tags while the modal overlay is open.
 func _hide_under_world() -> void:
-	for c in [summary_box, presence_box, nation_box, talk_card, ticker_box, tag_layer, settings_box]:
+	for c in [summary_box, presence_box, nation_box, talk_card, ticker_box, tag_layer, settings_box, citizen_box, citizen_button]:
 		c.visible = false
 	world_edge_hidden = []
 	var orr := _world_rect(world_overlay)
@@ -522,6 +532,7 @@ func _close_world_overview() -> void:
 	ticker_box.visible = not ticker.current.is_empty()
 	tag_layer.visible = true
 	_sync_settings()
+	_sync_citizen()
 	for c in world_edge_hidden:
 		c.visible = true
 	world_edge_hidden = []
@@ -921,6 +932,7 @@ func _build_hud() -> void:
 	_build_summary(ticker_box.get_parent(), font_size)
 	_build_world_overview(ticker_box.get_parent(), font_size)
 	_build_settings(ticker_box.get_parent(), font_size)
+	_build_citizen(ticker_box.get_parent(), font_size)
 	_on_summary(summary.summary)
 	_update_prompt()
 
@@ -1092,10 +1104,18 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_settings()
 		get_viewport().set_input_as_handled()
 		return
+	if citizen_enabled and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_P and not event.ctrl_pressed and not event.alt_pressed and not event.meta_pressed:
+		toggle_citizen()
+		get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("walk_back_out"):
 		# Esc closes the World Overview first, then the talk card, then the Settings drawer; otherwise it leaves the walk.
 		if world_overlay != null and world_overlay.visible:
 			toggle_world_overview()
+			get_viewport().set_input_as_handled()
+			return
+		if talking < 0 and citizen_open:
+			toggle_citizen()
 			get_viewport().set_input_as_handled()
 			return
 		if talking < 0 and settings_open:
@@ -1159,6 +1179,7 @@ func _process(delta: float) -> void:
 	_place_world()
 	_refresh_intel_tab()
 	_place_settings()
+	_place_citizen()
 	if opts.has("shot-talk") and talking < 0:
 		talk_to_nearest()
 	if opts.has("shot") and frames == int(opts.get("shot-frames", "12")):
@@ -1335,6 +1356,7 @@ func open_talk(i: int) -> bool:
 	talk_badge.visible = person.get("kind") == "ai"
 	talk_card.visible = true
 	_sync_settings()
+	_sync_citizen()
 	talk_close.grab_focus()
 	return true
 
@@ -1346,6 +1368,7 @@ func close_talk() -> void:
 	talk_card.visible = false
 	talk_close.release_focus()
 	_sync_settings()
+	_sync_citizen()
 
 
 ## The viewer's own resident, as the web's `self` (people.findIndex(person => person.you)); -1 if none.
@@ -1572,6 +1595,9 @@ func toggle_settings() -> void:
 	if _world_open() or _talk_open():
 		return
 	settings_open = not settings_open
+	if settings_open:
+		citizen_open = false
+		_sync_citizen()
 	_sync_settings()
 	if settings_open:
 		scale_buttons[TEXT_SCALES.find(text_scale)].grab_focus()
@@ -1624,6 +1650,7 @@ func set_text_scale(scale: int) -> void:
 	if _world_open():
 		toggle_world_overview()
 		toggle_world_overview()
+	_render_citizen()
 	_render_settings()
 	_mark_scale()
 	settings_box.custom_minimum_size.x = 0
@@ -1663,3 +1690,168 @@ func _refresh_intel_tab() -> void:
 		land_seen = land_now
 		if _world_open() and land_tab:
 			show_overview_tab(3, true)
+
+
+static func citizen_gate(live: bool, offline: bool, protocol: String, signed_in: bool) -> String:
+	if not signed_in:
+		return "signed out"
+	if not live or offline:
+		return "offline"
+	return "" if protocol == WorldSource.PROTOCOL_VERSION else "unavailable"
+
+
+func start_citizen(live: bool, offline: bool, protocol: String, signed_in: bool) -> void:
+	var why := citizen_gate(live, offline, protocol, signed_in)
+	if why == "signed out":
+		citizen_enabled = false
+		citizen_open = false
+		citizen_lines = []
+		_sync_citizen()
+		return
+	citizen_enabled = true
+	if why != "":
+		citizen_lines = ["Citizen profile unavailable offline" if why == "offline" else "Citizen profile unavailable"]
+	elif citizen_reads == 0:
+		citizen_lines = ["Loading citizen profile…"]
+		_read_citizen()
+	_render_citizen()
+	_sync_citizen()
+
+
+func _read_citizen() -> void:
+	var request: Node = overview.transport.call(self) if overview.transport.is_valid() else HTTPRequest.new()
+	request.timeout = source.timeout
+	add_child(request)
+	citizen_reads += 1
+	if request.request(source.base_url + "/api/citizen", PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+		request.queue_free()
+		citizen_lines = ["Citizen profile unavailable"]
+		_render_citizen()
+		return
+	var answer: Array = await request.request_completed
+	request.queue_free()
+	if not citizen_enabled:
+		return
+	if answer[0] != HTTPRequest.RESULT_SUCCESS:
+		citizen_lines = ["Citizen profile unavailable"]
+	elif answer[1] == 401:
+		citizen_lines = ["Citizen profile unavailable: sign in required"]
+	elif answer[1] != 200:
+		citizen_lines = ["Citizen profile unavailable"]
+	else:
+		var json := JSON.new()
+		var parsed: Variant = json.data if json.parse((answer[3] as PackedByteArray).get_string_from_utf8()) == OK else null
+		citizen_lines = citizen_profile_lines(parsed)
+	_render_citizen()
+
+
+## Core fields of the profile object in protocol/schemas/v1/http/citizen.json. Missing or null values are named as such.
+func citizen_profile_lines(d: Variant) -> Array:
+	var bad := ["Citizen profile unavailable"]
+	if typeof(d) != TYPE_DICTIONARY or not d.has("profile"):
+		return bad
+	var p: Variant = d.profile
+	if p == null:
+		return ["No citizen profile yet"]
+	if typeof(p) != TYPE_DICTIONARY:
+		return bad
+	var c: Variant = p.get("citizenship")
+	if c != null and typeof(c) != TYPE_DICTIONARY:
+		return bad
+	var out: Array = []
+	for f in [["Name", p, "displayName", "text"], ["Nation", p, "nationId", "text"], ["Capacity", p, "capacity", "int"], ["Influence", p, "influence", "int"], ["Standing", p, "standing", "text"], ["Water security", p, "waterSecurity", "pct"], ["Ward stability", p, "wardStability", "pct"], ["Enrolled", c if c != null else {}, "enrolledAt", "text"], ["Nation changes remaining", c if c != null else {}, "changesRemaining", "int"]]:
+		var v: Variant = f[1].get(f[2])
+		var text := "Not provided"
+		if v != null:
+			if f[3] == "text":
+				if typeof(v) != TYPE_STRING:
+					return bad
+				if not (v as String).strip_edges().is_empty():
+					text = overview._nation_name(v) if f[2] == "nationId" else v
+			else:
+				if typeof(v) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(v)) or float(v) != floorf(float(v)):
+					return bad
+				if f[3] == "pct" and (float(v) < 0 or float(v) > 100):
+					return bad
+				if f[2] == "changesRemaining" and float(v) < 0:
+					return bad
+				text = str(int(v)) + ("%" if f[3] == "pct" else "")
+		out.append("%s: %s" % [f[0], text])
+	return out
+
+
+func _build_citizen(layer: Node, font_size: int) -> void:
+	citizen_button = _switch_button("CitizenButton", "Profile (P)", "Citizen profile (P)", font_size)
+	citizen_button.pressed.connect(toggle_citizen)
+	citizen_button.visible = false
+	layer.add_child(citizen_button)
+	citizen_box = ticker_box.duplicate() as PanelContainer
+	citizen_box.name = "CitizenProfile"
+	for child in citizen_box.get_children():
+		citizen_box.remove_child(child)
+		child.free()
+	citizen_box.mouse_filter = Control.MOUSE_FILTER_STOP
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	citizen_box.add_child(column)
+	var title := _ticker_label("CitizenTitle", TICKER_META, font_size)
+	title.text = "Citizen profile"
+	column.add_child(title)
+	citizen_label = _ticker_label("CitizenText", HINT_FG, font_size)
+	citizen_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	column.add_child(citizen_label)
+	citizen_close = _switch_button("CitizenClose", "Close (Esc)", "Close citizen profile (Esc)", font_size)
+	citizen_close.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	citizen_close.pressed.connect(toggle_citizen)
+	column.add_child(citizen_close)
+	citizen_box.accessibility_name = "Citizen profile"
+	citizen_box.visible = false
+	layer.add_child(citizen_box)
+
+
+func _render_citizen() -> void:
+	if citizen_box == null:
+		return
+	# Very long server text is shortened on screen; the accessible name keeps the full text.
+	citizen_label.text = "\n".join(citizen_lines.map(func(l: String): return l if l.length() <= 64 else l.left(63) + "…"))
+	citizen_label.custom_minimum_size.x = 320.0 * text_scale / 100.0
+	citizen_box.custom_minimum_size.x = 0
+	citizen_box.accessibility_name = "Citizen profile: " + ", ".join(citizen_lines)
+	citizen_box.reset_size()
+	_place_citizen()
+
+
+## #1787 discipline: keep the open state, and show the panel only while nothing covers it.
+func _sync_citizen() -> void:
+	if citizen_box == null:
+		return
+	citizen_button.visible = citizen_enabled and not _world_open()
+	citizen_box.visible = citizen_enabled and citizen_open and not _world_open() and not _talk_open()
+	_place_citizen()
+
+
+func toggle_citizen() -> void:
+	if not citizen_enabled or _world_open() or _talk_open():
+		return
+	citizen_open = not citizen_open
+	if citizen_open:
+		settings_open = false
+		_sync_settings()
+	_sync_citizen()
+	if citizen_open:
+		citizen_close.grab_focus()
+	else:
+		citizen_button.grab_focus()
+
+
+func _place_citizen() -> void:
+	if citizen_button == null or not citizen_enabled:
+		return
+	var bs := citizen_button.get_combined_minimum_size()
+	citizen_button.size = bs
+	citizen_button.position = Vector2(settings_button.position.x - 8.0 - bs.x, 12.0)
+	if citizen_box.visible:
+		var cs := citizen_box.get_combined_minimum_size()
+		citizen_box.size = cs
+		var view := get_viewport().get_visible_rect().size
+		citizen_box.position = Vector2(view.x - 12.0 - cs.x, 12.0 + maxf(bs.y, world_button.size.y) + 8.0)
