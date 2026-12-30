@@ -98,6 +98,12 @@ async function enrich(request: Request, response: Response, requestId: string): 
   if (!body) return { text: null, retryAfterHeader };
   const next: Record<string, unknown> = { ...body };
   let changed = false;
+  // #1727 E1: a disabled feature's 404 { enabled: false } gains the §8.1 error fields, keeping enabled. Shape-based, on any path.
+  if (response.status === 404 && Object.keys(body).length === 1 && body.enabled === false) {
+    next.error = 'Not found.';
+    next.reason = 'not_found';
+    changed = true;
+  }
   if (typeof next.code !== 'string') { next.code = errorCode(new URL(request.url).pathname, response.status, body); changed = true; }
   if (retry && typeof next.retryAfter !== 'number') { next.retryAfter = retry.seconds; changed = true; }
   if (typeof next.requestId !== 'string') { next.requestId = requestId; changed = true; }
