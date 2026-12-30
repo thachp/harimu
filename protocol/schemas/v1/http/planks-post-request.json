@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/planks body. upvote adds the caller's vote for a Kindle party platform plank (at most three); withdraw removes it. The caller must be a member of a party. Repeating the same action is harmless. This route uses no request id and has no Idempotency-Key fallback. Extra keys are ignored by the route.",
+  "type": "object", "additionalProperties": true, "required": ["action", "pledgeKey"],
+  "properties": {"action": {"enum": ["upvote", "withdraw"]}, "pledgeKey": {"enum": ["tax-lower-income", "tax-lower-sales", "tax-fair-land", "jobs-full-employment", "jobs-public-works", "jobs-mines", "housing-public", "trade-meridian-deal", "trade-open-markets", "trade-careful-deals", "frontier-new-cities", "frontier-docks", "civic-open-ballots", "civic-fewer-rules"]}}
+}
