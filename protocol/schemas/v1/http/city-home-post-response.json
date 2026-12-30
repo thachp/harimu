@@ -5,7 +5,7 @@
     {
       "type": "object", "additionalProperties": false, "required": ["ok", "permit", "replayed"],
       "properties": {
-        "ok": {"const": true}, "permit": {"type": "object", "additionalProperties": false, "required": ["status", "cityId", "availableAt"], "properties": {"status": {"enum": ["pending", "granted"]}, "cityId": {"type": "string"}, "availableAt": {"type": "integer"}, "requestId": {"type": "string", "description": "Omitted when replaying an existing permit request id."}}},
+        "ok": {"const": true}, "permit": {"type": "object", "additionalProperties": false, "required": ["status", "cityId", "availableAt", "requestId"], "properties": {"status": {"enum": ["pending", "granted"]}, "cityId": {"type": "string"}, "availableAt": {"type": "integer"}, "requestId": {"type": "string"}}},
         "replayed": {"type": "boolean"}
       }
     }

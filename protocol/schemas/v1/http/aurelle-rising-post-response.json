@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/aurelle/rising 200 body: the Aurelle Rising state after the pledge. replayed is true only when the same request id is repeated. Unlike GET, POST never adds coup.", "type": "object", "additionalProperties": false,
+  "required": ["status", "ok", "enabled", "asOf", "crown", "claimants", "weeklyHumans", "threshold", "unrest", "unrestSustainedSeconds", "myPledge", "pledge", "rising", "config"],
+  "properties": {
+    "enabled": {"const": true}, "asOf": {"type": "integer"},
+    "crown": {"type": ["object", "null"], "additionalProperties": false, "required": ["claimantId", "name", "house", "motto", "color", "crownedAt", "how"], "properties": {"claimantId": {"type": "string"}, "name": {"type": "string"}, "house": {"type": "string"}, "motto": {"type": "string"}, "color": {"type": "string"}, "crownedAt": {"type": "integer"}, "how": {"enum": ["rising", "coup"]}}},
+    "claimants": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "name", "house", "motto", "grievance", "programme", "color", "pledges", "crowned"],
+        "properties": {"id": {"enum": ["vaelcourt", "brightvane", "larkspire"]}, "name": {"type": "string"}, "house": {"type": "string"}, "motto": {"type": "string"}, "grievance": {"type": "string"}, "programme": {"type": "string"}, "color": {"type": "string"}, "pledges": {"type": "integer", "minimum": 0}, "crowned": {"type": "boolean"}}
+      }
+    },
+    "weeklyHumans": {"type": "integer", "minimum": 0}, "threshold": {"type": ["integer", "null"]}, "unrest": {"type": ["integer", "null"]}, "unrestSustainedSeconds": {"type": "integer", "minimum": 0},
+    "myPledge": {"type": ["object", "null"], "additionalProperties": false, "required": ["claimantId", "pledgedAt", "changeableAt"], "properties": {"claimantId": {"enum": ["vaelcourt", "brightvane", "larkspire"]}, "pledgedAt": {"type": "integer"}, "changeableAt": {"type": "integer"}}},
+    "pledge": {"type": "object", "additionalProperties": false, "required": ["allowed", "reason"], "properties": {"allowed": {"type": "boolean"}, "reason": {"type": ["string", "null"]}}},
+    "rising": {
+      "type": ["object", "null"], "additionalProperties": false, "required": ["id", "claimantId", "claimantName", "house", "openedAt", "closesAt", "status", "resolvedAt"],
+      "properties": {"id": {"type": "string"}, "claimantId": {"enum": ["vaelcourt", "brightvane", "larkspire"]}, "claimantName": {"type": "string"}, "house": {"type": "string"}, "openedAt": {"type": "integer"}, "closesAt": {"type": "integer"}, "status": {"enum": ["open", "succeeded", "failed"]}, "resolvedAt": {"type": ["integer", "null"]}}
+    },
+    "config": {
+      "type": "object", "additionalProperties": false, "required": ["pledgeSharePct", "unrestThreshold", "unrestSustainSeconds", "pledgeChangeSeconds", "windowSeconds", "cooldownSeconds", "stabilityCeiling"],
+      "properties": {"pledgeSharePct": {"type": "integer"}, "unrestThreshold": {"type": "integer"}, "unrestSustainSeconds": {"type": "integer"}, "pledgeChangeSeconds": {"type": "integer"}, "windowSeconds": {"type": "integer"}, "cooldownSeconds": {"type": "integer"}, "stabilityCeiling": {"type": "integer"}}
+    },
+    "status": {"const": 200}, "ok": {"const": true}, "replayed": {"const": true}
+  }
+}
