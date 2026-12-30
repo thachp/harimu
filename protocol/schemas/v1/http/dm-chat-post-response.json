@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/dm-chat 200 body for post, delete, block and unblock: the conversation with peer, the same as GET.", "type": "object", "additionalProperties": false,
+  "required": ["peerId", "messages", "reportsEnabled", "blockedByMe"],
+  "properties": {
+    "peerId": {"type": "string"}, "reportsEnabled": {"type": "boolean"}, "blockedByMe": {"type": "boolean"},
+    "messages": {
+      "type": "array",
+      "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}
+    }
+  }
+}

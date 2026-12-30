@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/party-chat 200 body for post and delete: the caller's party channel, the same as GET. Deleting an own message after leaving every party returns partyId: null and no messages.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["partyId", "messages"],
+      "properties": {
+        "partyId": {"type": "string"},
+        "messages": {
+          "type": "array",
+          "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}
+        }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["partyId", "messages"],
+      "properties": {
+        "partyId": {"const": null},
+        "messages": {
+          "type": "array", "maxItems": 0,
+          "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}
+        }
+      }
+    }
+  ]
+}

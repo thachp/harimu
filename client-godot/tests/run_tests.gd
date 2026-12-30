@@ -38,7 +38,7 @@ const SCRIPT_PATHS := {
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1186
+const EXPECTED_CHECKS := 1206
 
 
 var passed := 0
@@ -71,6 +71,7 @@ func _run() -> void:
 		printerr("run_tests: a script failed to load or a class is missing; run --headless --import first on a fresh checkout")
 		quit(2)
 		return
+	NW.default_settings_path = ""
 	var v: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/vectors.json"))
 	tol = v.tolerance
 	test_house_plots(v.nations)
@@ -142,6 +143,7 @@ func _run() -> void:
 	test_land_tabs()
 	test_army_caps_and_order()
 	await test_citizen_profile()
+	test_persist_text_scale()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -2696,3 +2698,64 @@ func test_citizen_profile() -> void:
 
 func _world_rect_global(c: Control) -> Rect2:
 	return Rect2(c.global_position, Vector2(maxf(c.size.x, c.get_combined_minimum_size().x), maxf(c.size.y, c.get_combined_minimum_size().y)))
+
+
+func _prefs_write(path: String, content: String) -> void:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	f.store_string(content)
+	f.close()
+
+
+func _prefs_scene(path: String) -> Node3D:
+	var scene: Node3D = load("res://scenes/neighborhood_walk.tscn").instantiate()
+	scene.nation_id = "aurelle"
+	scene.settings_path_override = path
+	if tag_viewport == null:
+		tag_viewport = SubViewport.new()
+		tag_viewport.size = Vector2i(1280, 800)
+		root.add_child(tag_viewport)
+	tag_viewport.add_child(scene)
+	return scene
+
+
+func test_persist_text_scale() -> void:
+	var saved_scale: Variant = ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)
+	var dir := OS.get_cache_dir().path_join("harimu-text-scale-test-%d" % OS.get_process_id())
+	DirAccess.make_dir_recursive_absolute(dir)
+	var path := dir.path_join("settings.cfg")
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var plain := _scene("aurelle")
+	check(NW.default_settings_path == "" and plain.settings_path == "", "persisted text size: the test runner does not use the real settings file")
+	_drop(plain)
+
+	var scene := _prefs_scene(path)
+	check(scene.text_scale == 100 and not FileAccess.file_exists(path), "persisted text size: missing file starts at 100% and launching writes nothing")
+	for sc in [150, 125, 100, 125]:
+		scene.scale_buttons[[100, 125, 150].find(sc)].pressed.emit()
+		var cfg := ConfigFile.new()
+		var err := cfg.load(path)
+		check(err == OK and cfg.get_sections() == PackedStringArray(["accessibility"]) and cfg.get_section_keys("accessibility") == PackedStringArray(["text_scale"]) and cfg.get_value("accessibility", "text_scale") == sc, "persisted text size: choosing %d%% saves only that scale" % sc)
+		_drop(scene)
+		ProjectSettings.set_setting("harimu/accessibility/text_scale", 100)
+		scene = _prefs_scene(path)
+		check(scene.text_scale == sc and scene.place_label.get_theme_font_size("font_size") == roundi(13.0 * sc / 100.0) and scene.scale_buttons[[100, 125, 150].find(sc)].text.begins_with("✓"), "persisted text size: a new scene restores %d%%" % sc)
+	scene.set_text_scale(200)
+	check(NW.read_text_scale(path) == 125, "persisted text size: an unsupported choice is not saved")
+	var before := FileAccess.get_file_as_string(path)
+	check(NW.launch_text_scale({"text-scale": "150"}, path) == 150 and NW.launch_text_scale({"text-scale": "abc"}, path) == 100 and NW.launch_text_scale({}, path) == 125 and FileAccess.get_file_as_string(path) == before, "persisted text size: --text-scale overrides this launch without changing the saved choice")
+	_drop(scene)
+
+	for bad in ["[accessibility]\ntext_scale=200\n", "[accessibility]\ntext_scale=125.5\n", "[accessibility]\ntext_scale=\"150\"\n", "[accessibility]\ntext_scale=true\n", "[accessibility]\nother=150\n", "[broken\ntext_scale=", ""]:
+		_prefs_write(path, bad)
+		scene = _prefs_scene(path)
+		check(scene.text_scale == 100, "persisted text size: invalid or corrupt file %s starts at 100%%" % JSON.stringify(bad))
+		_drop(scene)
+
+	scene = _prefs_scene(dir.path_join("missing-dir").path_join("settings.cfg"))
+	scene.set_text_scale(150)
+	check(scene.text_scale == 150 and scene.place_label.get_theme_font_size("font_size") == roundi(13.0 * 1.5), "persisted text size: a failed save still applies the choice for this session")
+	_drop(scene)
+	DirAccess.remove_absolute(path)
+	DirAccess.remove_absolute(dir)
+	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)

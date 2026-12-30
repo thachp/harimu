@@ -21,6 +21,13 @@ const BASE_FONT := 13
 var nation_id := ""
 var low := false
 var text_scale := 100
+## Local Settings preference: only the text scale is stored. An empty settings_path neither reads nor writes.
+const SETTINGS_PATH := "user://settings.cfg"
+## The test runner sets this to "" so that no test reads or writes the real settings file.
+static var default_settings_path := SETTINGS_PATH
+## A test may set this before the scene enters the tree to use an isolated file.
+var settings_path_override := ""
+var settings_path := ""
 var source: WorldSource
 var residents: Array = []
 ## A server resident list (GET /api/city `coResidents`) set before the node enters the tree. null: none returned.
@@ -134,9 +141,8 @@ func _ready() -> void:
 	elif nation_id == "":
 		nation_id = str(ProjectSettings.get_setting("harimu/walk/nation", "aurelle"))
 	low = opts.get("graphics", ProjectSettings.get_setting("harimu/graphics/quality", "high")) == "low"
-	text_scale = int(opts.get("text-scale", ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)))
-	if not TEXT_SCALES.has(text_scale):
-		text_scale = 100
+	settings_path = "" if opts.has("shot") or opts.has("bench") else (default_settings_path if settings_path_override == "" else settings_path_override)
+	text_scale = launch_text_scale(opts, settings_path)
 	source = WorldSource.from_fixture()
 	summary = CS.from_fixture()
 	overview = WO.from_fixture()
@@ -1646,6 +1652,11 @@ func set_text_scale(scale: int) -> void:
 		return
 	text_scale = scale
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", scale)
+	if settings_path != "":
+		var cfg := ConfigFile.new()
+		cfg.set_value("accessibility", "text_scale", scale)
+		# A failed save keeps the choice for this session only.
+		cfg.save(settings_path)
 	hud_font_size = roundi(BASE_FONT * scale / 100.0)
 	for layer in get_children():
 		if layer is CanvasLayer:
@@ -1671,6 +1682,24 @@ func set_text_scale(scale: int) -> void:
 	_place_summary()
 	_place_world()
 	_place_settings()
+
+
+static func read_text_scale(path: String) -> int:
+	if path == "" or not FileAccess.file_exists(path):
+		return 100
+	var cfg := ConfigFile.new()
+	if cfg.load(path) != OK:
+		return 100
+	var value: Variant = cfg.get_value("accessibility", "text_scale", 100)
+	return value if typeof(value) == TYPE_INT and TEXT_SCALES.has(value) else 100
+
+
+## --text-scale applies to this launch only and does not rewrite the saved choice.
+static func launch_text_scale(args: Dictionary, path: String) -> int:
+	if not args.has("text-scale") and path != "":
+		return read_text_scale(path)
+	var scale := int(args.get("text-scale", ProjectSettings.get_setting("harimu/accessibility/text_scale", 100)))
+	return scale if TEXT_SCALES.has(scale) else 100
 
 
 func _scale_fonts(node: Node) -> void:
