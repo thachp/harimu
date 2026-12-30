@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/embassy-chat 200 body for post and delete: the embassy channel with peerNation, the same as GET. channelId is the two nation ids in sorted order joined by |.", "type": "object", "additionalProperties": false, "required": ["peerNation", "channelId", "messages", "reportsEnabled"],
+  "properties": {
+    "peerNation": {"type": "string"}, "channelId": {"type": "string"},
+    "messages": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "nationId", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "nationId": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}}, "reportsEnabled": {"type": "boolean"}
+  }
+}

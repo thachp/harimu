@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/congregation-chat 200 body for post and delete: the caller's congregation channel, the same as GET. Deleting an own message after leaving the congregation returns congregationId: null and no messages.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["congregationId", "messages"],
+      "properties": {"congregationId": {"type": "string"}, "messages": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}}}
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["congregationId", "messages"],
+      "properties": {"congregationId": {"const": null}, "messages": {"type": "array", "maxItems": 0, "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}}}
+    }
+  ]
+}

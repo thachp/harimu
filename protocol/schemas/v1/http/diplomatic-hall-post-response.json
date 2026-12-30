@@ -1,0 +1,4 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/diplomatic-hall 200 body for post and delete: the Diplomatic Hall messages. The read-only compose: false field occurs only on GET for a Korund listener.", "type": "object", "additionalProperties": false, "required": ["messages"],
+  "properties": {"messages": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["id", "handle", "nationId", "body", "postedAt", "mine"], "properties": {"id": {"type": "string"}, "handle": {"type": "string"}, "nationId": {"type": "string"}, "body": {"type": "string"}, "postedAt": {"type": "integer"}, "mine": {"type": "boolean"}}}}}
+}

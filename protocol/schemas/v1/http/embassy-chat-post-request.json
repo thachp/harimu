@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/embassy-chat body. Both actions require peerNation, the other nation of the embassy channel. post: id is the message id and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133); text is 1-280 plain-text characters. delete names an existing own message by id. Extra keys are ignored by the route.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "peerNation", "text"],
+      "properties": {
+        "action": {"const": "post"}, "peerNation": {"type": "string", "enum": ["kindle", "aurelle"], "description": "The other nation of the embassy channel. Only Kindle and Aurelle citizens can exchange messages; Korund is a recognized nation but is closed (403)."}, "text": {"type": "string", "minLength": 1, "maxLength": 280},
+        "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "peerNation", "id"],
+      "properties": {"action": {"const": "delete"}, "peerNation": {"type": "string", "enum": ["kindle", "aurelle"], "description": "The other nation of the embassy channel. Only Kindle and Aurelle citizens can exchange messages; Korund is a recognized nation but is closed (403)."}, "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    }
+  ]
+}

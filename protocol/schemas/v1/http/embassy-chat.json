@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/embassy-chat?peerNation= body from readEmbassyChat plus reportsEnabled. Flag off is a 404 error envelope, not this object. Signed-out callers get a 401 error envelope. A missing, self, or unknown peerNation is 400. Korund callers get 403 nation_closed; a Korund peer is 403 peer_closed. The only open pair is kindle|aurelle. messages is empty until a citizen of either nation posts. reportsEnabled follows HARIMU_REPORTS_ENABLED. postedAt is a Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["peerNation", "channelId", "messages", "reportsEnabled"],
+  "properties": {
+    "peerNation": { "type": "string" },
+    "channelId": { "type": "string" },
+    "reportsEnabled": { "type": "boolean" },
+    "messages": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "handle", "nationId", "body", "postedAt", "mine"],
+      "properties": {
+        "id": { "type": "string" }, "handle": { "type": "string" }, "nationId": { "type": "string" },
+        "body": { "type": "string" }, "postedAt": { "type": "integer" }, "mine": { "type": "boolean" }
+      }
+    } }
+  }
+}

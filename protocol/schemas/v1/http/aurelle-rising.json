@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/aurelle/rising body. Signed-out callers get a 401 error envelope. Flag off still returns 200 with enabled false, crown, and coup only while HARIMU_AURELLE_COUP_ENABLED is on. Flag on returns the full readAurelleRising state. crown is null until a Rising or coup succeeds. claimants always lists the three houses. threshold is null when weeklyHumans is 0. unrest is null with no Aurelle scores. myPledge is the caller's private pledge or null. rising is null until a Rising row exists. coup is absent while the coup flag is off, otherwise the public window or null. asOf, crownedAt, pledgedAt, changeableAt, openedAt, closesAt and resolvedAt are Unix instants with no minimum.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["enabled", "crown"],
+      "properties": {
+        "enabled": { "const": false },
+        "crown": { "type": ["object", "null"], "additionalProperties": false, "required": ["claimantId", "name", "house", "motto", "color", "crownedAt", "how"], "properties": {
+          "claimantId": { "type": "string" }, "name": { "type": "string" }, "house": { "type": "string" },
+          "motto": { "type": "string" }, "color": { "type": "string" }, "crownedAt": { "type": "integer" }, "how": { "enum": ["rising", "coup"] }
+        } },
+        "coup": { "type": ["object", "null"], "additionalProperties": false, "required": ["status", "openedAt", "closesAt", "resolvedAt", "newLeader"], "properties": {
+          "status": { "enum": ["open", "succeeded", "failed"] }, "openedAt": { "type": "integer" }, "closesAt": { "type": "integer" },
+          "resolvedAt": { "type": ["integer", "null"] },
+          "newLeader": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "house"], "properties": { "name": { "type": "string" }, "house": { "type": "string" } } }
+        } }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["enabled", "asOf", "crown", "claimants", "weeklyHumans", "threshold", "unrest", "unrestSustainedSeconds", "myPledge", "pledge", "rising", "config"],
+      "properties": {
+        "enabled": { "const": true },
+        "asOf": { "type": "integer" },
+        "crown": { "type": ["object", "null"], "additionalProperties": false, "required": ["claimantId", "name", "house", "motto", "color", "crownedAt", "how"], "properties": {
+          "claimantId": { "type": "string" }, "name": { "type": "string" }, "house": { "type": "string" },
+          "motto": { "type": "string" }, "color": { "type": "string" }, "crownedAt": { "type": "integer" }, "how": { "enum": ["rising", "coup"] }
+        } },
+        "claimants": { "type": "array", "minItems": 3, "maxItems": 3, "items": {
+          "type": "object", "additionalProperties": false,
+          "required": ["id", "name", "house", "motto", "grievance", "programme", "color", "pledges", "crowned"],
+          "properties": {
+            "id": { "enum": ["vaelcourt", "brightvane", "larkspire"] },
+            "name": { "type": "string" }, "house": { "type": "string" }, "motto": { "type": "string" },
+            "grievance": { "type": "string" }, "programme": { "type": "string" }, "color": { "type": "string" },
+            "pledges": { "type": "integer", "minimum": 0 }, "crowned": { "type": "boolean" }
+          }
+        } },
+        "weeklyHumans": { "type": "integer", "minimum": 0 },
+        "threshold": { "type": ["integer", "null"] },
+        "unrest": { "type": ["integer", "null"] },
+        "unrestSustainedSeconds": { "type": "integer", "minimum": 0 },
+        "myPledge": { "type": ["object", "null"], "additionalProperties": false, "required": ["claimantId", "pledgedAt", "changeableAt"], "properties": {
+          "claimantId": { "enum": ["vaelcourt", "brightvane", "larkspire"] }, "pledgedAt": { "type": "integer" }, "changeableAt": { "type": "integer" }
+        } },
+        "pledge": { "type": "object", "additionalProperties": false, "required": ["allowed", "reason"], "properties": {
+          "allowed": { "type": "boolean" }, "reason": { "type": ["string", "null"] }
+        } },
+        "rising": { "type": ["object", "null"], "additionalProperties": false, "required": ["id", "claimantId", "claimantName", "house", "openedAt", "closesAt", "status", "resolvedAt"], "properties": {
+          "id": { "type": "string" }, "claimantId": { "enum": ["vaelcourt", "brightvane", "larkspire"] },
+          "claimantName": { "type": "string" }, "house": { "type": "string" },
+          "openedAt": { "type": "integer" }, "closesAt": { "type": "integer" },
+          "status": { "enum": ["open", "succeeded", "failed"] }, "resolvedAt": { "type": ["integer", "null"] }
+        } },
+        "config": { "type": "object", "additionalProperties": false, "required": ["pledgeSharePct", "unrestThreshold", "unrestSustainSeconds", "pledgeChangeSeconds", "windowSeconds", "cooldownSeconds", "stabilityCeiling"], "properties": {
+          "pledgeSharePct": { "type": "integer" }, "unrestThreshold": { "type": "integer" }, "unrestSustainSeconds": { "type": "integer" },
+          "pledgeChangeSeconds": { "type": "integer" }, "windowSeconds": { "type": "integer" }, "cooldownSeconds": { "type": "integer" }, "stabilityCeiling": { "type": "integer" }
+        } },
+        "coup": { "type": ["object", "null"], "additionalProperties": false, "required": ["status", "openedAt", "closesAt", "resolvedAt", "newLeader"], "properties": {
+          "status": { "enum": ["open", "succeeded", "failed"] }, "openedAt": { "type": "integer" }, "closesAt": { "type": "integer" },
+          "resolvedAt": { "type": ["integer", "null"] },
+          "newLeader": { "type": ["object", "null"], "additionalProperties": false, "required": ["name", "house"], "properties": { "name": { "type": "string" }, "house": { "type": "string" } } }
+        } }
+      }
+    }
+  ]
+}
