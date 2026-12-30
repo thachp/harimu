@@ -723,6 +723,7 @@ func _place_presence() -> void:
 
 func _start_feed() -> void:
 	feed.http_errors = source.http_errors
+	feed.set_city_chat_features(source.version_features)
 	if feed.connects == 0:
 		feed.start(self, WorldFeed.gate(true, false, source.version_protocol, source.version_features))
 

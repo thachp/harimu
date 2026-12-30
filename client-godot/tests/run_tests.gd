@@ -35,11 +35,12 @@ const SCRIPT_PATHS := {
 	"HT": "res://scripts/headline_ticker.gd",
 	"SS": "res://tests/stub_socket.gd",
 	"HE": "res://scripts/http_errors.gd",
+	"CC": "res://scripts/city_chat.gd",
 }
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1286
+const EXPECTED_CHECKS := 1313
 
 
 var passed := 0
@@ -147,6 +148,8 @@ func _run() -> void:
 	test_persist_text_scale()
 	test_settings_controls()
 	await test_http_errors()
+	test_city_chat_model()
+	test_city_chat_feed()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -1579,7 +1582,7 @@ func test_summary_presence_switch() -> void:
 	var before: int = s.sent.size()
 	feed.follow_city("Stonehearth", "")
 	var sent := _sent(s).slice(before)
-	check(sent.size() == 1 and sent[0].type == "subscribe" and sent[0].topics == ["city:stonehearth"], "capital switch: subscribe city:stonehearth, and no city unsubscribe (server answers Unknown topic)")
+	check(sent.size() == 2 and sent[0].type == "unsubscribe" and sent[0].topics == ["city:forgehaven"] and sent[1].type == "subscribe" and sent[1].topics == ["city:stonehearth"], "capital switch: unsubscribe from city:forgehaven, then subscribe to city:stonehearth")
 	check(feed.city_topic == "city:stonehearth" and feed.presence.is_empty(), "old presence cleared; following the new city")
 	s.push(JSON.stringify({"v": 1, "type": "city.presence", "topic": "city:forgehaven", "seq": 9, "at": 1, "data": {"count": 2, "members": []}}))
 	feed.step(0.016)
@@ -3062,3 +3065,118 @@ func test_http_errors() -> void:
 		realtime_stubs.append_array(stub.made)
 		stub.free()
 	host.free()
+
+
+func _chat_msg(i: int) -> Dictionary:
+	return {"id": "m%02d" % i, "handle": "Citizen", "body": "Message %d" % i, "postedAt": 1000 + i, "mine": i == 1}
+
+
+func _chat_body(ids: Array, city := "forgehaven", nation := "kindle") -> Dictionary:
+	return {"nationId": nation, "cityId": city, "messages": ids.map(func(i): return _chat_msg(int(i))), "reportsEnabled": true}
+
+
+func _chat_event(seq: int, i: int, deleted := false, city := "forgehaven") -> Dictionary:
+	var data := {"nationId": "kindle", "cityId": city}
+	if deleted:
+		data["id"] = "m%02d" % i
+	else:
+		data["message"] = _chat_msg(i)
+	return _env("chat.deleted" if deleted else "chat.message", seq, data, "city:" + city)
+
+
+func _chat_ids(model: RefCounted) -> Array:
+	return model.messages.map(func(m): return m.id)
+
+
+func test_city_chat_model() -> void:
+	var model: RefCounted = load("res://scripts/city_chat.gd").new()
+	model.set_city("forgehaven")
+	check(model.apply(_chat_event(2, 3)), "city chat: a live message before the first read is accepted")
+	check(model.apply(_chat_event(3, 4, true)), "city chat: deletion before the message is recorded")
+	check(model.load_body(_chat_body([2, 1, 2, 4])) and _chat_ids(model) == ["m01", "m02", "m03"], "city chat: HTTP read dedupes, orders, keeps buffered live messages and excludes deleted ids")
+	check(model.reports_enabled and model.nation_id == "kindle", "city chat: HTTP read stores the nation and reportsEnabled")
+	model.apply(_chat_event(4, 2))
+	check(_chat_ids(model) == ["m01", "m02", "m03"], "city chat: duplicate live message is deduped by id")
+	model.apply(_chat_event(5, 1, true))
+	model.apply(_chat_event(6, 1))
+	model.load_body(_chat_body([1, 2, 3, 4]))
+	check(_chat_ids(model) == ["m02", "m03"], "city chat: older reads and events do not restore deleted messages")
+	var other := false
+	other = model.load_body(_chat_body([7], "stonehearth")) or model.apply(_chat_event(7, 7, false, "stonehearth"))
+	other = other or model.apply(_chat_event(8, 2, true, "stonehearth")) or model.load_body(_chat_body([7], "forgehaven", "korund"))
+	check(not other and _chat_ids(model) == ["m02", "m03"], "city chat: other cities and nations are ignored")
+	check(not model.load_body({"error": "bad"}) and not model.apply(_env("chat.message", 9, {"nationId": "kindle", "cityId": "forgehaven", "message": {}}, "city:forgehaven")) and model.messages.size() == 2, "city chat: malformed data leaves messages unchanged")
+	model.begin_read()
+	model.apply(_chat_event(10, 5))
+	model.load_body(_chat_body([3]))
+	check(_chat_ids(model) == ["m03", "m05"], "city chat: a re-read drops absent messages but keeps live messages received during the read")
+	var many: Array = range(1, 56)
+	model.load_body(_chat_body(many))
+	model.apply(_chat_event(11, 56))
+	check(model.messages.size() == 50 and model.messages[0].id == "m07" and model.messages[49].id == "m56", "city chat: keeps the newest 50 messages")
+	var tie := _chat_body([])
+	var a := _chat_msg(60)
+	var b := _chat_msg(61)
+	b.postedAt = a.postedAt
+	tie.messages = [b, a]
+	model.load_body(tie)
+	check(_chat_ids(model) == ["m60", "m61"], "city chat: equal timestamps are ordered by id, as on the server")
+	model.set_city("forgehaven")
+	check(model.messages.size() == 2, "city chat: following the same city keeps its messages")
+	model.set_city("stonehearth")
+	check(model.messages.is_empty() and model.deleted.is_empty() and model.city_id == "stonehearth" and not model.reports_enabled, "city chat: changing cities clears the previous city")
+	check(not model.apply(_chat_event(12, 2)) and not model.load_body(_chat_body([2])), "city chat: late data from the previous city is ignored")
+	model.load_body(_chat_body([1], "stonehearth"))
+	model.set_city("stonehearth", "korund")
+	check(model.messages.is_empty(), "city chat: changing nation clears the model")
+
+
+func _push_chat(feed: RefCounted, s: RefCounted, envelope: Dictionary) -> void:
+	s.push(envelope)
+	feed.step(0.016)
+
+
+func test_city_chat_feed() -> void:
+	for features in [null, {}, {"realtimeCityChat": false}, {"realtimeCityChat": "true"}, {"realtimeCityChat": 1}]:
+		var off: RefCounted = _presence_feed()
+		var os: RefCounted = sockets[0]
+		off.set_city_chat_features(features)
+		var forwarded: Array = []
+		off.chat_received.connect(func(e): forwarded.append(e))
+		off.chat_reread_needed.connect(func(t): forwarded.append(t))
+		var before: int = os.sent.size()
+		_push_chat(off, os, _chat_event(3, 1))
+		_push_chat(off, os, _chat_event(4, 1, true))
+		_push_chat(off, os, _env("city.presence", 5, _roster([]), "city:forgehaven"))
+		check(forwarded.is_empty() and off.city_chat.messages.is_empty() and os.sent.size() == before, "city chat off: features %s neither forward chat nor request a resync" % JSON.stringify(features))
+		off.stop()
+
+	var feed: RefCounted = _presence_feed()
+	var s: RefCounted = sockets[0]
+	feed.set_city_chat_features({"realtimeCityChat": true})
+	var events: Array = []
+	var rereads: Array = []
+	feed.chat_received.connect(func(e): events.append(e.type))
+	feed.chat_reread_needed.connect(func(t): rereads.append(t))
+	_push_chat(feed, s, _env("city.presence", 1, _roster([]), "city:forgehaven"))
+	_push_chat(feed, s, _chat_event(2, 1))
+	_push_chat(feed, s, _env("city.presence", 3, _roster([]), "city:forgehaven"))
+	_push_chat(feed, s, _chat_event(4, 1, true))
+	check(events == ["chat.message", "chat.deleted"] and feed.city_seq == 4 and feed.city_chat.messages.is_empty() and rereads.is_empty(), "city chat on: chat and presence share city_seq and chat events are forwarded")
+	_push_chat(feed, s, _chat_event(4, 1))
+	_push_chat(feed, s, _chat_event(9, 2, false, "stonehearth"))
+	check(events.size() == 2 and feed.city_seq == 4, "city chat on: duplicate sequences and other city topics are ignored")
+	var before: int = s.sent.size()
+	var reads: int = snapshot_calls()
+	_push_chat(feed, s, _chat_event(6, 2))
+	check(_sent(s).slice(before) == [{"v": 1.0, "type": "resync", "topic": "city:forgehaven"}] and rereads == ["city:forgehaven"] and feed.city_seq == 6 and _chat_ids(feed.city_chat) == ["m02"], "city chat gap: sends a city resync, signals an HTTP re-read and keeps the event")
+	_push_chat(feed, s, _env("city.presence", 8, _roster([]), "city:forgehaven"))
+	check(rereads.size() == 2 and feed.city_seq == 8 and snapshot_calls() == reads, "city chat gap on a presence frame also requests a re-read, without reading HTTP itself")
+	before = s.sent.size()
+	feed.follow_city("Stonehearth", "")
+	check(_sent(s).slice(before) == [{"v": 1.0, "type": "unsubscribe", "topics": ["city:forgehaven"]}, {"v": 1.0, "type": "subscribe", "topics": ["city:stonehearth"]}], "city switch: unsubscribe from the old city before subscribing to the new one")
+	check(feed.city_chat.messages.is_empty() and feed.city_chat.deleted.is_empty() and feed.city_seq == 0, "city switch: clears chat and resets the shared sequence")
+	_push_chat(feed, s, _env("city.presence", 1, _roster([]), "city:stonehearth"))
+	_push_chat(feed, s, _chat_event(2, 3, false, "stonehearth"))
+	check(_chat_ids(feed.city_chat) == ["m03"] and rereads.size() == 2, "city switch: the new city starts at seq 1")
+	feed.stop()
