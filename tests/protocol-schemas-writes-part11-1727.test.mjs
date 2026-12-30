@@ -1,6 +1,5 @@
 /** #1727: v1 HTTP JSON Schemas for gameplay POST writes part 11: army draft, party planks and rallies. Live handlers on SQLite and Postgres. */
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { localRuntime } from './helpers/local-runtime.mjs';
