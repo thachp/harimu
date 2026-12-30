@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for the market group only: market-trade, create-listing, buy-listing and cancel-listing. Only these four actions are covered. A repeated request returns replayed: true. Core fields only, as in citizen.json (#1798): aurellePlan, economy, market and playerMarket stay open because those nests grow with flags. market-trade also returns market and capacity from citizens.capacity. Listing actions omit market and capacity. Flag-gated keys such as playerMarket.newcomerCap stay inside those open nests. This response does not include the citizen's display name; citizens.display_name is nullable and is not passed through here. Nested listing createdAt values are ISO instants with no minimum.",
+  "$defs": {
+    "listing": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "aurellePlan", "economy", "playerMarket"],
+      "properties": {
+        "status": { "const": 200 },
+        "replayed": { "const": true },
+        "aurellePlan": { "type": "object" },
+        "economy": { "type": "object" },
+        "playerMarket": { "type": "object" }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "aurellePlan", "economy", "market", "playerMarket", "capacity"],
+      "properties": {
+        "status": { "const": 200 },
+        "replayed": { "const": true },
+        "aurellePlan": { "type": "object" },
+        "economy": { "type": "object" },
+        "market": { "type": "object" },
+        "playerMarket": { "type": "object" },
+        "capacity": { "type": "integer" }
+      }
+    },
+    { "$ref": "#/$defs/listing" }
+  ]
+}
