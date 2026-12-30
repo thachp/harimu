@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for nation-start-work and nation-claim-work, for every nation these actions serve. A repeated start or claim returns replayed: true. shiftDay is optional and depends on HARIMU_SHIFT_SOFT_CAP_ENABLED. nationWorkPlan is omitted only if the nation plan is no longer available when the response is read. Core fields only, as in citizen.json (#1798): nationWorkPlan and shifts stay open.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "ok", "shifts", "capacity"],
+  "properties": {
+    "status": {"const": 200},
+    "replayed": {"const": true},
+    "ok": {"const": true},
+    "shiftDay": {"type": "object", "additionalProperties": false, "required": ["started", "cap", "resetsAt"], "properties": {"started": {"type": "integer", "minimum": 0}, "cap": {"type": "integer", "minimum": 1}, "resetsAt": {"type": "string"}}},
+    "nationWorkPlan": {"type": "object"},
+    "shifts": {"type": "array"},
+    "capacity": {"type": "integer"}
+  }
+}

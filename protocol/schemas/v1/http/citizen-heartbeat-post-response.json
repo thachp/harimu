@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen/heartbeat 200 body, behind HARIMU_DORMANCY_ENABLED. bumped is true when last activity was updated (at most hourly). welcomeBack is returned only once after an absence. catchUp depends on HARIMU_CATCH_UP_ENABLED; jobReleased and shield (HARIMU_SAVINGS_SHIELD_ENABLED) are optional for dormant or archived returns.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["bumped", "welcomeBack"],
+  "properties": {
+    "bumped": {"type": "boolean"},
+    "welcomeBack": {"type": ["object", "null"], "additionalProperties": false, "required": ["status", "since"], "properties": {
+      "status": {"enum": ["away", "dormant", "archived"]},
+      "since": {"type": "string"},
+      "jobReleased": {"const": true},
+      "shield": {"type": "object", "additionalProperties": false, "required": ["creditMinor"], "properties": {"creditMinor": {"type": "integer", "minimum": 1}}},
+      "catchUp": {"type": "array", "minItems": 1, "maxItems": 5, "items": {"type": "object", "additionalProperties": false, "required": ["id", "title", "occurredAt"], "properties": {
+        "id": {"type": "string", "minLength": 1}, "title": {"type": "string", "minLength": 1}, "occurredAt": {"type": "number"}
+      }}}
+    }}
+  }
+}
