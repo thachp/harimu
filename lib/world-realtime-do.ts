@@ -11,6 +11,7 @@ import type { GameDatabase } from './database-contract.ts';
 import { attachRealtimeWorld, HEADLINE_FANOUT_PATH, offeredProtocol, upgradeResponse, worldHeadlineFrames, type RealtimeCounters } from './realtime-world.ts';
 import { CITY_PUSH_PATH, cityPresenceFrame, controlCityTopic, realtimeCityEnabled, subscribeCityTopic, type CitySubscriptions, type ReadCityLocation } from './realtime-city.ts';
 import type { PresenceMessage } from './city-presence.ts';
+import { CITY_CHAT_FANOUT_PATH, CityChatDeliveries, realtimeCityChatEnabled } from './realtime-city-chat.ts';
 import { controlNationTopic, realtimeNationEnabled, subscribeNationTopic, type NationSubscriptions } from './realtime-nation.ts';
 
 export const WORLD_IDLE_MS = 5 * 60 * 1000;
@@ -27,6 +28,7 @@ type Globals = { WebSocketPair?: new () => { 0: unknown; 1: HibernatingSocket };
 
 export class WorldRealtimeCore {
   private readonly nowMs: () => number;
+  private readonly cityChat = new CityChatDeliveries();
   constructor(private readonly ctx: WorldRealtimeState, private readonly env: unknown, private readonly deps: Deps) {
     this.nowMs = deps.nowMs ?? Date.now;
     const AutoPair = (globalThis as Globals).WebSocketRequestResponsePair;
@@ -40,6 +42,9 @@ export class WorldRealtimeCore {
       const at = typeof body?.at === 'number' && Number.isSafeInteger(body.at) && body.at >= 0 ? body.at : Math.floor(this.nowMs() / 1000);
       this.deliverHeadlines(items, at);
       return new Response(null, { status: 204 });
+    }
+    if (request.method === 'POST' && new URL(request.url).pathname === CITY_CHAT_FANOUT_PATH && realtimeCityChatEnabled(this.env)) {
+      return this.cityChat.receive(request, this.env, this.deps.getDatabase, () => this.ctx.getWebSockets(), this.nowMs);
     }
     if (new URL(request.url).pathname === CITY_PUSH_PATH && realtimeCityEnabled(this.env)) return this.pushCity(await request.json().catch(() => null) as PresenceMessage | null); // a bad body pushes nothing, as HEADLINE_FANOUT_PATH
     const PairCtor = (globalThis as Globals).WebSocketPair;

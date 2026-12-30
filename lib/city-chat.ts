@@ -2,7 +2,7 @@
  *  only in their current city (lib/city-location, server-derived, never from the client), 1-280 plain characters, 10 s between posts, 20 per hour, 7-day
  *  retention, own-post delete, the shared square handle and the #790 operator shadow-mute. Flag HARIMU_CITY_CHAT_ENABLED (off in production). Global and DMs follow. */
 import type { GameDatabase } from './database-contract';
-import { readCityLocation } from './city-location';
+import { readCityLocation, readCurrentCityMembers } from './city-location';
 import { isShadowMuted, type MuteWindow } from './chat-shadow-mute';
 
 export const cityChatSchemas = [
@@ -24,14 +24,31 @@ export const postCityChatBinds = (id: string, text: string, now: number, userId:
   [id, text, now, userId, nationId, cityId, id, userId, now - cityChatGapSeconds, userId, now - 3600];
 
 export type CityChatMessage = { id: string; handle: string; body: string; postedAt: number; mine: boolean };
+type CityChatRow = { id: string; user_id: string; handle: string; body: string; posted_at: number };
+
+const visibleCityChatSql = `SELECT m.id,m.user_id,h.handle,m.body,m.posted_at FROM city_chat_messages m JOIN square_handles h ON h.user_id=m.user_id
+    WHERE m.nation_id=? AND m.city_id=? AND m.deleted=0 AND m.posted_at>?`;
+const visibleTo = (row: CityChatRow, userId: string, muted: ReadonlyMap<string, readonly MuteWindow[]>) =>
+  row.user_id === userId || !isShadowMuted(muted, row.user_id, Number(row.posted_at));
+const messageFor = (row: CityChatRow, userId: string): CityChatMessage =>
+  ({ id: row.id, handle: row.handle, body: row.body, postedAt: Number(row.posted_at), mine: row.user_id === userId });
 /** The current city's last 50 messages (oldest first). A shadow-muted author's posts inside their windows are shown only to that author. */
 export async function readCityChat(db: GameDatabase, userId: string, nationId: string, now: number, muted: ReadonlyMap<string, readonly MuteWindow[]> = new Map()) {
   await db.prepare('DELETE FROM city_chat_messages WHERE posted_at<=?').bind(now - cityChatRetentionSeconds).run();
   const { currentCityId: cityId } = await readCityLocation(db, userId, nationId, now);
-  type Row = { id: string; user_id: string; handle: string; body: string; posted_at: number };
-  const rows = (await db.prepare(`SELECT m.id,m.user_id,h.handle,m.body,m.posted_at FROM city_chat_messages m JOIN square_handles h ON h.user_id=m.user_id
-    WHERE m.nation_id=? AND m.city_id=? AND m.deleted=0 AND m.posted_at>? AND EXISTS (SELECT 1 FROM citizens WHERE clerk_user_id=? AND nation_id=?)
-    ORDER BY m.posted_at DESC,m.id DESC LIMIT 200`).bind(nationId, cityId, now - cityChatRetentionSeconds, userId, nationId).all<Row>()).results
-    .filter(row => row.user_id === userId || !isShadowMuted(muted, row.user_id, Number(row.posted_at))).slice(0, cityChatPageSize).reverse();
-  return { nationId, cityId, messages: rows.map((row): CityChatMessage => ({ id: row.id, handle: row.handle, body: row.body, postedAt: Number(row.posted_at), mine: row.user_id === userId })) };
+  const rows = (await db.prepare(`${visibleCityChatSql} AND EXISTS (SELECT 1 FROM citizens WHERE clerk_user_id=? AND nation_id=?)
+    ORDER BY m.posted_at DESC,m.id DESC LIMIT 200`).bind(nationId, cityId, now - cityChatRetentionSeconds, userId, nationId).all<CityChatRow>()).results
+    .filter(row => visibleTo(row, userId, muted)).slice(0, cityChatPageSize).reverse();
+  return { nationId, cityId, messages: rows.map(row => messageFor(row, userId)) };
+}
+
+/** Read-only delivery view of one message for the recipients who can currently read it. */
+export async function readCityChatDelivery(db: GameDatabase, id: string, nationId: string, cityId: string, recipients: string[], now: number, muted: ReadonlyMap<string, readonly MuteWindow[]>) {
+  const delivery = new Map<string, CityChatMessage>();
+  const row = await db.prepare(`${visibleCityChatSql} AND m.id=?`).bind(nationId, cityId, now - cityChatRetentionSeconds, id).first<CityChatRow>();
+  if (!row) return delivery;
+  const visible = recipients.filter(userId => visibleTo(row, userId, muted));
+  if (visible.length === 0) return delivery;
+  for (const userId of await readCurrentCityMembers(db, visible, nationId, cityId)) delivery.set(userId, messageFor(row, userId));
+  return delivery;
 }

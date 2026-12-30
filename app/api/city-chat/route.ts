@@ -8,6 +8,7 @@ import { travelBlock } from '@/lib/travel';
 import { uuidPattern, validSquareText } from '@/lib/square-chat-validation';
 import { isShadowMuted, logShadowMuted, parseShadowMute } from '@/lib/chat-shadow-mute';
 import { chatBanRefusal } from '@/lib/chat-ban';
+import { publishCityChat } from '@/lib/realtime-city-chat';
 import { cityChatFlagOn, postCityChatBinds, postCityChatSql, readCityChat } from '@/lib/city-chat';
 
 // #881: city chat. Flag HARIMU_CITY_CHAT_ENABLED off: 404 before auth or any DB access.
@@ -69,5 +70,6 @@ export async function POST(request: Request) {
       return json({ error: 'Wait 10 seconds between messages; limit 20 per hour.', reason: 'rate_limited' }, 429);
     }
   } else if (isShadowMuted(parseShadowMute(vars().HARIMU_CHAT_SHADOW_MUTE), userId, t)) logShadowMuted(userId, id); // #790
+  if (result.meta.changes) await publishCityChat(env, { kind: 'message', id, nationId, cityId: currentCityId });
   return view(db, userId, nationId, t);
 }
