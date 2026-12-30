@@ -25,8 +25,8 @@ const STATUS_SLUG: Readonly<Record<number, string>> = {
 };
 const NON_JSON_SLUG: Readonly<Record<number, string>> = { 405: 'method_not_allowed' };
 const NON_JSON_TEXT: Readonly<Record<number, string>> = { 400: 'Bad Request', 405: 'Method not allowed.', 500: 'Internal Server Error' };
-/** The public read GET routes whose framework errors are normalized (#1727): the six routes of part 1, then /api/version, /api/world, /api/world/ownership, /api/army/positions, /api/army/battles and /api/congregations. */
-const PUBLIC_READ_PATHS: ReadonlySet<string> = new Set(['/api/world/snapshot', '/api/cities/summary', '/api/world/squares', '/api/world/resources', '/api/world/unrest', '/api/jobs/types', '/api/version', '/api/world', '/api/world/ownership', '/api/army/positions', '/api/army/battles', '/api/congregations']);
+/** The routes whose framework errors are normalized (#1727): the twelve public read routes of parts 1 and 2, then the signed-in reads /api/citizen, /api/news, /api/city and /api/square (including their POST framework errors). */
+const PUBLIC_READ_PATHS: ReadonlySet<string> = new Set(['/api/world/snapshot', '/api/cities/summary', '/api/world/squares', '/api/world/resources', '/api/world/unrest', '/api/jobs/types', '/api/version', '/api/world', '/api/world/ownership', '/api/army/positions', '/api/army/battles', '/api/congregations', '/api/citizen', '/api/news', '/api/city', '/api/square']);
 
 /** [ASSUMPTION] §8.1's code table is not written yet. `chat` for /api/*-chat (the spec example is chat.rate_limited);
  *  otherwise the first /api segment, hyphens as underscores. reason is the existing token, else a status slug. */

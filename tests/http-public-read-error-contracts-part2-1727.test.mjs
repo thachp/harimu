@@ -122,7 +122,7 @@ const OFF = [['unset', {}], ['"false"', { [E]: 'false' }], ['packed "false"', { 
 const ON = [['flat', { [E]: 'true' }], ['packed', { HARIMU_GRAY_PACK_2: JSON.stringify({ [E]: 'true' }) }]];
 const stripId = headers => Object.fromEntries(Object.entries(headers).filter(([k]) => k !== 'x-request-id'));
 /** Non-listed /api path: vinext's empty 405 stays bodiless even with GRAY 136 on (exclusion pair). */
-const NON_LISTED = '/api/news';
+const NON_LISTED = '/api/travel';
 
 for (const backend of ['sqlite', 'postgres']) {
   test(backend + ': GRAY 136 off keeps every error and success response byte-identical on the six part-2 public reads', async t => {
