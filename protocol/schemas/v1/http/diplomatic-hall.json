@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/diplomatic-hall body from readHall. Flag off is a 404 error envelope, not this object. Signed-out callers get a 401 error envelope. A citizen with no nation is 403 no_nation. Korund and other closed nations are 403 nation_closed unless a Korund citizen is radio-tuned today, in which case GET returns compose false and posting stays closed. Kindle and Aurelle omit compose. messages is empty until a Kindle or Aurelle citizen posts. postedAt is a Unix instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["messages"],
+  "properties": {
+    "compose": { "const": false },
+    "messages": { "type": "array", "items": {
+      "type": "object", "additionalProperties": false, "required": ["id", "handle", "nationId", "body", "postedAt", "mine"],
+      "properties": {
+        "id": { "type": "string" }, "handle": { "type": "string" }, "nationId": { "type": "string" },
+        "body": { "type": "string" }, "postedAt": { "type": "integer" }, "mine": { "type": "boolean" }
+      }
+    } }
+  }
+}
