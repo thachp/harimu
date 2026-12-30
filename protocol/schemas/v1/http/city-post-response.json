@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/city 200 body. Instant travel returns the city view without the GET-only foundationTruce. With HARIMU_TRAVEL_ENABLED on, returns the timed journey; a replay also carries replay: true.",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["nationId", "homeCityId", "currentCityId", "presence", "coResidents"],
+      "properties": {
+        "nationId": {"type": "string"}, "homeCityId": {"type": "string"}, "currentCityId": {"type": "string"}, "presence": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["cityId", "present"], "properties": {"cityId": {"type": "string"}, "present": {"type": "integer", "minimum": 0}}}},
+        "coResidents": {"type": "array", "items": {"type": "object", "additionalProperties": false, "required": ["key", "name", "nationId", "kind", "status", "you"], "properties": {"key": {"type": "string"}, "name": {"type": "string"}, "nationId": {"type": "string"}, "kind": {"enum": ["human", "ai"]}, "status": {"enum": ["working", "idle"]}, "you": {"type": "boolean"}, "id": {"type": "string"}}}},
+        "reportsEnabled": {"const": true}, "spaWcNote": {"type": "string"}, "tierName": {"enum": ["Village", "Town", "City", "Metropolis"]}, "districtSlots": {"type": "integer", "minimum": 0}, "unlocks": {"type": "array", "items": {"type": "string"}}, "festivalNote": {"type": "string"}, "specialtyRole": {"type": "string"}, "specialtyNote": {"type": "string"}, "captureNote": {"type": "string"},
+        "civicUnitNote": {"type": "string"}, "importsNote": {"type": "string"}, "populationNote": {"type": "string"}, "governorNote": {"type": "string"}, "governorAi": {"type": "boolean"}, "seaLanesNote": {"type": "string"}, "hearthNightNote": {"type": "string"}, "hearthNightNextAt": {"type": "integer"}, "grandRegattaNote": {"type": "string"}, "grandRegattaNextAt": {"type": "integer"},
+        "festivalHostNote": {"type": "string"}, "festivalHostNextAt": {"type": "integer"},
+        "captureHistory": {
+          "type": "object", "additionalProperties": false, "required": ["heldBy", "capturedFrom", "capturedAt"],
+          "properties": {"heldBy": {"type": "string"}, "capturedFrom": {"type": "string"}, "capturedAt": {"type": "integer"}, "treatyReturn": {"type": "object", "additionalProperties": false, "required": ["returnedTo", "returnedAt"], "properties": {"returnedTo": {"type": "string"}, "returnedAt": {"type": "integer"}}}}
+        }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["ok", "state", "durationSeconds", "timed"],
+      "properties": {
+        "ok": {"const": true},
+        "state": {
+          "type": "object", "additionalProperties": false, "required": ["enabled", "supported", "location", "traveling"],
+          "properties": {
+            "enabled": {"type": "boolean"}, "supported": {"type": "boolean"}, "location": {"anyOf": [{"type": "object", "additionalProperties": false, "required": ["x", "y", "cityId", "label"], "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "cityId": {"type": ["string", "null"]}, "label": {"type": "string"}}}, {"type": "null"}]},
+            "traveling": {
+              "anyOf": [
+                {
+                  "type": "object", "additionalProperties": false, "required": ["from", "to", "departedAt", "travelingUntil", "secondsLeft"],
+                  "properties": {
+                    "from": {"type": "object", "additionalProperties": false, "required": ["x", "y", "cityId", "label"], "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "cityId": {"type": ["string", "null"]}, "label": {"type": "string"}}},
+                    "to": {"type": "object", "additionalProperties": false, "required": ["x", "y", "cityId", "label"], "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "cityId": {"type": ["string", "null"]}, "label": {"type": "string"}}}, "departedAt": {"type": "integer", "minimum": 0}, "travelingUntil": {"type": "integer", "minimum": 0},
+                    "secondsLeft": {"type": "integer", "minimum": 0}
+                  }
+                },
+                {"type": "null"}
+              ]
+            }
+          }
+        },
+        "durationSeconds": {"type": "integer", "minimum": 0}, "replay": {"const": true}, "timed": {"const": true}
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/city body. travel moves to a city in the caller's current nation: instantly while HARIMU_TRAVEL_ENABLED is off, otherwise as a timed journey. requestId (8-64 letters, digits or hyphens) is always optional: the Idempotency-Key header can supply it (GRAY 133), a timed journey otherwise generates one when it is missing or invalid, and instant travel ignores it. Extra keys are ignored by the route.",
+  "type": "object", "additionalProperties": true, "required": ["action", "cityId"], "properties": {"action": {"const": "travel"}, "cityId": {"type": "string"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}
+}
