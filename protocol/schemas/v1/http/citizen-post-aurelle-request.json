@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the aurelle group: aurelle-start-work, aurelle-claim-work, aurelle-buy-food and aurelle-household-meal. Identifiers are case-insensitive UUID v4. requestId may be supplied by the Idempotency-Key header instead of the body (GRAY 133). aurelle-buy-food requires quantity 1 or 2; the other actions refuse a quantity. aurelle-claim-work requires shiftId; the other actions refuse a shiftId. aurelle-start-work may name jobId; with HARIMU_MVP_JOB_TYPES_ENABLED on, a charter job id starts that charter, otherwise the food-estate service runs. Extra keys are ignored.",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {
+        "action": {"const": "aurelle-start-work"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "jobId": {"type": "string"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "shiftId"],
+      "properties": {
+        "action": {"const": "aurelle-claim-work"},
+        "shiftId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "quantity"],
+      "properties": {
+        "action": {"const": "aurelle-buy-food"},
+        "quantity": {"enum": [1, 2]},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {
+        "action": {"const": "aurelle-household-meal"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    }
+  ]
+}
