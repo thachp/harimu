@@ -203,10 +203,32 @@ for (const backend of ['sqlite', 'postgres']) {
         }
       }
     }
+    // Disabled Better Auth: the worker's plain-text 404 stays as on dev, with only X-Request-Id added.
+    for (const path of ['/api/auth', '/api/auth/session']) {
+      for (const method of ['GET', 'POST']) {
+        const tag = backend + ' auth ' + method + ' ' + path;
+        const base = await call(method, path);
+        assert.deepEqual([base.status, base.text], [404, 'Not found'], tag);
+        for (const [, env] of OFF) assert.deepEqual(await call(method, path, { env }), base, tag);
+        for (const [, env] of ON) {
+          const got = await call(method, path, { env });
+          assert.deepEqual([got.status, got.text, stripId(got.headers)], [404, base.text, base.headers], tag);
+          assert.match(got.headers['x-request-id'] ?? '', UUID, tag);
+        }
+      }
+      // Existing JSON enrichment on auth paths is unchanged.
+      const json = await call.direct({ [E]: 'true' }, new Request('https://fixture.invalid' + path), Response.json({ message: 'Unauthorized' }, { status: 401 }));
+      const id = json.headers.get('x-request-id');
+      assert.match(id ?? '', UUID, path);
+      assert.deepEqual(await json.json(), { message: 'Unauthorized', code: 'auth.unauthorized', requestId: id }, path);
+    }
+    const authors = await call('GET', '/api/authors', { env: { [E]: 'true' } });
+    assert.equal(JSON.parse(authors.text).code, 'authors.not_found');
+
     assert.equal((await call('GET', '/api/presence/ws', { env: { [E]: 'true' } })).text, 'Upgrade Required');
 
     // Similar names do not inherit an exclusion; non-existent WebSocket subpaths are generic missing API routes.
-    for (const path of ['/api/administrator', '/api/admin-tools/reports', '/api/realtime-feed', '/api/presence/ws-extra', '/api/realtime/sub', '/api/presence/ws/sub', '/api/city-chat?view=1']) {
+    for (const path of ['/api/administrator', '/api/admin-tools/reports', '/api/realtime-feed', '/api/authors', '/api/presence/ws-extra', '/api/realtime/sub', '/api/presence/ws/sub', '/api/city-chat?view=1']) {
       const base = await call('PUT', path);
       const got = await call('PUT', path, { env: { [E]: 'true' } });
       assert.equal(base.text, 'This page could not be found', path);

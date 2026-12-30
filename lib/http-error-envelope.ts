@@ -25,10 +25,11 @@ const STATUS_SLUG: Readonly<Record<number, string>> = {
 };
 const NON_JSON_SLUG: Readonly<Record<number, string>> = { 405: 'method_not_allowed' };
 const NON_JSON_TEXT: Readonly<Record<number, string>> = { 400: 'Bad Request', 405: 'Method not allowed.', 500: 'Internal Server Error' };
-/** #1727: framework errors on every /api/* path are normalized, except /api/admin/*, /api/realtime and /api/presence/ws.
+/** #1727: framework errors on every /api/* path are normalized, except /api/admin/*, /api/auth and /api/auth/* (as isBetterAuthPath), /api/realtime and /api/presence/ws.
  *  worker/entry.ts serves the two WebSocket paths only on an exact match; their subpaths fall through to vinext as missing routes. */
 function normalizesFrameworkErrors(pathname: string): boolean {
-  return pathname.startsWith('/api/') && !pathname.startsWith('/api/admin/') && pathname !== '/api/realtime' && pathname !== '/api/presence/ws';
+  return pathname.startsWith('/api/') && !pathname.startsWith('/api/admin/') && pathname !== '/api/realtime' && pathname !== '/api/presence/ws'
+    && pathname !== '/api/auth' && !pathname.startsWith('/api/auth/');
 }
 
 /** [ASSUMPTION] §8.1's code table is not written yet. `chat` for /api/*-chat (the spec example is chat.rate_limited);
