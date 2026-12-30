@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the korund-work group. Korund shift start, claim and household meal use case-insensitive UUID v4 identifiers. requestId may be supplied by the Idempotency-Key header instead of the body (GRAY 133); it is always optional for korund-claim-work, which identifies the shift by shiftId. korund-start-work and korund-household-meal are refused while the citizen is traveling and HARIMU_TRAVEL_ENABLED is on. Extra keys are ignored.",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {"action": {"const": "korund-start-work"}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "shiftId"],
+      "properties": {"action": {"const": "korund-claim-work"}, "shiftId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {"action": {"const": "korund-household-meal"}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    }
+  ]
+}
