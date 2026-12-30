@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen/heartbeat takes no input: send an empty object (as the web client does) or no body, represented here as null. The handler never reads the body and uses no request identifier or Idempotency-Key; any other body is ignored.",
+  "type": ["object", "null"],
+  "additionalProperties": true
+}

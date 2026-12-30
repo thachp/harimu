@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the nation-work group, serving every nation with a generic wage ledger (lib/nation-openings.ts). Requires HARIMU_NATION_WORK_ENABLED. jobId must be a job of the caller's nation. Identifiers are case-insensitive UUID v4. requestId may be supplied by the Idempotency-Key header instead of the body (GRAY 133) and is always optional for nation-claim-work. Extra keys are rejected.",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false, "required": ["action", "jobId"],
+      "properties": {"action": {"const": "nation-start-work"}, "jobId": {"type": "string", "pattern": "^[a-z0-9-]{1,64}$"}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["action", "shiftId"],
+      "properties": {"action": {"const": "nation-claim-work"}, "shiftId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}, "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}
+    }
+  ]
+}
