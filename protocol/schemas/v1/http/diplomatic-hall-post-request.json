@@ -1,0 +1,8 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/diplomatic-hall body. Open to Kindle and Aurelle citizens; posting is refused while travelling. post: id is the message id and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133); text is 1-280 plain-text characters. delete names an existing own message by id. Extra keys are ignored by the route.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": true, "required": ["action", "text"], "properties": {"action": {"const": "post"}, "text": {"type": "string", "minLength": 1, "maxLength": 280}, "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}},
+    {"type": "object", "additionalProperties": true, "required": ["action", "id"], "properties": {"action": {"const": "delete"}, "id": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}}}
+  ]
+}
