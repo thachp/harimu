@@ -87,7 +87,7 @@ for (const backend of ['sqlite', 'postgres']) {
         city = 'tarrek-foundry';
         await move(user, city);
       }
-      await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket', 'X-Test-User': user } }));
+      await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket', Origin: 'https://fixture.invalid', 'X-Test-User': user } }));
       const ws = sockets.at(-1);
       await core.webSocketMessage(ws, JSON.stringify({ v: 1, type: 'subscribe', topics: ['city:' + city] }));
       assert.equal(JSON.parse(ws.sent.at(-1)).type, 'city.presence');

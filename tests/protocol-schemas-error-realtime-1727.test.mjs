@@ -200,7 +200,7 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live GRAY 136 er
   const core = new door.WorldRealtimeCore(state, { HARIMU_REALTIME_CITY_ENABLED: 'true', CITY_PRESENCE }, {
     getDatabase: async () => r.db, nowMs: () => 1_800_000_000_000, authenticatedUserId: async () => USER, readCityLocation: location.readCityLocation,
   });
-  await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket' } }));
+  await core.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket', Origin: 'https://fixture.invalid' } }));
   const ws = sockets.at(-1);
   const cityResync = { v: 1, type: 'resync', topic: 'city:forgehaven' };
   ok(resync, cityResync);
@@ -225,7 +225,7 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live GRAY 136 er
   const nationSockets = [];
   const nationState = { acceptWebSocket: sock => nationSockets.push(sock), getWebSockets: () => nationSockets, setWebSocketAutoResponse() {}, getWebSocketAutoResponseTimestamp: () => null, storage: { getAlarm: async () => 1, setAlarm: async () => {} } };
   const nationCore = new door.WorldRealtimeCore(nationState, { HARIMU_REALTIME_NATION_ENABLED: 'true' }, { getDatabase: async () => r.db, nowMs: () => 1_800_000_000_000 });
-  await nationCore.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket' } }));
+  await nationCore.fetch(new Request('https://fixture.invalid/api/realtime', { headers: { Upgrade: 'websocket', Origin: 'https://fixture.invalid' } }));
   const nationWs = nationSockets.at(-1);
   const nationResync = { v: 1, type: 'resync', topic: 'nation:kindle' };
   ok(resync, nationResync);

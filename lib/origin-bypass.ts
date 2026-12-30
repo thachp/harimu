@@ -27,3 +27,10 @@ export function hasSessionCookie(request: Request): boolean {
 export function bearerOriginBypass(request: Request, env: unknown = (globalThis as Holder)[KEY]): boolean {
   return flagOn(env, BEARER_ORIGIN_BYPASS_FLAG) && bearerToken(request) !== null && !hasSessionCookie(request);
 }
+
+/** #1727 O1: the socket rule shared by /api/presence/ws and /api/realtime. A malformed Origin throws here;
+ *  WorldRealtime treats that as signed out, while the legacy presence route keeps its existing behavior. */
+export function sameOriginSocket(request: Request, bindings: unknown): boolean {
+  const origin = request.headers.get('Origin');
+  return Boolean(origin && new URL(origin).host === new URL(request.url).host) || bearerOriginBypass(request, bindings);
+}

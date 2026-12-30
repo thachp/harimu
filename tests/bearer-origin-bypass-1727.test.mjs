@@ -89,7 +89,7 @@ test('/api/presence/ws: Bearer without cookie skips the Origin check vs cookie p
   assert.equal(seen.forwarded, before);
 });
 
-test('/api/realtime: no Origin check exists, so flag on and off answer the same for cross-origin Bearer requests', async () => {
+test('/api/realtime: the Worker forwards cross-origin upgrades to WorldRealtime, which checks Origin before binding a user', async () => {
   const ns = { idFromName: n => n, get: () => ({ fetch: async () => new Response('do', { status: 299 }) }) };
   for (const env of [{ WORLD_REALTIME: ns, HARIMU_REALTIME_WORLD_ENABLED: 'true' }, { WORLD_REALTIME: ns, HARIMU_REALTIME_WORLD_ENABLED: 'true', [FLAG]: 'true' }]) {
     for (const headers of [{}, BEARER, { ...BEARER, Cookie: '__session=a' }]) {
