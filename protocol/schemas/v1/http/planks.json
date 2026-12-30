@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/planks body from readPlanks plus eligible. Flag off is 404 {error, reason:not_found} before auth. Signed-out is 401; non-Kindle is 403. A non-member has party null and empty planks and mine. A member lists every catalog plank ranked by votes.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["planks", "eligible"],
+  "properties": {
+    "eligible": { "type": "boolean" },
+    "planks": { "type": "object", "additionalProperties": false, "required": ["party", "planks", "mine", "max"], "properties": {
+      "party": { "type": ["object", "null"], "additionalProperties": false, "required": ["id", "name"], "properties": { "id": { "type": "string" }, "name": { "type": "string" } } },
+      "planks": { "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["key", "card", "votes"],
+        "properties": { "key": { "type": "string" }, "card": { "type": "string" }, "votes": { "type": "integer", "minimum": 0 } }
+      } },
+      "mine": { "type": "array", "maxItems": 3, "items": { "type": "string" } },
+      "max": { "type": "integer", "minimum": 1 }
+    } }
+  }
+}
