@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/travel body from readTravel. Signed-out is 401. Flag off still returns 200 with enabled false and omits foundationTruce. location is null while travelling; traveling is null otherwise. foundationTruce is present only while HARIMU_TRAVEL_ENABLED is on and the arrived place is a founded city of the viewer's nation still under truce. departedAt, travelingUntil and foundationTruce.endsAt are stored instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["enabled", "supported", "location", "traveling"],
+  "properties": {
+    "enabled": { "type": "boolean" },
+    "supported": { "type": "boolean" },
+    "location": { "type": ["object", "null"], "additionalProperties": false, "required": ["x", "y", "cityId", "label"], "properties": {
+      "x": { "type": "integer" }, "y": { "type": "integer" }, "cityId": { "type": ["string", "null"] }, "label": { "type": "string" }
+    } },
+    "traveling": { "type": ["object", "null"], "additionalProperties": false, "required": ["from", "to", "departedAt", "travelingUntil", "secondsLeft"], "properties": {
+      "from": { "type": "object", "additionalProperties": false, "required": ["x", "y", "cityId", "label"], "properties": { "x": { "type": "integer" }, "y": { "type": "integer" }, "cityId": { "type": ["string", "null"] }, "label": { "type": "string" } } },
+      "to": { "type": "object", "additionalProperties": false, "required": ["x", "y", "cityId", "label"], "properties": { "x": { "type": "integer" }, "y": { "type": "integer" }, "cityId": { "type": ["string", "null"] }, "label": { "type": "string" } } },
+      "departedAt": { "type": "integer" }, "travelingUntil": { "type": "integer" }, "secondsLeft": { "type": "integer", "minimum": 0 }
+    } },
+    "foundationTruce": { "type": "object", "additionalProperties": false, "required": ["label", "notice", "endsAt", "proposal"], "properties": {
+      "label": { "type": "string" }, "notice": { "type": "string" }, "endsAt": { "type": "integer" }, "proposal": { "const": true }
+    } }
+  }
+}
