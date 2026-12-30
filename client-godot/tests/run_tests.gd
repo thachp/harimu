@@ -3064,7 +3064,8 @@ func test_http_errors() -> void:
 		check(live.is_offline() and live.http_errors.blocked(live.base_url + path) and live.http_errors.entries[live.base_url + path].error.error == "busy", "HTTP errors: %s records the error and keeps the fixture" % path)
 		realtime_stubs.append_array(stub.made)
 		stub.free()
-	host.free()
+	# #1848: load_live() can return while the request is still emitting request_completed; free the host and its requests afterwards.
+	host.queue_free()
 
 
 func _chat_msg(i: int) -> Dictionary:
