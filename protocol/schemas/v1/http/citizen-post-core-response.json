@@ -1,0 +1,54 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen 200 body for enroll, claim-work, commit-work and save-plan only. Large nests stay open: enroll simulation, verification, government, aurellePlan, korundPlan, economy, market and playerMarket; work shifts, aurellePlan, economy, market and playerMarket. government is null when readGovernment returns null, including Hoarvale and Confluence with their government flags off. citizenship is closed. nationId and capacity come from citizens.nation_id and citizens.capacity. Enrollment leaves citizens.display_name null. shiftDay is optional: omitted while HARIMU_SHIFT_SOFT_CAP_ENABLED is off, and also when that flag is on but the world clock row is missing. Repeating enroll, claim-work or save-plan returns the same success shape. savedAt is an ISO instant with no minimum.",
+  "$defs": {
+    "citizenship": {
+      "type": "object", "additionalProperties": false,
+      "required": ["enrolledAt", "graceEndsAt", "changesRemaining", "politicalActionTaken", "canChange", "lockedReason"],
+      "properties": {
+        "enrolledAt": { "type": "string" }, "graceEndsAt": { "type": ["string", "null"] },
+        "changesRemaining": { "type": "integer", "minimum": 0 }, "politicalActionTaken": { "type": "boolean" },
+        "canChange": { "type": "boolean" }, "lockedReason": { "type": ["string", "null"] }
+      }
+    },
+    "shiftDay": {
+      "type": "object", "additionalProperties": false, "required": ["started", "cap", "resetsAt"],
+      "properties": { "started": { "type": "integer", "minimum": 0 }, "cap": { "type": "integer", "minimum": 1 }, "resetsAt": { "type": "string" } }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["ok", "nationId", "capacity", "simulation", "verification", "government", "citizenship", "aurellePlan", "korundPlan", "economy", "market", "playerMarket"],
+      "properties": {
+        "ok": { "const": true }, "nationId": { "type": "string" }, "capacity": { "type": "integer" },
+        "simulation": { "type": "object" }, "verification": { "type": "object" }, "government": { "type": ["object", "null"] },
+        "citizenship": { "$ref": "#/$defs/citizenship" },
+        "aurellePlan": { "type": "object" }, "korundPlan": { "type": "object" },
+        "economy": { "type": "object" }, "market": { "type": "object" }, "playerMarket": { "type": "object" }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["ok", "aurellePlan", "shifts", "capacity", "economy", "market", "playerMarket"],
+      "properties": {
+        "ok": { "const": true }, "aurellePlan": { "type": "object" }, "shifts": { "type": "array" },
+        "capacity": { "type": "integer" }, "economy": { "type": "object" }, "market": { "type": "object" },
+        "playerMarket": { "type": "object" }, "shiftDay": { "$ref": "#/$defs/shiftDay" }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false,
+      "required": ["ok", "aurellePlan", "shifts", "economy", "market", "playerMarket"],
+      "properties": {
+        "ok": { "const": true }, "aurellePlan": { "type": "object" }, "shifts": { "type": "array" },
+        "economy": { "type": "object" }, "market": { "type": "object" }, "playerMarket": { "type": "object" },
+        "shiftDay": { "$ref": "#/$defs/shiftDay" }
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["ok", "savedAt"],
+      "properties": { "ok": { "const": true }, "savedAt": { "type": "string" } }
+    }
+  ]
+}
