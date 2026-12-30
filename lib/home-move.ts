@@ -75,7 +75,7 @@ export type PermitRequestResult={ok:true;permit:PermitView;replayed:boolean}|{ok
 export async function requestInternalPermit(db:GameDatabase,userId:string,nationId:string,cityId:string,requestId:string,now:number,opts:PermitOpts):Promise<PermitRequestResult>{
  if(!opts.enabled||!requiresInternalPermit(nationId,opts.alert??'green'))return {ok:false,reason:'not_required',status:400};
  if(!cityForNation(nationId,cityId))return {ok:false,reason:'not_your_nation',status:403};
- const prior=await db.prepare('SELECT clerk_user_id,to_city_id,requested_at,consumed_at FROM internal_residence_permits WHERE request_id=?').bind(requestId).first<PermitRow&{clerk_user_id:string}>();
+ const prior=await db.prepare('SELECT request_id,clerk_user_id,to_city_id,requested_at,consumed_at FROM internal_residence_permits WHERE request_id=?').bind(requestId).first<PermitRow&{clerk_user_id:string}>();
  if(prior){
   if(prior.clerk_user_id!==userId)return {ok:false,reason:'request_conflict',status:409};
   return {ok:true,permit:permitStatusOf(prior,now),replayed:true};
