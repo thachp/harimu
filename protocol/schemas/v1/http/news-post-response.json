@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema", "description": "POST /api/news 200 body: the founded paper or the published or filed article, including the HTTP status 200. foundedAt and publishedAt are Unix milliseconds. A replay returns the stored result.",
+  "oneOf": [
+    {"type": "object", "additionalProperties": false, "required": ["status", "paper"], "properties": {"status": {"const": 200}, "paper": {"type": "object", "additionalProperties": false, "required": ["id", "name", "foundedAt", "requestId"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}, "foundedAt": {"type": "integer"}, "requestId": {"type": "string"}}}}},
+    {
+      "type": "object", "additionalProperties": false, "required": ["status", "article"],
+      "properties": {
+        "status": {"const": 200},
+        "article": {
+          "oneOf": [
+            {"type": "object", "additionalProperties": false, "required": ["id", "headline", "paragraphs", "publishedAt", "requestId", "paperName"], "properties": {"id": {"type": "string"}, "headline": {"type": "string"}, "paragraphs": {"type": "array", "items": {"type": "string"}}, "publishedAt": {"type": "integer"}, "requestId": {"type": "string"}, "paperName": {"type": "string"}}},
+            {
+              "type": "object", "additionalProperties": false, "required": ["id", "entryId", "headline", "paragraphs", "publishedAt", "requestId", "approval"],
+              "properties": {
+                "id": {"type": "string"}, "entryId": {"type": "string"}, "headline": {"type": "string"}, "paragraphs": {"type": "array", "items": {"type": "string"}}, "publishedAt": {"type": "integer"}, "requestId": {"type": "string"},
+                "approval": {"type": "object", "additionalProperties": false, "required": ["status", "approver", "ruleId"], "properties": {"status": {"const": "approved"}, "approver": {"const": "directorate"}, "ruleId": {"const": "kit-only"}}}
+              }
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
