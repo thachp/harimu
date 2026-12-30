@@ -722,6 +722,7 @@ func _place_presence() -> void:
 
 
 func _start_feed() -> void:
+	feed.http_errors = source.http_errors
 	if feed.connects == 0:
 		feed.start(self, WorldFeed.gate(true, false, source.version_protocol, source.version_features))
 

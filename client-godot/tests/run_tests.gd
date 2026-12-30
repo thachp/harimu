@@ -34,11 +34,12 @@ const SCRIPT_PATHS := {
 	"WF": "res://scripts/world_feed.gd",
 	"HT": "res://scripts/headline_ticker.gd",
 	"SS": "res://tests/stub_socket.gd",
+	"HE": "res://scripts/http_errors.gd",
 }
 const GLOBAL_CLASSES := ["WalkLogic", "WorldSource", "PlaceData", "Residents", "WorldFeed", "HeadlineTicker"]
 # Every check this suite runs. A runtime error inside a test skips the rest of
 # that test without counting a failure, so the total must match exactly.
-const EXPECTED_CHECKS := 1262
+const EXPECTED_CHECKS := 1286
 
 
 var passed := 0
@@ -145,6 +146,7 @@ func _run() -> void:
 	await test_citizen_profile()
 	test_persist_text_scale()
 	test_settings_controls()
+	await test_http_errors()
 	test_bad_topic_ignored()
 	for t in realtime_stubs:
 		if is_instance_valid(t) and t.get_parent() == null:
@@ -2934,3 +2936,129 @@ func test_settings_controls() -> void:
 		check(after == before and scene.settings_button.has_focus(), "controls text size %d%%: closing restores name tags and returns focus" % sc)
 		_drop(scene)
 	ProjectSettings.set_setting("harimu/accessibility/text_scale", saved_scale)
+
+func _http_test_read(kind: String, host: Node, source: WS, overview: RefCounted, city: RefCounted) -> void:
+	match kind:
+		"overview": overview.load_live(host, source, "")
+		"intel": overview.load_intel(host, source, "")
+		"army": overview.load_army(host, source, "")
+		"land": overview.load_land(host, source, "")
+		"city summary": city.show(host, source, "kindle", "forgehaven", "")
+
+
+func test_http_errors() -> void:
+	var HE: GDScript = load("res://scripts/http_errors.gd")
+	var time := [100.0]
+	var wall := [1445412470.0] # Wed, 21 Oct 2015 07:27:50 GMT
+	var source: WS = WS.from_fixture()
+	var h: RefCounted = source.http_errors
+	h.clock = func(): return time[0]
+	h.wall_clock = func(): return time[0] - 100.0 + wall[0]
+	var none := PackedStringArray()
+	var envelope := '{"error":"Wait.","code":"world.rate_limited","reason":"rate_limited","retryAfter":7,"requestId":"req-1"}'
+	var p: Dictionary = h.parse(429, PackedStringArray(["Retry-After: 20"]), envelope)
+	check(p == {"status": 429, "error": "Wait.", "code": "world.rate_limited", "reason": "rate_limited", "requestId": "req-1", "retryAfter": 7.0}, "HTTP errors: full §8.1 envelope; body retryAfter takes precedence")
+	p = h.parse(503, PackedStringArray(["retry-after: 12", "x-request-id: header-id"]), '{"error":"Unavailable","reason":"unavailable"}'.to_utf8_buffer())
+	check(p.error == "Unavailable" and p.reason == "unavailable" and p.code == "" and p.retryAfter == 12.0 and p.requestId == "header-id", "HTTP errors: legacy body falls back to Retry-After and request id headers")
+	p = h.parse(502, none, "<html>Bad gateway</html>")
+	check(p.error == "<html>Bad gateway</html>" and p.retryAfter == null and HE.wait_seconds(p, 1) == 1.0, "HTTP errors: non-JSON body")
+	check(h.parse(500, none, "").error == "HTTP 500" and h.parse(404, none, "[1,2]").error == "[1,2]" and h.parse(404, none, '{"enabled":false}').error == "HTTP 404" and h.parse(400, none, '{"message":"Old error"}').error == "Old error", "HTTP errors: empty, array and legacy non-envelope bodies")
+	for bad in ['-1', '"5"', 'true', 'null']:
+		p = h.parse(429, PackedStringArray(["Retry-After: 4"]), '{"error":"Wait","retryAfter":%s}' % bad)
+		check(p.retryAfter == 4.0, "HTTP errors: invalid body retryAfter %s uses the header" % bad)
+	check(h.parse(429, PackedStringArray(["Retry-After: 9"]), '{"retryAfter":0}').retryAfter == 0.0, "HTTP errors: zero retryAfter is valid")
+	check(h.parse(503, PackedStringArray(["Retry-After: Wed, 21 Oct 2015 07:28:00 GMT"]), "").retryAfter == 10.0 and h.parse(503, PackedStringArray(["Retry-After: Tue, 20 Oct 2015 07:28:00 GMT"]), "").retryAfter == 0.0, "HTTP errors: HTTP-date Retry-After, past dates wait zero")
+	check(h.parse(503, PackedStringArray(["Retry-After: soon"]), "").retryAfter == null and h.parse(503, PackedStringArray(["Retry-After: -3"]), "").retryAfter == null, "HTTP errors: invalid Retry-After is ignored")
+	var waits: Array = []
+	for attempt in range(1, 8):
+		waits.append(HE.wait_seconds(h.parse(500, none, ""), attempt))
+	check(waits == [1.0, 2.0, 4.0, 8.0, 16.0, 30.0, 30.0], "HTTP errors: 5xx backoff doubles from 1 s and caps at 30 s: %s" % str(waits))
+	check(HE.wait_seconds(h.parse(503, none, '{"retryAfter":90}'), 1) == 90.0 and HE.wait_seconds(h.parse(429, none, ""), 2) == 2.0 and HE.wait_seconds(h.parse(404, none, '{"retryAfter":9}'), 1) == 0.0 and HE.wait_seconds(h.parse(401, none, ""), 1) == 0.0, "HTTP errors: server delay is honored; missing 429 delay backs off; other 4xx add no wait")
+
+	var host := Node.new()
+	root.add_child(host)
+	var urls: Array = []
+	var pending: Array = []
+	var answer := {"reply": reply(HTTPRequest.RESULT_SUCCESS, 429, PackedStringArray(P1), envelope)}
+	var factory := func(_h: Node) -> Node:
+		var st: Node = StubHttp.new()
+		st.log = urls
+		pending.append(st)
+		return st
+	var flush := func() -> void:
+		for st in pending:
+			if is_instance_valid(st):
+				st.reply = answer.reply
+				st._answer()
+		pending.clear()
+	var overview: RefCounted = WO.from_fixture()
+	overview.transport = factory
+	var city: RefCounted = CS.from_fixture()
+	city.transport = factory
+	var feed: RefCounted = WF.new()
+	feed._host = host
+	feed.base_url = source.base_url
+	feed.http_transport = factory
+	feed.http_errors = h
+	var land_features := {}
+	for flag in WO.LAND_FLAGS.values():
+		land_features[flag] = true
+	source.version_features = land_features
+
+	for c in ["overview", "intel", "army", "land", "city summary"]:
+		h.entries.clear()
+		var expected: int = {"overview": 1, "intel": 2, "army": 3, "land": 2, "city summary": 1}[c]
+		var start := urls.size()
+		_http_test_read(c, host, source, overview, city)
+		flush.call()
+		var sent := urls.size()
+		_http_test_read(c, host, source, overview, city)
+		flush.call()
+		time[0] += 6.9
+		_http_test_read(c, host, source, overview, city)
+		flush.call()
+		var held := urls.size() == sent
+		time[0] += 0.1
+		_http_test_read(c, host, source, overview, city)
+		flush.call()
+		check(sent - start == expected and held and urls.size() - sent == expected, "HTTP errors %s: refetch held before retryAfter ends and allowed at its end (sent %d, held %s, after %d)" % [c, sent - start, str(held), urls.size() - sent])
+
+	h.entries.clear()
+	answer.reply = reply(HTTPRequest.RESULT_SUCCESS, 500, PackedStringArray(P1), "Internal Server Error")
+	feed.read_snapshot()
+	flush.call()
+	var before := urls.size()
+	feed.read_snapshot()
+	overview.load_live(host, source, "")
+	flush.call()
+	check(urls.size() == before and is_equal_approx(feed.fallback_left, 1.0), "HTTP errors: feed and overview share the snapshot wait")
+	time[0] += 1.0
+	feed.read_snapshot()
+	flush.call()
+	check(urls.size() == before + 1 and is_equal_approx(h.remaining(source.base_url + WO.PATH), 2.0), "HTTP errors: second feed failure doubles the wait")
+	time[0] += 2.0
+	answer.reply = reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), '{"asOf":1,"news":[],"nations":[]}')
+	feed.read_snapshot()
+	flush.call()
+	check(not h.entries.has(source.base_url + WO.PATH), "HTTP errors: success resets the failure count")
+	answer.reply = reply(HTTPRequest.RESULT_SUCCESS, 404, PackedStringArray(P1), '{"error":"Not found."}')
+	overview.load_live(host, source, "")
+	flush.call()
+	before = urls.size()
+	overview.load_live(host, source, "")
+	flush.call()
+	check(urls.size() == before + 1, "HTTP errors: 404 does not hold a refetch")
+
+	for path in [WS.VERSION_PATH, WS.WORLD_PATH]:
+		stub = StubHttp.new()
+		var limited := reply(HTTPRequest.RESULT_SUCCESS, 503, PackedStringArray(["Harimu-Protocol: 1", "Retry-After: 15"]), "busy")
+		stub.reply_map = {"/api/version": limited if path == WS.VERSION_PATH else reply(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(P1), VERSION_OK), "/api/world": limited}
+		var live: WS = WS.from_fixture()
+		live.transport = _stub
+		ProjectSettings.set_setting("harimu/world/live", true)
+		await live.load_live(host)
+		ProjectSettings.set_setting("harimu/world/live", false)
+		check(live.is_offline() and live.http_errors.blocked(live.base_url + path) and live.http_errors.entries[live.base_url + path].error.error == "busy", "HTTP errors: %s records the error and keeps the fixture" % path)
+		realtime_stubs.append_array(stub.made)
+		stub.free()
+	host.free()

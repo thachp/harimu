@@ -54,6 +54,8 @@ var timeout := DEFAULT_TIMEOUT
 var _request: Node
 ## Test seam: a Callable(host) -> HTTPRequest. Empty means a real HTTPRequest. Tests pass a stub, so no network.
 var transport := Callable()
+## Shared by the public reads of this scene: parsed HTTP errors and per-URL refetch waits.
+var http_errors: RefCounted = load("res://scripts/http_errors.gd").new()
 
 
 static func setting(key: String, fallback: Variant) -> Variant:
@@ -92,6 +94,9 @@ func load_live(host: Node) -> void:
 
 
 func _send(host: Node, path: String, handler: Callable) -> void:
+	if http_errors.blocked(base_url + path):
+		_fallback("%s waiting before refetch" % path)
+		return
 	_request = transport.call(host) if transport.is_valid() else HTTPRequest.new()
 	_request.timeout = timeout
 	_request.request_completed.connect(handler)
@@ -150,6 +155,7 @@ static func has_feature(features: Variant, key: String) -> bool:
 
 
 func _on_version(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	http_errors.record(base_url + VERSION_PATH, result, code, headers, body)
 	var host: Node = _request.get_parent() if is_instance_valid(_request) else null
 	if is_instance_valid(_request):
 		_request.queue_free()
@@ -166,6 +172,7 @@ func _on_version(result: int, code: int, headers: PackedStringArray, body: Packe
 
 
 func _on_completed(result: int, code: int, headers: PackedStringArray, body: PackedByteArray) -> void:
+	http_errors.record(base_url + WORLD_PATH, result, code, headers, body)
 	if is_instance_valid(_request):
 		_request.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS:

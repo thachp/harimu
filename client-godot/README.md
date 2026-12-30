@@ -11,7 +11,7 @@ timeout 300 xvfb-run -a /workspace/tools/godot --path client-godot --headless -s
 xvfb-run -a $G --path client-godot --rendering-driver opengl3 -- --nation=kindle
 ```
 
-Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 1262 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
+Always run `--import` first on a fresh checkout. Without `.godot/`, the `class_name` globals (`WalkLogic`, `WorldSource`, `PlaceData`, `Residents`, `WorldFeed`, `HeadlineTicker`) are unknown, so `world_source.gd` and `neighborhood_walk.gd` do not compile. `run_tests.gd` loads `world_feed.gd` and `headline_ticker.gd` at runtime, like the stubs, so a fresh checkout without `--import` reaches that check and exits 2 instead of failing to parse (QA3 blocker on #1773). `run_tests.gd` checks that every script loads and compiles and that those classes are registered, and that all 1286 checks ran. It exits 2 on a load failure or missing class, 3 if checks were skipped, and 1 if a check failed or any `SCRIPT ERROR` was logged during the run (counted by `tests/error_counter.gd`, a `Logger`).
 
 User args after `--`: `--offline` (skip the live read), `--nation=<id>` (default `aurelle`), `--graphics=high|low`, `--text-scale=100|125|150`, `--shot=/abs.png [--shot-frames=12]`, `--bench=/abs.json [--bench-seconds=20]`. Test-only, debug builds: `--test-residents`, `--test-headlines`, `--shot-talk`. The same defaults live in `project.godot` under `[harimu]`.
 
@@ -304,6 +304,10 @@ Refs #1729, #1727. **O** or the top-right **Settings (O)** button (left of **Wor
 - `Vector2`/`Vector3` are 32-bit floats in standard Godot builds; the walk maths uses `float` (64-bit) and `PackedFloat64Array` to match the TypeScript to 1e-6.
 - Screen-reader output for Godot UI is limited; the hint and the place panel are real text with a theme font size, not textures.
 
+## HTTP errors and refetch waits
+
+Refs #1729, #1727. scripts/http_errors.gd parses the §8.1 error envelope (error, code, reason, requestId, retryAfter), legacy JSON and non-JSON bodies. A missing or invalid retryAfter falls back to the Retry-After header. For 429 and 503, a refetch of the same URL waits for that delay; other 5xx responses, and 429/503 without a valid delay, use exponential backoff from 1 second, capped at 30 seconds. The version, world, overview, intel, army, land, city summary and realtime fallback snapshot reads use it. A refetch before the wait ends sends nothing and keeps the current data; no automatic retry timer is added.
+
 ## Export and build size
 
 #1729 asks for a Godot **web export** and, if a Linux export template is available, a **Linux export**, reporting compressed and uncompressed size and comparing with the web client's walk chunk. `export_presets.cfg` has two release presets, both on the Compatibility renderer the project uses:
@@ -332,12 +336,12 @@ Measured Dec 30, 2026, Godot 4.7.2 release exports of this branch. Each per-file
 | Export | File | Uncompressed | gzip -9 |
 |---|---|---|---|
 | Linux x86_64 | `harimu-walk.x86_64` (engine binary) | 73,519,416 B (73.5 MB) | 28,311,185 B |
-| Linux x86_64 | `harimu-walk.pck` (game data) | 130,280 B | 106,318 B |
-| Linux x86_64 | folder total / zip of folder | 73,649,696 B | 28,415,330 B (zip) |
+| Linux x86_64 | `harimu-walk.pck` (game data) | 135,836 B | 111,574 B |
+| Linux x86_64 | folder total / zip of folder | 73,655,252 B | 28,420,725 B (zip) |
 | Web | `index.wasm` (engine) | 39,514,754 B (39.5 MB) | 10,084,297 B |
-| Web | `index.pck` (game data) | 130,280 B | 106,312 B |
+| Web | `index.pck` (game data) | 135,836 B | 111,568 B |
 | Web | `index.js` | 279,815 B | 68,400 B |
-| Web | folder total (9 files) / zip of folder | 39,979,661 B | 10,272,958 B (zip) |
+| Web | folder total (9 files) / zip of folder | 39,985,217 B | 10,278,354 B (zip) |
 
 The game data is small (about 75 KB; the realtime feed and ticker scripts added about 15 KB). Almost all of the size is the engine.
 

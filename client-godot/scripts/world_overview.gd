@@ -39,15 +39,20 @@ static func gate(live: bool, offline: bool, protocol: String, features: Variant)
 func load_live(host: Node, source: WorldSource, gate_reason: String) -> void:
 	if gate_reason != "":
 		return
+	var url: String = source.base_url + PATH
+	var retry: RefCounted = source.http_errors
+	if retry.blocked(url):
+		return
 	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
 	request.timeout = source.timeout
 	host.add_child(request)
 	reads += 1
-	if request.request(source.base_url + PATH, PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+	if request.request(url, PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
 		request.queue_free()
 		return
 	var answer: Array = await request.request_completed
 	request.queue_free()
+	retry.record(url, answer[0], answer[1], answer[2], answer[3])
 	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
 	if valid(parsed):
 		data = parsed
@@ -109,16 +114,21 @@ func load_intel(host: Node, source: WorldSource, gate_reason: String) -> void:
 
 
 func _read_intel(host: Node, source: WorldSource, kind: String) -> void:
+	var url: String = source.base_url + INTEL_PATHS[kind]
+	var retry: RefCounted = source.http_errors
+	if retry.blocked(url):
+		return
 	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
 	request.timeout = source.timeout
 	host.add_child(request)
 	intel_reads += 1
-	if request.request(source.base_url + INTEL_PATHS[kind], PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+	if request.request(url, PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
 		request.queue_free()
 		intel_state[kind] = "unavailable"
 		return
 	var answer: Array = await request.request_completed
 	request.queue_free()
+	retry.record(url, answer[0], answer[1], answer[2], answer[3])
 	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
 	if valid_intel(kind, parsed):
 		intel[kind] = parsed
@@ -192,16 +202,21 @@ func load_army(host: Node, source: WorldSource, gate_reason: String) -> void:
 
 
 func _read_army(host: Node, source: WorldSource, kind: String) -> void:
+	var url: String = source.base_url + ARMY_PATHS[kind]
+	var retry: RefCounted = source.http_errors
+	if retry.blocked(url):
+		return
 	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
 	request.timeout = source.timeout
 	host.add_child(request)
 	army_reads += 1
-	if request.request(source.base_url + ARMY_PATHS[kind], PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+	if request.request(url, PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
 		request.queue_free()
 		army_state[kind] = "unavailable"
 		return
 	var answer: Array = await request.request_completed
 	request.queue_free()
+	retry.record(url, answer[0], answer[1], answer[2], answer[3])
 	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
 	if valid_army(kind, parsed):
 		army[kind] = parsed
@@ -279,16 +294,21 @@ func load_land(host: Node, source: WorldSource, gate_reason: String) -> void:
 
 
 func _read_land(host: Node, source: WorldSource, kind: String) -> void:
+	var url: String = source.base_url + LAND_PATHS[kind]
+	var retry: RefCounted = source.http_errors
+	if retry.blocked(url):
+		return
 	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
 	request.timeout = source.timeout
 	host.add_child(request)
 	land_reads += 1
-	if request.request(source.base_url + LAND_PATHS[kind], PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
+	if request.request(url, PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"])) != OK:
 		request.queue_free()
 		land_state[kind] = "unavailable"
 		return
 	var answer: Array = await request.request_completed
 	request.queue_free()
+	retry.record(url, answer[0], answer[1], answer[2], answer[3])
 	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
 	if typeof(parsed) == TYPE_DICTIONARY and typeof(parsed.get(LAND_KEYS[kind])) == TYPE_ARRAY:
 		land[kind] = parsed

@@ -52,18 +52,24 @@ func show(host: Node, source: WorldSource, nation: String, city: String, gate_re
 
 
 func _read(host: Node, source: WorldSource) -> void:
+	var want := city_id
+	var url: String = source.base_url + PATH + want.uri_encode()
+	var retry: RefCounted = source.http_errors
+	if retry.blocked(url):
+		reason = "summary fixture (live read failed)"
+		return
 	var request: Node = transport.call(host) if transport.is_valid() else HTTPRequest.new()
 	request.timeout = source.timeout
 	host.add_child(request)
-	var want := city_id
 	reads += 1
-	var error: int = request.request(source.base_url + PATH + want.uri_encode(), PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"]))
+	var error: int = request.request(url, PackedStringArray(["Harimu-Protocol: 1", "Accept: application/json"]))
 	if error != OK:
 		request.queue_free()
 		reason = "summary fixture (request error)"
 		return
 	var answer: Array = await request.request_completed
 	request.queue_free()
+	retry.record(url, answer[0], answer[1], answer[2], answer[3])
 	if want != city_id:
 		return
 	var parsed: Variant = JSON.parse_string((answer[3] as PackedByteArray).get_string_from_utf8()) if answer[0] == HTTPRequest.RESULT_SUCCESS and answer[1] == 200 else null
