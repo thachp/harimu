@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/party-donations 200 body. donations is the public disclosure from readDonations, the same nest as GET /api/party-donations, without the GET-only eligible flag. Amounts are integer Spark minor units; donatedAt is a Unix instant in seconds with no minimum. recent lists up to 20 donations per party, newest first; donor is the citizen's display name, or 'A citizen' when display_name is null. givenThisWeek maps party ids to the caller's own donations in the current real week.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["donations"],
+  "properties": {
+    "donations": {
+      "type": "object", "additionalProperties": false,
+      "required": ["parties", "capMinor", "givenThisWeek"],
+      "properties": {
+        "parties": {
+          "type": "array",
+          "items": {
+            "type": "object", "additionalProperties": false, "required": ["id", "name", "raisedMinor", "recent"],
+            "properties": {
+              "id": {"type": "string"},
+              "name": {"type": "string"},
+              "raisedMinor": {"type": "integer", "minimum": 0},
+              "recent": {
+                "type": "array", "maxItems": 20,
+                "items": {
+                  "type": "object", "additionalProperties": false, "required": ["donor", "amountMinor", "donatedAt"],
+                  "properties": {
+                    "donor": {"type": "string"},
+                    "amountMinor": {"type": "integer", "minimum": 1},
+                    "donatedAt": {"type": "integer"}
+                  }
+                }
+              }
+            }
+          }
+        },
+        "capMinor": {"const": 50000},
+        "givenThisWeek": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 1}}
+      }
+    }
+  }
+}

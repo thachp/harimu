@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/party-donations body. partyId is one of the three Kindle parties. amountMinor is a whole positive Spark amount. requestId is 8-64 letters, digits or hyphens and is optional in the body only when the Idempotency-Key header supplies it (GRAY 133). Extra keys are ignored by the route.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["partyId", "amountMinor"],
+  "properties": {
+    "partyId": {"enum": ["steady-hand", "open-ledger", "dockside-builders"]},
+    "amountMinor": {"type": "integer", "minimum": 1},
+    "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}
+  }
+}
