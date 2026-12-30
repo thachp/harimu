@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/city/home body from readCityLocation plus home-move constants. Flag off is a 404 error envelope, not this object. Signed-out is 401; unenrolled is 403. currency is SPK, LN, or null when the nation has no wallet currency. nextMoveAt is null until a move exists. permit is null unless permitRequired and cityId is present. nextMoveAt and permit.availableAt are stored or derived instants with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["nationId", "homeCityId", "currentCityId", "feeMinor", "currency", "cooldownSeconds", "nextMoveAt", "permitRequired", "permit"],
+  "properties": {
+    "nationId": { "type": "string" },
+    "homeCityId": { "type": "string" },
+    "currentCityId": { "type": "string" },
+    "feeMinor": { "const": 1000 },
+    "currency": { "enum": ["SPK", "LN", null] },
+    "cooldownSeconds": { "const": 604800 },
+    "nextMoveAt": { "type": ["integer", "null"] },
+    "permitRequired": { "type": "boolean" },
+    "permit": { "type": ["object", "null"], "additionalProperties": false, "required": ["status", "cityId", "availableAt", "requestId"], "properties": {
+      "status": { "enum": ["none", "pending", "granted"] },
+      "cityId": { "type": "string" },
+      "availableAt": { "type": ["integer", "null"] },
+      "requestId": { "type": ["string", "null"] }
+    } }
+  }
+}

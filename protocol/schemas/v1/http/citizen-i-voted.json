@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/citizen/i-voted body from readIVoted. Flag off is a 404 error envelope, not this object. Signed-out is 401. badges is empty until a written ballot receipt exists, then the newest badge only (#813 LIMIT 1). votedAt is a stored instant with no minimum.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["badges"],
+  "properties": {
+    "badges": { "type": "array", "maxItems": 1, "items": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "electionId", "votedAt"],
+      "properties": {
+        "kind": { "enum": ["civic", "poc", "primary", "assembly"] },
+        "electionId": { "type": "string" },
+        "votedAt": { "type": "integer" }
+      }
+    } }
+  }
+}

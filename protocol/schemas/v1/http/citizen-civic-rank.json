@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "GET /api/citizen/civic-rank body from readCivicRank. Flag off is a 404 error envelope, not this object. Signed-out is 401. civicRank is null outside Kindle. next and progress.needs are null at the top of the ladder.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["civicRank"],
+  "properties": {
+    "civicRank": { "type": ["object", "null"], "additionalProperties": false, "required": ["rank", "next", "progress"], "properties": {
+      "rank": { "enum": ["Resident", "Citizen", "Emberwarden", "Leading Citizen"] },
+      "next": { "enum": ["Citizen", "Emberwarden", "Leading Citizen", null] },
+      "progress": { "type": "object", "additionalProperties": false, "required": ["have", "needs"], "properties": {
+        "have": { "type": "object", "additionalProperties": false, "required": ["shifts", "civicActs", "walletMinor"], "properties": {
+          "shifts": { "type": "integer", "minimum": 0 }, "civicActs": { "type": "integer", "minimum": 0 }, "walletMinor": { "type": "integer", "minimum": 0 }
+        } },
+        "needs": { "type": ["object", "null"], "additionalProperties": false, "required": ["shifts", "civicActs", "walletMinor"], "properties": {
+          "shifts": { "type": "integer", "minimum": 0 }, "civicActs": { "type": "integer", "minimum": 0 }, "walletMinor": { "type": "integer", "minimum": 0 }
+        } }
+      } }
+    } }
+  }
+}
