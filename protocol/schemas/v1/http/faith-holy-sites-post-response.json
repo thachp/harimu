@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/faith/holy-sites 200 body. pilgrimage returns outcome granted or denied for the named site; charity returns outcome given and siteId null. nationId is the custodian nation for a pilgrimage and the officiant's nation for charity. replayed is true when the same requestId is retried.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "act", "outcome", "siteId", "nationId", "replayed"],
+  "properties": {
+    "ok": {"const": true},
+    "act": {"enum": ["pilgrimage", "charity"]},
+    "outcome": {"enum": ["granted", "denied", "given"]},
+    "siteId": {"type": ["string", "null"]},
+    "nationId": {"type": "string"},
+    "replayed": {"type": "boolean"}
+  }
+}
