@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/citizen body for the Korund rations group: korund-join-ration-queue, korund-cancel-ration-queue, korund-redeem-ration and korund-redeem-coupon. Every action needs a UUID v4 requestId in the body or, with GRAY 133 on, supplied by the Idempotency-Key header. korund-redeem-coupon rejects extra keys; the other three actions ignore them.",
+  "type": "object",
+  "oneOf": [
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {
+        "action": {"const": "korund-join-ration-queue"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action", "queueId"],
+      "properties": {
+        "action": {"const": "korund-cancel-ration-queue"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "queueId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": true, "required": ["action"],
+      "properties": {
+        "action": {"const": "korund-redeem-ration"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"}
+      }
+    },
+    {
+      "type": "object", "additionalProperties": false, "required": ["action", "coupon"],
+      "properties": {
+        "action": {"const": "korund-redeem-coupon"},
+        "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+        "coupon": {"enum": ["clothing", "goods"]},
+        "gameWeek": {"type": "integer", "minimum": 1}
+      }
+    }
+  ]
+}
