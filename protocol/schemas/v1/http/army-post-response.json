@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/army 200 body for join, stance and leave, and their replays: the caller's unit (null when the citizen has no nation unit), membership and stance, plus replayed. Unlike GET, POST never adds strength, morale, supply, battle, march, serveUntil, woundedUntil or newcomerShield.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["army", "replayed"],
+  "properties": {
+    "army": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["unit", "member", "stance"],
+      "properties": {
+        "unit": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["id", "name", "officer", "memberCount", "openToVolunteers"],
+              "properties": {
+                "id": {"type": "string"},
+                "name": {"type": "string"},
+                "officer": {"type": "string"},
+                "memberCount": {"type": "integer", "minimum": 0},
+                "openToVolunteers": {"type": "boolean"}
+              }
+            },
+            {"type": "null"}
+          ]
+        },
+        "member": {"type": "boolean"},
+        "stance": {"enum": ["hold", "advance", "fall_back", null]}
+      }
+    },
+    "replayed": {"type": "boolean"}
+  }
+}

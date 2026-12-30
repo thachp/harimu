@@ -1,0 +1,174 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/assembly 200 body: {ok: true} plus the published Assembly view and eligibility. A replay of a recorded receipt also carries alreadyRecorded: true and message. nextOpen and result.turnout are flag-gated; eligibility.tenure and eligibility.activity are flag-gated. A result counted before #351/#449/#463 may omit belowThreshold or belowMinimum, or carry the old AI bloc, in its districts.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ok",
+    "enabled",
+    "nationId",
+    "scope",
+    "seats",
+    "districts",
+    "parties",
+    "privacyReady",
+    "privacyReason",
+    "id",
+    "yourDistrict",
+    "voted",
+    "result",
+    "headlines",
+    "status",
+    "opensAt",
+    "closesAt",
+    "nextOpensAt",
+    "eligibility"
+  ],
+  "properties": {
+    "ok": {"const": true},
+    "alreadyRecorded": {"const": true},
+    "message": {"type": "string"},
+    "enabled": {"const": true},
+    "nationId": {"const": "kindle"},
+    "scope": {"enum": ["tier1", "preview-citizen", null]},
+    "seats": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["perDistrict", "up"],
+      "properties": {"perDistrict": {"type": "integer", "minimum": 0}, "up": {"type": "integer", "minimum": 0}}
+    },
+    "districts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "seatsUp", "seatsHeld"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "seatsUp": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+          "seatsHeld": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}
+        }
+      }
+    },
+    "parties": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "ideology", "color", "blurb", "ai"],
+        "properties": {
+          "id": {"type": "string"},
+          "name": {"type": "string"},
+          "ideology": {"type": "string"},
+          "color": {"type": "string"},
+          "blurb": {"type": "string"},
+          "ai": {"const": true}
+        }
+      }
+    },
+    "privacyReady": {"type": "boolean"},
+    "privacyReason": {"type": "string"},
+    "id": {"type": "string"},
+    "yourDistrict": {"type": "object", "additionalProperties": false, "required": ["id", "name"], "properties": {"id": {"type": "string"}, "name": {"type": "string"}}},
+    "voted": {"type": "boolean"},
+    "result": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["humanBallots", "districts", "totals"],
+          "properties": {
+            "humanBallots": {"type": "integer", "minimum": 0},
+            "districts": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["districtId", "name", "humanBallots", "contested", "human", "seatsUp", "seatsHeld", "seatsWon", "seatsAfter"],
+                "properties": {
+                  "districtId": {"type": "string"},
+                  "name": {"type": "string"},
+                  "humanBallots": {"type": "integer", "minimum": 0},
+                  "contested": {"type": "boolean"},
+                  "belowMinimum": {"type": "boolean"},
+                  "belowThreshold": {"type": "array", "items": {"type": "string"}},
+                  "bloc": {},
+                  "human": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+                  "seatsUp": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+                  "seatsHeld": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+                  "seatsWon": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+                  "seatsAfter": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}
+                }
+              }
+            },
+            "totals": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["before", "after"],
+              "properties": {
+                "before": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}},
+                "after": {"type": "object", "additionalProperties": {"type": "integer", "minimum": 0}}
+              }
+            },
+            "turnout": {"type": "string"}
+          }
+        },
+        {"type": "null"}
+      ]
+    },
+    "headlines": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["districtId", "partyId", "stage", "headline", "body"],
+        "properties": {
+          "districtId": {"type": "string"},
+          "partyId": {"type": "string"},
+          "stage": {"enum": ["results-gain", "results-hold", "results-loss"]},
+          "headline": {"type": "string"},
+          "body": {"type": "string"}
+        }
+      }
+    },
+    "status": {"enum": ["waiting", "open", "closed"]},
+    "opensAt": {"type": ["integer", "null"], "minimum": 0},
+    "closesAt": {"type": ["integer", "null"], "minimum": 0},
+    "nextOpensAt": {"type": ["integer", "null"], "minimum": 0},
+    "eligibility": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["eligible", "scope", "reason", "verification"],
+      "properties": {
+        "eligible": {"type": "boolean"},
+        "scope": {"enum": ["preview-citizen", "tier1"]},
+        "reason": {"type": "string"},
+        "verification": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tier", "countedActionsEligible", "status", "reason"],
+          "properties": {
+            "tier": {"enum": [0, 1]},
+            "countedActionsEligible": {"type": "boolean"},
+            "status": {"enum": ["unavailable", "required", "eligible"]},
+            "reason": {"type": "string"}
+          }
+        },
+        "tenure": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["eligible", "daysRemaining"],
+          "properties": {"eligible": {"type": "boolean"}, "daysRemaining": {"type": "integer", "minimum": 0}}
+        },
+        "activity": {"type": "object", "additionalProperties": false, "required": ["eligible"], "properties": {"eligible": {"type": "boolean"}}}
+      }
+    },
+    "nextOpen": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["at", "line", "proposal"],
+      "properties": {"at": {"type": "integer", "minimum": 0}, "line": {"type": "string"}, "proposal": {"const": true}}
+    }
+  }
+}

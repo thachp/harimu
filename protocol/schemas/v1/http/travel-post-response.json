@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/travel 200 body: {ok: true}, the caller's travel state after the command, and durationSeconds. A replay of the same requestId also carries replay: true. Unlike GET, POST never adds the foundation truce fields.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ok", "state", "durationSeconds"],
+  "properties": {
+    "ok": {"const": true},
+    "state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "supported", "location", "traveling"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "supported": {"type": "boolean"},
+        "location": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["x", "y", "cityId", "label"],
+              "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "cityId": {"type": ["string", "null"]}, "label": {"type": "string"}}
+            },
+            {"type": "null"}
+          ]
+        },
+        "traveling": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["from", "to", "departedAt", "travelingUntil", "secondsLeft"],
+              "properties": {
+                "from": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["x", "y", "cityId", "label"],
+                  "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "cityId": {"type": ["string", "null"]}, "label": {"type": "string"}}
+                },
+                "to": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["x", "y", "cityId", "label"],
+                  "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "cityId": {"type": ["string", "null"]}, "label": {"type": "string"}}
+                },
+                "departedAt": {"type": "integer", "minimum": 0},
+                "travelingUntil": {"type": "integer", "minimum": 0},
+                "secondsLeft": {"type": "integer", "minimum": 0}
+              }
+            },
+            {"type": "null"}
+          ]
+        }
+      }
+    },
+    "durationSeconds": {"type": "integer", "minimum": 0},
+    "replay": {"const": true}
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/assembly party-list ballot (#1786 Idempotency-Key fallback, GRAY 133). action vote, electionId is the current Assembly election id, partyId one of the three Kindle party lists. requestId (UUID v4 ballot receipt) is optional in the body only when the Idempotency-Key header supplies it. Extra keys are ignored by the route.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["action", "electionId", "partyId"],
+  "properties": {
+    "action": {"const": "vote"},
+    "electionId": {"type": "string"},
+    "requestId": {"type": "string", "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"},
+    "partyId": {"enum": ["steady-hand", "open-ledger", "dockside-builders"]}
+  }
+}

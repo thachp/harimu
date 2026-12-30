@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "POST /api/army command (#1786 Idempotency-Key fallback, GRAY 133). join needs unitId (at most 64 characters); stance needs stance hold, advance or fall_back; leave needs only the action. requestId (8-64 letters, digits or hyphens) is optional in the body only when the Idempotency-Key header (UUID v4) supplies it. Extra keys are ignored by the route.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "unitId"],
+      "properties": {"action": {"const": "join"}, "unitId": {"type": "string", "maxLength": 64}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action"],
+      "properties": {"action": {"const": "leave"}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}
+    },
+    {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["action", "stance"],
+      "properties": {"action": {"const": "stance"}, "stance": {"enum": ["hold", "advance", "fall_back"]}, "requestId": {"type": "string", "pattern": "^[A-Za-z0-9-]{8,64}$"}}
+    }
+  ]
+}
