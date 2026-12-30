@@ -111,6 +111,7 @@ for (const backend of ['sqlite', 'postgres']) test(`${backend}: live city, home,
   r.setNow(r.now + 61000);
   const granted = await post('city-home', 'bob', permit);
   assert.equal(granted.permit.status, 'granted');
+  assert.equal(granted.permit.requestId, permit.requestId);
   assert.equal(granted.replayed, true);
   const filed = { action: 'file-state-media', entryId: 'ksm-holds' }, fileKey = randomUUID();
   const article = await post('news', 'bob', filed, fileKey);
